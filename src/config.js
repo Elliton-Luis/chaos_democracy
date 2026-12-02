@@ -47,7 +47,149 @@ export const GRAPHICS_PRESETS = {
   high: { label: 'Alta', scale: 1.5 },
 };
 
-// Duas skins low-poly estilo PS2 com roupa comum
+// Cosméticos modulares do personagem (Roupas, Máscaras/Chapéus, Coletes/Casacos, Tom de Pele)
+export const COSMETICS = {
+  outfits: {
+    comum_urbano: {
+      id: 'comum_urbano',
+      name: 'Roupa Comum (Jaqueta)',
+      desc: 'Jaqueta jeans e camiseta',
+      previewColor: '#2b4c7e',
+      torsoColor: 0x2b4c7e,
+      shirtColor: 0xcbd5e1,
+      sleeveColor: 0x243f6b,
+      pantsColor: 0x3b4d63,
+      shoeColor: 0xd6d3d1,
+      hairColor: 0x2b2118,
+    },
+    comum_casual: {
+      id: 'comum_casual',
+      name: 'Roupa Comum (Moletom)',
+      desc: 'Moletom vermelho e calça cargo',
+      previewColor: '#9b2c2c',
+      torsoColor: 0x9b2c2c,
+      shirtColor: 0x7f1d1d,
+      sleeveColor: 0x8a2626,
+      pantsColor: 0x5c5346,
+      shoeColor: 0x292524,
+      hairColor: 0x1c1917,
+    },
+    policia: {
+      id: 'policia',
+      name: 'Polícia',
+      desc: 'Farda azul-marinho e distintivo',
+      previewColor: '#1e3a8a',
+      torsoColor: 0x172554,
+      shirtColor: 0x1e3a8a,
+      sleeveColor: 0x172554,
+      pantsColor: 0x0f172a,
+      shoeColor: 0x111827,
+      hairColor: 0x1f2937,
+      badgeColor: 0xfacc15,
+      beltColor: 0x111827,
+    },
+    exercito: {
+      id: 'exercito',
+      name: 'Exército',
+      desc: 'Farda militar verde-oliva',
+      previewColor: '#3f6212',
+      torsoColor: 0x3f5327,
+      shirtColor: 0x4d6331,
+      sleeveColor: 0x374921,
+      pantsColor: 0x364324,
+      shoeColor: 0x26211c,
+      hairColor: 0x1c1917,
+      beltColor: 0x292524,
+      camoAccent: 0x29361a,
+    },
+    terno: {
+      id: 'terno',
+      name: 'Terno Executivo',
+      desc: 'Paletó preto, camisa e gravata',
+      previewColor: '#18181b',
+      torsoColor: 0x18181b,
+      shirtColor: 0xf8fafc,
+      sleeveColor: 0x18181b,
+      pantsColor: 0x18181b,
+      shoeColor: 0x09090b,
+      hairColor: 0x1c1917,
+      tieColor: 0xdc2626,
+    },
+    frango: {
+      id: 'frango',
+      name: 'Roupa de Frango',
+      desc: 'Fantasia amarela com penas',
+      previewColor: '#facc15',
+      torsoColor: 0xfacc15,
+      shirtColor: 0xfef08a,
+      sleeveColor: 0xeab308,
+      pantsColor: 0xfacc15,
+      shoeColor: 0xf97316,
+      hairColor: 0xdc2626,
+      isChicken: true,
+    },
+    casaco_inverno: {
+      id: 'casaco_inverno',
+      name: 'Casaco Pesado',
+      desc: 'Parka marrom com gola de pele',
+      previewColor: '#78350f',
+      torsoColor: 0x78350f,
+      shirtColor: 0xe7e5e4,
+      sleeveColor: 0x6b2f0e,
+      pantsColor: 0x292524,
+      shoeColor: 0x44403c,
+      hairColor: 0x2b2118,
+      furCollar: 0xd6d3d1,
+    },
+    tatico_swat: {
+      id: 'tatico_swat',
+      name: 'Tático Urbano',
+      desc: 'Uniforme preto de operações',
+      previewColor: '#334155',
+      torsoColor: 0x1e293b,
+      shirtColor: 0x334155,
+      sleeveColor: 0x1e293b,
+      pantsColor: 0x0f172a,
+      shoeColor: 0x020617,
+      hairColor: 0x111827,
+      beltColor: 0x09090b,
+    },
+  },
+  headgears: {
+    none: { id: 'none', name: 'Sem Acessório', desc: 'Cabelo padrão' },
+    cap: { id: 'cap', name: 'Boné Urbano', desc: 'Boné escuro retrô' },
+    police_hat: { id: 'police_hat', name: 'Quepe de Polícia', desc: 'Quepe com insígnia dourada' },
+    army_helmet: { id: 'army_helmet', name: 'Capacete Militar', desc: 'Capacete do exército' },
+    ski_mask: { id: 'ski_mask', name: 'Máscara Balaclava', desc: 'Máscara preta tática' },
+    skull_mask: { id: 'skull_mask', name: 'Máscara Caveira', desc: 'Balaclava com estampa caveira' },
+    gas_mask: { id: 'gas_mask', name: 'Máscara de Gás', desc: 'Visor escuro e filtros' },
+    chicken_head: { id: 'chicken_head', name: 'Cabeça de Frango', desc: 'Crista vermelha e bico' },
+    top_hat: { id: 'top_hat', name: 'Cartola Clássica', desc: 'Elegante para usar com terno' },
+  },
+  vests: {
+    none: { id: 'none', name: 'Sem Colete/Casaco', desc: 'Apenas a roupa base' },
+    kevlar: { id: 'kevlar', name: 'Colete Balístico', desc: 'Colete Kevlar preto' },
+    police_vest: { id: 'police_vest', name: 'Colete Polícia', desc: 'Colete azul com faixa' },
+    army_vest: { id: 'army_vest', name: 'Colete Militar', desc: 'Colete tático com bolsos' },
+    trench_coat: { id: 'trench_coat', name: 'Sobretudo / Casaco', desc: 'Casaco longo com gola alta' },
+    gold_vest: { id: 'gold_vest', name: 'Colete Dourado', desc: 'Colete blindado dourado' },
+  },
+  skinTones: {
+    claro: { id: 'claro', name: 'Claro', color: 0xe6bc98, hex: '#e6bc98' },
+    medio: { id: 'medio', name: 'Médio', color: 0xd9a982, hex: '#d9a982' },
+    bronze: { id: 'bronze', name: 'Bronzeado', color: 0xc68b59, hex: '#c68b59' },
+    escuro: { id: 'escuro', name: 'Escuro', color: 0x7c4f2b, hex: '#7c4f2b' },
+  },
+};
+
+export const DEFAULT_APPEARANCE = {
+  outfit: 'comum_urbano',
+  headgear: 'none',
+  vest: 'none',
+  skinTone: 'medio',
+};
+
+// Compatibilidade com skins legadas
 export const SKINS = {
   urbano: {
     id: 'urbano',
@@ -55,11 +197,11 @@ export const SKINS = {
     previewColor: '#2c5282',
     skinTone: 0xd9a982,
     hairColor: 0x2b2118,
-    torsoColor: 0x2b4c7e,    // Jaqueta azul escuro
-    shirtColor: 0xcbd5e1,    // Camiseta clara por baixo
+    torsoColor: 0x2b4c7e,
+    shirtColor: 0xcbd5e1,
     sleeveColor: 0x243f6b,
-    pantsColor: 0x3b4d63,    // Calça jeans
-    shoeColor: 0xd6d3d1,     // Tênis claro
+    pantsColor: 0x3b4d63,
+    shoeColor: 0xd6d3d1,
     hasCap: false,
   },
   casual: {
@@ -68,11 +210,11 @@ export const SKINS = {
     previewColor: '#9b2c2c',
     skinTone: 0xc68b59,
     hairColor: 0x1c1917,
-    torsoColor: 0x9b2c2c,    // Moletom vermelho escuro
-    shirtColor: 0x7f1d1d,    // Gola/capuz
+    torsoColor: 0x9b2c2c,
+    shirtColor: 0x7f1d1d,
     sleeveColor: 0x8a2626,
-    pantsColor: 0x5c5346,    // Calça cargo cáqui escuro
-    shoeColor: 0x292524,     // Tênis escuro
+    pantsColor: 0x5c5346,
+    shoeColor: 0x292524,
     hasCap: true,
     capColor: 0x292524,
   },
@@ -941,8 +1083,8 @@ export const MAPS = {
     size: 84, // Expandido de 40x40 para 84x84 m!
     wallHeight: 7.5,
     wallThickness: 1.2,
-    skyColor: 0x3b4248,
-    fogColor: 0x3b4248,
+    skyColor: 0x8db4d6,
+    fogColor: 0xa6c4de,
     floorColor: 0xffffff,
     wallColor: 0xffffff,
     obstacles: [
@@ -1046,8 +1188,8 @@ export const MAPS = {
     size: 72,
     wallHeight: 5.2,
     wallThickness: 1.2,
-    skyColor: 0x3b4d3f,
-    fogColor: 0x3b4d3f,
+    skyColor: 0x8ec2db,
+    fogColor: 0xa8d0c8,
     floorMat: 'grass',
     perimeterMat: 'forestWall',
     obstacles: [
@@ -1133,8 +1275,8 @@ export const MAPS = {
     size: 76,
     wallHeight: 6.2,
     wallThickness: 1.2,
-    skyColor: 0xc9ab7c,
-    fogColor: 0xc9ab7c,
+    skyColor: 0x9ac8eb,
+    fogColor: 0xdec9a4,
     floorMat: 'sand',
     perimeterMat: 'sandstoneWall',
     obstacles: [
@@ -1190,8 +1332,8 @@ export const MAPS = {
     size: 78,
     wallHeight: 6.8,
     wallThickness: 1.2,
-    skyColor: 0x2d4356,
-    fogColor: 0x2d4356,
+    skyColor: 0x86b2d6,
+    fogColor: 0xa2c1d9,
     floorMat: 'floor',
     obstacles: [
       // Plataforma central elevada de guindaste (y = 3.6m) com parapeitos vazados
@@ -1258,8 +1400,8 @@ export const MAPS = {
     size: 74,
     wallHeight: 5.8,
     wallThickness: 1.2,
-    skyColor: 0x8ea7bf,
-    fogColor: 0x9eb5ca,
+    skyColor: 0xb6d6f2,
+    fogColor: 0xd0e4f5,
     floorMat: 'snow',
     perimeterMat: 'snowWall',
     obstacles: [
@@ -1320,8 +1462,8 @@ export const MAPS = {
     size: 44, // 44 x 44 m (permite testar sniper acima de 32 m)
     wallHeight: 4.4,
     wallThickness: 1,
-    skyColor: 0x3b4248,
-    fogColor: 0x3b4248,
+    skyColor: 0x8fb5d6,
+    fogColor: 0xa8c6df,
     floorColor: 0xffffff,
     wallColor: 0xffffff,
     obstacles: [

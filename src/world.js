@@ -37,32 +37,92 @@ export class World {
   }
 
   _setupLighting() {
-    const skyColor = this.mapData.skyColor ?? 0x3b4248;
+    const skyColor = this.mapData.skyColor ?? 0x8db4d6;
     const fogColor = this.mapData.fogColor ?? skyColor;
 
     this.scene.background = new THREE.Color(skyColor);
-    // Névoa proporcional ao tamanho do mapa (enxerga torres e platôs com clima retrô)
     const size = this.mapData.size || 40;
-    this.scene.fog = new THREE.Fog(fogColor, size * 0.48, size * 1.55);
+    this.scene.fog = new THREE.Fog(fogColor, size * 0.65, size * 1.95);
 
-    // Iluminação simples sem sombras dinâmicas (alto FPS + contraste claro de faces)
-    const hemiLight = new THREE.HemisphereLight(0xd8e0e8, 0x262420, 0.85);
-    hemiLight.position.set(0, 25, 0);
+    // Domo de céu pré-assado (1 draw call): gradiente suave do horizonte claro até o azul do topo
+    const skyGeo = new THREE.SphereGeometry(Math.max(150, size * 2.1), 16, 10);
+    const skyPos = skyGeo.attributes.position;
+    const skyColors = new Float32Array(skyPos.count * 3);
+    const topCol = new THREE.Color(skyColor).offsetHSL(0, 0.04, -0.05);
+    const horizonCol = new THREE.Color(fogColor).lerp(new THREE.Color(0xf4f8fc), 0.35);
+    const cTmp = new THREE.Color();
+    for (let i = 0; i < skyPos.count; i++) {
+      const ny = Math.max(0, Math.min(1, (skyPos.getY(i) / (Math.max(150, size * 2.1)) + 0.15) / 1.15));
+      cTmp.copy(horizonCol).lerp(topCol, Math.pow(ny, 0.72));
+      skyColors[i * 3] = cTmp.r;
+      skyColors[i * 3 + 1] = cTmp.g;
+      skyColors[i * 3 + 2] = cTmp.b;
+    }
+    skyGeo.setAttribute('color', new THREE.BufferAttribute(skyColors, 3));
+    const skyMat = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      side: THREE.BackSide,
+      fog: false,
+      depthWrite: false,
+    });
+    const skyDome = new THREE.Mesh(skyGeo, skyMat);
+    this._freezeStatic(skyDome);
+    this.group.add(skyDome);
+
+    // Iluminação diurna mais clara e equilibrada (sem sombras dinâmicas — alto FPS)
+    const hemiLight = new THREE.HemisphereLight(0xf2f7ff, 0x625a4e, 1.05);
+    hemiLight.position.set(0, 30, 0);
     hemiLight.matrixAutoUpdate = false;
     hemiLight.updateMatrix();
     this.group.add(hemiLight);
 
-    const dirLight = new THREE.DirectionalLight(0xffe8c8, 0.95);
-    dirLight.position.set(16, 26, 12);
+    const dirLight = new THREE.DirectionalLight(0xfff5e0, 1.05);
+    dirLight.position.set(22, 34, 16);
     dirLight.matrixAutoUpdate = false;
     dirLight.updateMatrix();
     this.group.add(dirLight);
 
-    const fillLight = new THREE.DirectionalLight(0x7d98b3, 0.3);
-    fillLight.position.set(-18, 12, -14);
+    const fillLight = new THREE.DirectionalLight(0x9bc4ec, 0.42);
+    fillLight.position.set(-22, 16, -18);
     fillLight.matrixAutoUpdate = false;
     fillLight.updateMatrix();
     this.group.add(fillLight);
+  }
+
+  // Pre-baked lighting suave via vertex colors (AO de contato no chão + bounce direcional, 0 custo em runtime)
+  _bakeVertexLighting(geo, worldCenterY = 0, height = 2) {
+    const pos = geo.attributes.position;
+    const norm = geo.attributes.normal;
+    if (!pos) return geo;
+    const colors = new Float32Array(pos.count * 3);
+    const halfH = Math.max(0.1, height / 2);
+
+    for (let i = 0; i < pos.count; i++) {
+      const wy = worldCenterY + pos.getY(i);
+      const nx = norm ? norm.getX(i) : 0;
+      const ny = norm ? norm.getY(i) : 1;
+      const nz = norm ? norm.getZ(i) : 0;
+
+      // AO suave próximo ao chão (y ≈ 0) + gradiente vertical sutil
+      const groundAO = wy < 0.85 ? 0.83 + (Math.max(0, wy) / 0.85) * 0.17 : 1.0;
+      const localGrad = 0.96 + Math.max(0, Math.min(1, (pos.getY(i) + halfH) / (halfH * 2))) * 0.06;
+
+      // Iluminação direcional pré-assada (sol em +X/+Y/+Z, sombra azulada suave em -X/-Z)
+      const sunDot = nx * 0.48 + ny * 0.78 + nz * 0.36;
+      const dirBake = 0.91 + Math.max(-1, Math.min(1, sunDot)) * 0.11;
+
+      const shade = Math.max(0.74, Math.min(1.08, groundAO * localGrad * dirBake));
+      // Leve calor no sol e leve frescor na sombra
+      const warm = sunDot > 0 ? 0.018 * sunDot : 0;
+      const cool = sunDot < 0 ? -0.022 * sunDot : 0;
+
+      colors[i * 3] = Math.min(1.1, shade + warm);
+      colors[i * 3 + 1] = Math.min(1.1, shade + warm * 0.5);
+      colors[i * 3 + 2] = Math.min(1.1, shade + cool);
+    }
+
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    return geo;
   }
 
   _freezeStatic(mesh) {
@@ -83,11 +143,12 @@ export class World {
       this.textures.floor.repeat.set(tileCount, tileCount);
     }
 
-    const makeMat = (tex, fallbackColor) =>
+    const makeMat = (tex, fallbackColor, baked = false) =>
       new THREE.MeshLambertMaterial({
         color: tex ? 0xffffff : fallbackColor,
         map: tex || null,
         flatShading: true,
+        vertexColors: baked,
       });
 
     // Materiais compartilhados (muro perimetral e chão configuráveis por mapa)
@@ -111,16 +172,16 @@ export class World {
     if (this.textures.snowGround) this.textures.snowGround.repeat.set(floorTiles, floorTiles);
 
     this.materials = {
-      floor: makeMat(this.textures.floor, 0x31373d),
-      grass: makeMat(this.textures.forestGrass, 0x364d2e),
-      sand: makeMat(this.textures.desertSand, 0xc8a673),
-      snow: makeMat(this.textures.snowGround, 0xd5e1eb),
-      perimeter: makeMat(wallTexLong, 0xc25d38),
-      concrete: makeMat(this.textures.concreteWall, 0x928878),
-      crate: makeMat(this.textures.metalCrate, 0x485c45),
-      rust: makeMat(this.textures.rustMetal, 0x7c432b),
-      brick: makeMat(this.textures.stoneBrick, 0x7c6c5e),
-      wood: makeMat(this.textures.woodPlank, 0x825530),
+      floor: makeMat(this.textures.floor, 0x31373d, false),
+      grass: makeMat(this.textures.forestGrass, 0x364d2e, false),
+      sand: makeMat(this.textures.desertSand, 0xc8a673, false),
+      snow: makeMat(this.textures.snowGround, 0xd5e1eb, false),
+      perimeter: makeMat(wallTexLong, 0xc25d38, true),
+      concrete: makeMat(this.textures.concreteWall, 0x928878, true),
+      crate: makeMat(this.textures.metalCrate, 0x485c45, true),
+      rust: makeMat(this.textures.rustMetal, 0x7c432b, true),
+      brick: makeMat(this.textures.stoneBrick, 0x7c6c5e, true),
+      wood: makeMat(this.textures.woodPlank, 0x825530, true),
       bark: new THREE.MeshLambertMaterial({ color: 0x4a2f1a, flatShading: true }),
       foliage: new THREE.MeshLambertMaterial({ color: 0x264d23, flatShading: true }),
     };
@@ -141,7 +202,8 @@ export class World {
     ];
 
     for (const w of wallSpecs) {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w.w, w.h, w.d), this.materials.perimeter);
+      const geo = this._bakeVertexLighting(new THREE.BoxGeometry(w.w, w.h, w.d), w.y, w.h);
+      const mesh = new THREE.Mesh(geo, this.materials.perimeter);
       mesh.position.set(w.x, w.y, w.z);
       this._freezeStatic(mesh);
       this.group.add(mesh);
@@ -150,7 +212,8 @@ export class World {
 
     for (const obs of obstacles) {
       const mat = this.materials[obs.mat] || this.materials.crate;
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(obs.w, obs.h, obs.d), mat);
+      const geo = this._bakeVertexLighting(new THREE.BoxGeometry(obs.w, obs.h, obs.d), obs.y, obs.h);
+      const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(obs.x, obs.y, obs.z);
       this._freezeStatic(mesh);
       this.group.add(mesh);
@@ -160,7 +223,7 @@ export class World {
     // Rampas inclinadas (cunhas prismáticas reais com colisão de tiros e marcas de bala)
     for (const ramp of this.ramps) {
       const mat = this.materials[ramp.mat] || this.materials.concrete;
-      const geo = this._createRampGeometry(ramp);
+      const geo = this._bakeVertexLighting(this._createRampGeometry(ramp), 0, (ramp.yHigh - ramp.yLow) || 2);
       const mesh = new THREE.Mesh(geo, mat);
       this._freezeStatic(mesh);
       this.group.add(mesh);

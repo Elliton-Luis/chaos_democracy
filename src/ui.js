@@ -1,8 +1,10 @@
 // Controle de Menu, HUD retrô, sprite 2.5D da arma em 1ª pessoa, Configurações e Diagnóstico F3.
 // Inclui cache de valores para evitar atualizações redundantes de DOM.
 
-import { MAPS, PLAYABLE_MAP_IDS, SKINS, WEAPONS, WEAPON_CATEGORIES } from './config.js';
+import { COSMETICS, DEFAULT_APPEARANCE, MAPS, PLAYABLE_MAP_IDS, SKINS, WEAPONS, WEAPON_CATEGORIES } from './config.js';
 import { createWeaponIconDataURL, createWeaponSpriteDataURL } from './textures.js';
+
+const PROFILE_KEY = 'arena97_profile_v1';
 
 export class UI {
   constructor() {
@@ -73,8 +75,14 @@ export class UI {
       reloadWrap: document.getElementById('hud-reload-wrap'),
       reloadBar: document.getElementById('hud-reload-bar'),
 
-      skinSelector: document.getElementById('skin-selector'),
       weaponSelector: document.getElementById('weapon-selector'),
+      menuSelectedOutfitName: document.getElementById('menu-selected-outfit-name'),
+      menuSelectedOutfitDesc: document.getElementById('menu-selected-outfit-desc'),
+      btnOpenCustomize: document.getElementById('btn-open-customize'),
+      customizeOverlay: document.getElementById('customize-overlay'),
+      custTabs: document.getElementById('cust-tabs'),
+      custGrid: document.getElementById('cust-grid'),
+      btnCloseCustomize: document.getElementById('btn-close-customize'),
       menuSelectedMapName: document.getElementById('menu-selected-map-name'),
       menuSelectedMapDesc: document.getElementById('menu-selected-map-desc'),
       btnOpenMapSelect: document.getElementById('btn-open-map-select'),
@@ -122,11 +130,22 @@ export class UI {
     this._hitmarkerTimeout = null;
     this._damageFlashTimeout = null;
     this._currentRoomCode = '';
-    this.selectedSkin = 'urbano';
-    this.selectedMap = 'arena_01';
-    this.selectedWeapon = 'ak47';
+    const saved = this._loadProfile();
+    this.selectedSkin = saved.skinId || 'urbano';
+    this.selectedAppearance = {
+      outfit: COSMETICS.outfits[saved.appearance?.outfit] ? saved.appearance.outfit : DEFAULT_APPEARANCE.outfit,
+      headgear: COSMETICS.headgears[saved.appearance?.headgear] ? saved.appearance.headgear : DEFAULT_APPEARANCE.headgear,
+      vest: COSMETICS.vests[saved.appearance?.vest] ? saved.appearance.vest : DEFAULT_APPEARANCE.vest,
+      skinTone: COSMETICS.skinTones[saved.appearance?.skinTone] ? saved.appearance.skinTone : DEFAULT_APPEARANCE.skinTone,
+    };
+    this.selectedMap = (saved.mapId === 'random' || MAPS[saved.mapId]) ? saved.mapId : 'arena_01';
+    this.selectedWeapon = WEAPONS[saved.weaponId] ? saved.weaponId : 'ak47';
+    if (saved.name && this.el.playerName) {
+      this.el.playerName.value = saved.name;
+    }
+    this._custTab = 'outfit';
     this._hubCategory = 'primary';
-    this._hubLoadout = { primary: 'ak47', secondary: 'pistol9mm', melee: 'knife' };
+    this._hubLoadout = { primary: this.selectedWeapon, secondary: 'pistol9mm', melee: 'knife' };
     this._onSelectLoadoutWeapon = null;
 
     // Cache de sprites 2.5D (idle e firing) por arma
@@ -169,6 +188,8 @@ export class UI {
 
     this._bindSelectors();
     this._renderMapSelectGrid();
+    this._updateMenuAppearanceLabel();
+    this._syncSelectedWeaponCard();
 
     const params = new URLSearchParams(window.location.search);
     const codeFromUrl = params.get('sala');
@@ -177,14 +198,119 @@ export class UI {
     }
   }
 
-  _bindSelectors() {
-    this.el.skinSelector?.addEventListener('click', (e) => {
-      const card = e.target.closest('[data-skin]');
-      if (!card) return;
-      this.selectedSkin = card.dataset.skin;
-      for (const btn of this.el.skinSelector.querySelectorAll('.option-card')) {
-        btn.classList.toggle('selected', btn === card);
+  _loadProfile() {
+    try {
+      const raw = localStorage.getItem(PROFILE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  _saveProfile() {
+    try {
+      const data = {
+        name: this.el.playerName?.value?.trim().slice(0, 16) || '',
+        skinId: this.selectedSkin,
+        appearance: this.selectedAppearance,
+        mapId: this.selectedMap,
+        weaponId: this.selectedWeapon,
+      };
+      localStorage.setItem(PROFILE_KEY, JSON.stringify(data));
+    } catch {
+      // ignora restrições de storage
+    }
+  }
+
+  _syncSelectedWeaponCard() {
+    if (!this.el.weaponSelector) return;
+    for (const btn of this.el.weaponSelector.querySelectorAll('.option-card')) {
+      btn.classList.toggle('selected', btn.dataset.weapon === this.selectedWeapon);
+    }
+  }
+
+  _updateMenuAppearanceLabel() {
+    if (!this.el.menuSelectedOutfitName || !this.el.menuSelectedOutfitDesc) return;
+    const outfit = COSMETICS.outfits[this.selectedAppearance.outfit] || COSMETICS.outfits.comum_urbano;
+    const head = COSMETICS.headgears[this.selectedAppearance.headgear] || COSMETICS.headgears.none;
+    const vest = COSMETICS.vests[this.selectedAppearance.vest] || COSMETICS.vests.none;
+    this.el.menuSelectedOutfitName.textContent = outfit.name;
+    this.el.menuSelectedOutfitDesc.textContent = `${head.name} · ${vest.name}`;
+  }
+
+  _renderCustomizeGrid() {
+    if (!this.el.custGrid) return;
+    this.el.custGrid.innerHTML = '';
+    const tab = this._custTab;
+    const mapKey = tab === 'outfit' ? 'outfits' : tab === 'headgear' ? 'headgears' : tab === 'vest' ? 'vests' : 'skinTones';
+    const items = Object.values(COSMETICS[mapKey] || {});
+
+    for (const item of items) {
+      const active = this.selectedAppearance[tab] === item.id;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `cust-card${active ? ' selected' : ''}`;
+      btn.dataset.custValue = item.id;
+
+      if (item.previewColor || item.hex) {
+        const sw = document.createElement('span');
+        sw.className = 'swatch';
+        sw.style.background = item.previewColor || item.hex;
+        btn.appendChild(sw);
       }
+
+      const title = document.createElement('strong');
+      title.textContent = item.name;
+      btn.appendChild(title);
+
+      if (item.desc) {
+        const desc = document.createElement('small');
+        desc.textContent = item.desc;
+        btn.appendChild(desc);
+      }
+
+      this.el.custGrid.appendChild(btn);
+    }
+  }
+
+  _bindSelectors() {
+    this.el.playerName?.addEventListener('input', () => this._saveProfile());
+
+    this.el.btnOpenCustomize?.addEventListener('click', () => {
+      this._renderCustomizeGrid();
+      this.el.menuScreen?.classList.add('hidden');
+      this.el.customizeOverlay?.classList.remove('hidden');
+      if (this._onCustomizeToggle) this._onCustomizeToggle(true, this.selectedAppearance);
+    });
+
+    this.el.btnCloseCustomize?.addEventListener('click', () => {
+      this._saveProfile();
+      this.el.customizeOverlay?.classList.add('hidden');
+      this.el.menuScreen?.classList.remove('hidden');
+      if (this._onCustomizeToggle) this._onCustomizeToggle(false, this.selectedAppearance);
+    });
+
+    this.el.custTabs?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-cust-tab]');
+      if (!btn) return;
+      this._custTab = btn.dataset.custTab;
+      for (const t of this.el.custTabs.querySelectorAll('.hub-tab')) {
+        t.classList.toggle('active', t === btn);
+      }
+      this._renderCustomizeGrid();
+    });
+
+    this.el.custGrid?.addEventListener('click', (e) => {
+      const card = e.target.closest('[data-cust-value]');
+      if (!card) return;
+      this.selectedAppearance = {
+        ...this.selectedAppearance,
+        [this._custTab]: card.dataset.custValue,
+      };
+      this._saveProfile();
+      this._updateMenuAppearanceLabel();
+      this._renderCustomizeGrid();
+      if (this._onAppearanceChange) this._onAppearanceChange(this.selectedAppearance);
     });
 
     this.el.btnOpenMapSelect?.addEventListener('click', () => {
@@ -198,6 +324,7 @@ export class UI {
       const card = e.target.closest('[data-map-option]');
       if (!card) return;
       this.selectedMap = card.dataset.mapOption;
+      this._saveProfile();
       this._updateMenuSelectedMapLabel();
       this._renderMapSelectGrid();
       if (this._onMapPreviewChange) this._onMapPreviewChange(this.selectedMap);
@@ -207,9 +334,8 @@ export class UI {
       const card = e.target.closest('[data-weapon]');
       if (!card) return;
       this.selectedWeapon = card.dataset.weapon;
-      for (const btn of this.el.weaponSelector.querySelectorAll('.option-card')) {
-        btn.classList.toggle('selected', btn === card);
-      }
+      this._saveProfile();
+      this._syncSelectedWeaponCard();
     });
 
     const openSettings = () => this.el.settingsOverlay.classList.remove('hidden');
@@ -224,6 +350,8 @@ export class UI {
     onJoinRoom,
     onStartTestRange,
     onMapPreviewChange,
+    onCustomizeToggle,
+    onAppearanceChange,
     onResume,
     onLeave,
     onToggleMusic,
@@ -236,30 +364,38 @@ export class UI {
     onCastMapVote,
   }) {
     this._onMapPreviewChange = onMapPreviewChange;
+    this._onCustomizeToggle = onCustomizeToggle;
+    this._onAppearanceChange = onAppearanceChange;
     this.el.btnCreate.addEventListener('click', () => {
+      this._saveProfile();
       onCreateRoom({
         name: this.getPlayerName(),
         skinId: this.selectedSkin,
+        appearance: { ...this.selectedAppearance },
         mapId: this.selectedMap,
         weaponId: this.selectedWeapon,
       });
     });
 
     this.el.btnTestRange?.addEventListener('click', () => {
+      this._saveProfile();
       if (onStartTestRange) {
         onStartTestRange({
           name: this.getPlayerName(),
           skinId: this.selectedSkin,
+          appearance: { ...this.selectedAppearance },
           weaponId: this.selectedWeapon,
         });
       }
     });
 
     this.el.btnJoin.addEventListener('click', () => {
+      this._saveProfile();
       const code = this.el.roomCodeInput.value.trim().toUpperCase();
       onJoinRoom({
         name: this.getPlayerName(),
         skinId: this.selectedSkin,
+        appearance: { ...this.selectedAppearance },
         weaponId: this.selectedWeapon,
         code,
       });
@@ -267,10 +403,12 @@ export class UI {
 
     this.el.roomCodeInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
+        this._saveProfile();
         const code = this.el.roomCodeInput.value.trim().toUpperCase();
         onJoinRoom({
           name: this.getPlayerName(),
           skinId: this.selectedSkin,
+          appearance: { ...this.selectedAppearance },
           weaponId: this.selectedWeapon,
           code,
         });
@@ -907,11 +1045,28 @@ export class UI {
     this.el.onlineHeads.innerHTML = '';
 
     for (const p of list) {
-      const skin = SKINS[p.skinId] || SKINS.urbano;
+      const app = p.appearance || DEFAULT_APPEARANCE;
+      const outfit = COSMETICS.outfits[app.outfit] || COSMETICS.outfits.comum_urbano;
+      const tone = COSMETICS.skinTones[app.skinTone] || COSMETICS.skinTones.medio;
       const toHex = (c) => `#${(c >>> 0).toString(16).padStart(6, '0')}`;
-      const skinHex = toHex(skin.skinTone);
-      const topHex = toHex(skin.hasCap ? skin.capColor : skin.hairColor);
-      const accentHex = skin.previewColor || '#64748b';
+      const headId = app.headgear || 'none';
+      const skinHex =
+        headId === 'ski_mask' || headId === 'skull_mask' || headId === 'gas_mask'
+          ? '#111827'
+          : headId === 'chicken_head' || outfit.isChicken
+            ? '#facc15'
+            : tone.hex;
+      const topHex =
+        headId === 'chicken_head'
+          ? '#dc2626'
+          : headId === 'police_hat'
+            ? '#172554'
+            : headId === 'army_helmet'
+              ? '#3f5327'
+              : headId === 'top_hat' || headId === 'cap'
+                ? '#09090b'
+                : toHex(outfit.hairColor ?? 0x2b2118);
+      const accentHex = outfit.previewColor || '#64748b';
 
       const head = document.createElement('div');
       head.className = 'online-head';

@@ -120,6 +120,8 @@ export class Game {
     this._mapVoteActive = false;
     this._mapVoteTimer = 0;
     this._mapVotes = new Map();
+    this._previewPlayer = null;
+    this._previewYaw = 0.4;
 
     // Animação da arma em primeira pessoa, mira (ADS/Scope), tremor de tela e câmera de morte
     this._cameraKick = 0;
@@ -195,6 +197,14 @@ export class Game {
       onMapPreviewChange: (mapId) => {
         if (!this.inMatch && mapId && mapId !== 'random' && MAPS[mapId]) {
           this._loadMap(mapId);
+        }
+      },
+      onCustomizeToggle: (open, appearance) => {
+        this._setCustomizePreview(open, appearance);
+      },
+      onAppearanceChange: (appearance) => {
+        if (this._previewPlayer) {
+          this._updatePreviewMannequin(appearance);
         }
       },
       onResume: () => {
@@ -351,6 +361,41 @@ export class Game {
     this.camera.lookAt(0, 1, 0);
   }
 
+  _setCustomizePreview(open, appearance) {
+    if (this._previewPlayer?.meshGroup) {
+      this.scene.remove(this._previewPlayer.meshGroup);
+      this._previewPlayer = null;
+    }
+    if (!open || this.inMatch) {
+      this._positionMenuCamera();
+      return;
+    }
+    this._previewYaw = 0.45;
+    this._updatePreviewMannequin(appearance);
+    // Posiciona câmera olhando para o personagem no lado esquerdo da tela (painel fica à direita)
+    this.camera.position.set(1.05, 1.38, 25.1);
+    this.camera.lookAt(0.75, 1.05, 22.0);
+  }
+
+  _updatePreviewMannequin(appearance) {
+    if (this._previewPlayer?.meshGroup) {
+      this._previewYaw = this._previewPlayer.meshGroup.rotation.y;
+      this.scene.remove(this._previewPlayer.meshGroup);
+    }
+    const mannequin = new Player({
+      id: 'preview-mannequin',
+      name: this.ui.getPlayerName(),
+      isLocal: false,
+      appearance,
+      weaponId: this.ui.selectedWeapon || MATCH.DEFAULT_WEAPON,
+    });
+    if (mannequin.nameTag) mannequin.nameTag.visible = false;
+    mannequin.meshGroup.position.set(0, 0, 22.0);
+    mannequin.meshGroup.rotation.y = this._previewYaw;
+    this.scene.add(mannequin.meshGroup);
+    this._previewPlayer = mannequin;
+  }
+
   _loadMap(mapId) {
     const nextMap = MAPS[mapId] || MAPS[MATCH.DEFAULT_MAP];
     if (this.mapData?.id === nextMap.id) return;
@@ -361,7 +406,8 @@ export class Game {
     this.world = new World(this.scene, this.mapData);
   }
 
-  _startTestRange({ name, skinId, weaponId }) {
+  _startTestRange({ name, skinId, appearance, weaponId }) {
+    this._setCustomizePreview(false);
     this.net.disconnect();
     this.isHost = true;
     this._isTestMode = true;
@@ -370,6 +416,7 @@ export class Game {
       localId: 'local-tester',
       playerName: name,
       skinId,
+      appearance,
       weaponId,
       roomCode: 'TESTE',
       spawnIndex: 0,
@@ -395,7 +442,8 @@ export class Game {
     }
   }
 
-  async _createRoom({ name, skinId, mapId, weaponId }) {
+  async _createRoom({ name, skinId, appearance, mapId, weaponId }) {
+    this._setCustomizePreview(false);
     this._isTestMode = false;
     const resolvedMapId = mapId === 'random'
       ? PLAYABLE_MAP_IDS[Math.floor(Math.random() * PLAYABLE_MAP_IDS.length)]
@@ -405,14 +453,15 @@ export class Game {
     try {
       const { roomCode, peerId } = await this.net.createRoom();
       this.isHost = true;
-      this._enterMatch({ localId: peerId, playerName: name, skinId, weaponId, roomCode, spawnIndex: 0 });
+      this._enterMatch({ localId: peerId, playerName: name, skinId, appearance, weaponId, roomCode, spawnIndex: 0 });
       this.ui.setNetworkStatus('Aguardando adversário...');
     } catch (err) {
       this.ui.setMenuBusy(false, `Não foi possível criar sala: ${err.message || err.type}`, true);
     }
   }
 
-  async _joinRoom({ name, skinId, weaponId, code }) {
+  async _joinRoom({ name, skinId, appearance, weaponId, code }) {
+    this._setCustomizePreview(false);
     this._isTestMode = false;
     this._loadMap(MATCH.DEFAULT_MAP);
     if (!code) {
@@ -423,13 +472,14 @@ export class Game {
     try {
       const { roomCode, peerId } = await this.net.joinRoom(code);
       this.isHost = false;
-      this._enterMatch({ localId: peerId, playerName: name, skinId, weaponId, roomCode, spawnIndex: 1 });
+      this._enterMatch({ localId: peerId, playerName: name, skinId, appearance, weaponId, roomCode, spawnIndex: 1 });
       this.ui.setNetworkStatus('Conectado ao host');
       this.net.broadcastEvent({
         type: MSG.HELLO,
         id: peerId,
         name,
         skinId,
+        appearance,
         weaponId,
       });
     } catch (err) {
@@ -438,7 +488,7 @@ export class Game {
     }
   }
 
-  _enterMatch({ localId, playerName, skinId, weaponId, roomCode, spawnIndex }) {
+  _enterMatch({ localId, playerName, skinId, appearance, weaponId, roomCode, spawnIndex }) {
     this._clearPlayers();
     this.inMatch = true;
     this._nextSpawnSlot = 1;
@@ -451,6 +501,8 @@ export class Game {
     this._mapVoteActive = false;
     this._mapVoteTimer = 0;
     this._mapVotes = new Map();
+    this._previewPlayer = null;
+    this._previewYaw = 0.4;
     this.ui.setFlashBlind(0);
     this.ui.updateGrenadeCooldowns(this._grenadeCooldowns);
 
@@ -472,6 +524,7 @@ export class Game {
       name: playerName,
       isLocal: true,
       skinId,
+      appearance,
       weaponId: chosenWeapon.id,
       spawnIndex,
     });
@@ -745,6 +798,7 @@ export class Game {
     id,
     name,
     skinId = MATCH.DEFAULT_SKIN,
+    appearance = null,
     weaponId = MATCH.DEFAULT_WEAPON,
     spawnIndex,
     kills = 0,
@@ -760,6 +814,7 @@ export class Game {
       name,
       isLocal: false,
       skinId,
+      appearance,
       weaponId,
       spawnIndex,
     });
@@ -831,6 +886,7 @@ export class Game {
           id: peerId,
           name: msg.name || 'Jogador',
           skinId: msg.skinId || MATCH.DEFAULT_SKIN,
+          appearance: msg.appearance || null,
           weaponId: msg.weaponId || MATCH.DEFAULT_WEAPON,
           spawnIndex,
         });
@@ -839,6 +895,7 @@ export class Game {
           id: p.id,
           name: p.name,
           skinId: p.skinId,
+          appearance: p.appearance,
           weaponId: p.weaponId,
           spawnIndex: p.spawnIndex,
           kills: p.kills,
@@ -863,6 +920,7 @@ export class Game {
               id: remote.id,
               name: remote.name,
               skinId: remote.skinId,
+              appearance: remote.appearance,
               weaponId: remote.weaponId,
               spawnIndex: remote.spawnIndex,
               kills: 0,
@@ -1438,6 +1496,10 @@ export class Game {
         const angle = now * 0.00018;
         this.camera.position.set(Math.sin(angle) * 24, 12, Math.cos(angle) * 24);
         this.camera.lookAt(0, 1, 0);
+      }
+
+      if (!this.inMatch && this._previewPlayer?.meshGroup) {
+        this._previewPlayer.meshGroup.rotation.y += frameDt * 0.65;
       }
 
       this.renderer.render(this.scene, this.camera);

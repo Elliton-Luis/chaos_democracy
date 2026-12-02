@@ -1262,3 +1262,59 @@ input[type="range"] {
   background: linear-gradient(90deg, #f59e0b, #fbbf24);
   transition: width 0.2s ease;
 }
+
+/* Aba de Customização de Personagem (preview 3D à esquerda + painel à direita) */
+.overlay-customize {
+  justify-content: flex-end;
+  padding-right: 4vw;
+  background: linear-gradient(90deg, rgba(10, 14, 20, 0.08) 0%, rgba(10, 14, 20, 0.55) 55%, rgba(10, 14, 20, 0.85) 100%);
+}
+
+.panel-customize {
+  max-width: 520px;
+  width: 92%;
+  max-height: 88vh;
+  overflow-y: auto;
+}
+
+.cust-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0 14px;
+}
+
+.cust-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  text-align: left;
+  background: rgba(24, 29, 36, 0.94);
+  border: 1px solid #475569;
+  color: #f1f5f9;
+  padding: 9px 11px;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.cust-card:hover {
+  border-color: #94a3b8;
+  background: rgba(36, 44, 54, 0.96);
+}
+
+.cust-card.selected {
+  border-color: #f59e0b;
+  background: rgba(66, 42, 12, 0.72);
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.28);
+}
+
+.cust-card strong {
+  font-size: 12.5px;
+  color: #f8fafc;
+}
+
+.cust-card small {
+  font-size: 11px;
+  color: #cbd5e1;
+}

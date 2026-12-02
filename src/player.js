@@ -2,7 +2,7 @@
 // Duas skins de roupa comum + 3 modelos low-poly de armas (1ª e 3ª pessoa).
 
 import * as THREE from 'three';
-import { MATCH, PLAYER, SKINS } from './config.js';
+import { COSMETICS, DEFAULT_APPEARANCE, MATCH, PLAYER, SKINS } from './config.js';
 import { createExtrudedWeaponGeometry } from './textures.js';
 
 function flatMat(color) {
@@ -87,6 +87,7 @@ export class Player {
     name,
     isLocal = false,
     skinId = MATCH.DEFAULT_SKIN,
+    appearance = null,
     weaponId = MATCH.DEFAULT_WEAPON,
     spawnIndex = 0,
   }) {
@@ -94,6 +95,7 @@ export class Player {
     this.name = name;
     this.isLocal = isLocal;
     this.skinId = SKINS[skinId] ? skinId : MATCH.DEFAULT_SKIN;
+    this.appearance = this._normalizeAppearance(appearance, this.skinId);
     this.weaponId = weaponId;
     this.spawnIndex = spawnIndex;
 
@@ -152,25 +154,40 @@ export class Player {
     }
   }
 
+  _normalizeAppearance(app, skinId) {
+    const fallbackOutfit = skinId === 'casual' ? 'comum_casual' : DEFAULT_APPEARANCE.outfit;
+    const fallbackHead = skinId === 'casual' ? 'cap' : DEFAULT_APPEARANCE.headgear;
+    const raw = app && typeof app === 'object' ? app : {};
+    return {
+      outfit: COSMETICS.outfits[raw.outfit] ? raw.outfit : fallbackOutfit,
+      headgear: COSMETICS.headgears[raw.headgear] ? raw.headgear : fallbackHead,
+      vest: COSMETICS.vests[raw.vest] ? raw.vest : DEFAULT_APPEARANCE.vest,
+      skinTone: COSMETICS.skinTones[raw.skinTone] ? raw.skinTone : DEFAULT_APPEARANCE.skinTone,
+    };
+  }
+
   _createBodyMesh() {
-    const skin = SKINS[this.skinId] || SKINS.urbano;
+    const app = this.appearance || DEFAULT_APPEARANCE;
+    const outfit = COSMETICS.outfits[app.outfit] || COSMETICS.outfits.comum_urbano;
+    const toneCfg = COSMETICS.skinTones[app.skinTone] || COSMETICS.skinTones.medio;
     this.meshGroup = new THREE.Group();
     this.flashMaterials = [];
 
-    const skinMat = flatMat(skin.skinTone);
-    const hairMat = flatMat(skin.hairColor);
-    const torsoMat = flatMat(skin.torsoColor);
-    const shirtMat = flatMat(skin.shirtColor);
-    const sleeveMat = flatMat(skin.sleeveColor);
-    const pantsMat = flatMat(skin.pantsColor);
-    const shoeMat = flatMat(skin.shoeColor);
+    const skinColor = outfit.isChicken ? 0xfacc15 : toneCfg.color;
+    const skinMat = flatMat(skinColor);
+    const hairMat = flatMat(outfit.hairColor ?? 0x2b2118);
+    const torsoMat = flatMat(outfit.torsoColor);
+    const shirtMat = flatMat(outfit.shirtColor);
+    const sleeveMat = flatMat(outfit.sleeveColor);
+    const pantsMat = flatMat(outfit.pantsColor);
+    const shoeMat = flatMat(outfit.shoeColor);
     const eyeMat = flatMat(0x111827);
 
     // Guarda materiais que piscam ao receber dano
     this.flashMaterials.push(
-      { mat: torsoMat, base: skin.torsoColor },
-      { mat: sleeveMat, base: skin.sleeveColor },
-      { mat: pantsMat, base: skin.pantsColor }
+      { mat: torsoMat, base: outfit.torsoColor },
+      { mat: sleeveMat, base: outfit.sleeveColor },
+      { mat: pantsMat, base: outfit.pantsColor }
     );
 
     // Hitboxes separadas em cabeça, corpo e braços (para regra da Sniper: 1.7x cabeça, 2 tiros corpo, 20% braços)
@@ -240,6 +257,84 @@ export class Player {
     chestDetail.position.set(0, 1.1, -0.13);
     this.meshGroup.add(chestDetail);
 
+    // Detalhes específicos da roupa escolhida
+    if (outfit.tieColor) {
+      const tie = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.36, 0.04), flatMat(outfit.tieColor));
+      tie.position.set(0, 1.13, -0.142);
+      this.meshGroup.add(tie);
+    }
+    if (outfit.badgeColor) {
+      const badge = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.03), flatMat(outfit.badgeColor));
+      badge.position.set(-0.13, 1.24, -0.14);
+      this.meshGroup.add(badge);
+    }
+    if (outfit.beltColor) {
+      const belt = new THREE.Mesh(new THREE.BoxGeometry(0.49, 0.08, 0.29), flatMat(outfit.beltColor));
+      belt.position.set(0, 0.82, 0);
+      this.meshGroup.add(belt);
+    }
+    if (outfit.camoAccent) {
+      const camoMat = flatMat(outfit.camoAccent);
+      const patch1 = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.14, 0.28), camoMat);
+      patch1.position.set(-0.14, 1.2, 0);
+      const patch2 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.28), camoMat);
+      patch2.position.set(0.13, 0.96, 0);
+      this.meshGroup.add(patch1, patch2);
+    }
+    if (outfit.furCollar) {
+      const collar = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.11, 0.31), flatMat(outfit.furCollar));
+      collar.position.set(0, 1.4, 0.01);
+      this.meshGroup.add(collar);
+    }
+    if (outfit.isChicken) {
+      // Asinhas nas laterais e rabinho de penas
+      const wingMat = flatMat(0xfde047);
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.14), wingMat);
+      tail.position.set(0, 0.9, 0.18);
+      this.meshGroup.add(tail);
+    }
+
+    // ---- Coletes / Casacos Extras ----
+    const vestId = app.vest || 'none';
+    if (vestId === 'kevlar' || vestId === 'police_vest' || vestId === 'army_vest' || vestId === 'gold_vest') {
+      const vestColor =
+        vestId === 'police_vest' ? 0x1e3a8a :
+        vestId === 'army_vest' ? 0x365314 :
+        vestId === 'gold_vest' ? 0xeab308 : 0x18181b;
+      const vestMat = flatMat(vestColor);
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.44, 0.31), vestMat);
+      plate.position.set(0, 1.12, 0);
+      const strapL = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.16, 0.3), vestMat);
+      strapL.position.set(-0.15, 1.36, 0);
+      const strapR = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.16, 0.3), vestMat);
+      strapR.position.set(0.15, 1.36, 0);
+      this.meshGroup.add(plate, strapL, strapR);
+
+      if (vestId === 'police_vest') {
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.51, 0.06, 0.32), flatMat(0x38bdf8));
+        stripe.position.set(0, 1.24, 0);
+        this.meshGroup.add(stripe);
+      } else if (vestId === 'army_vest') {
+        const pouchMat = flatMat(0x273b10);
+        for (const px of [-0.14, 0, 0.14]) {
+          const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.06), pouchMat);
+          pouch.position.set(px, 0.98, -0.17);
+          this.meshGroup.add(pouch);
+        }
+      }
+    } else if (vestId === 'trench_coat') {
+      const coatMat = flatMat(0x292524);
+      const backTail = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.48, 0.06), coatMat);
+      backTail.position.set(0, 0.68, 0.14);
+      const leftTail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.48, 0.3), coatMat);
+      leftTail.position.set(-0.24, 0.68, 0.02);
+      const rightTail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.48, 0.3), coatMat);
+      rightTail.position.set(0.24, 0.68, 0.02);
+      const highCollar = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.28), coatMat);
+      highCollar.position.set(0, 1.42, 0.03);
+      this.meshGroup.add(backTail, leftTail, rightTail, highCollar);
+    }
+
     // ---- Braço esquerdo (balança ao andar) ----
     this.leftArmPivot = new THREE.Group();
     this.leftArmPivot.position.set(-0.31, 1.33, 0);
@@ -284,21 +379,96 @@ export class Player {
     rightEye.position.set(0.065, 0.02, -0.152);
     headGroup.add(leftEye, rightEye);
 
-    // Cabelo topo/trás
-    const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 0.32), hairMat);
-    hairTop.position.set(0, 0.15, 0.01);
-    const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.22, 0.08), hairMat);
-    hairBack.position.set(0, 0.03, 0.13);
-    headGroup.add(hairTop, hairBack);
+    // ---- Acessórios de Cabeça & Máscaras ----
+    const headId = app.headgear || 'none';
+    const hideHair = headId === 'ski_mask' || headId === 'skull_mask' || headId === 'gas_mask' || headId === 'chicken_head' || headId === 'army_helmet';
 
-    // Boné opcional (skin Casual)
-    if (skin.hasCap) {
-      const capMat = flatMat(skin.capColor ?? 0x1c1917);
+    if (!hideHair) {
+      const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 0.32), hairMat);
+      hairTop.position.set(0, 0.15, 0.01);
+      const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.22, 0.08), hairMat);
+      hairBack.position.set(0, 0.03, 0.13);
+      headGroup.add(hairTop, hairBack);
+    }
+
+    if (headId === 'cap') {
+      const capMat = flatMat(0x1c1917);
       const capCrown = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.12, 0.33), capMat);
       capCrown.position.set(0, 0.17, 0);
       const capBrim = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.035, 0.18), capMat);
       capBrim.position.set(0, 0.12, -0.2);
       headGroup.add(capCrown, capBrim);
+    } else if (headId === 'police_hat') {
+      const hatMat = flatMat(0x172554);
+      const brimMat = flatMat(0x09090b);
+      const crown = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.13, 0.35), hatMat);
+      crown.position.set(0, 0.19, 0);
+      const brim = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.035, 0.18), brimMat);
+      brim.position.set(0, 0.13, -0.2);
+      const badge = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.03), flatMat(0xfacc15));
+      badge.position.set(0, 0.19, -0.18);
+      headGroup.add(crown, brim, badge);
+    } else if (headId === 'army_helmet') {
+      const helmMat = flatMat(0x3f5327);
+      const dome = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.19, 0.36), helmMat);
+      dome.position.set(0, 0.13, 0.01);
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.04, 0.33), flatMat(0x273517));
+      strap.position.set(0, 0.05, 0);
+      headGroup.add(dome, strap);
+    } else if (headId === 'ski_mask' || headId === 'skull_mask') {
+      const maskMat = flatMat(0x111827);
+      const hood = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.34, 0.32), maskMat);
+      headGroup.add(hood);
+      // Abertura dos olhos
+      const eyeSlot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.075, 0.02), skinMat);
+      eyeSlot.position.set(0, 0.03, -0.158);
+      headGroup.add(eyeSlot);
+      if (headId === 'skull_mask') {
+        const whiteMat = flatMat(0xf8fafc);
+        const nose = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.025), whiteMat);
+        nose.position.set(0, -0.04, -0.16);
+        const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.07, 0.025), whiteMat);
+        jaw.position.set(0, -0.11, -0.16);
+        headGroup.add(nose, jaw);
+      }
+    } else if (headId === 'gas_mask') {
+      const gmMat = flatMat(0x1f2937);
+      const shell = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.33, 0.32), gmMat);
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.1, 0.04), flatMat(0x0ea5e9));
+      visor.position.set(0, 0.04, -0.16);
+      const snout = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.11, 0.12), flatMat(0x374151));
+      snout.position.set(0, -0.08, -0.19);
+      const filterL = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.08, 8), flatMat(0x4b5563));
+      filterL.rotation.z = Math.PI / 2;
+      filterL.position.set(-0.11, -0.09, -0.18);
+      const filterR = filterL.clone();
+      filterR.position.x = 0.11;
+      headGroup.add(shell, visor, snout, filterL, filterR);
+    } else if (headId === 'chicken_head') {
+      const featherMat = flatMat(0xfacc15);
+      const crestMat = flatMat(0xdc2626);
+      const beakMat = flatMat(0xf97316);
+      const hood = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.34, 0.33), featherMat);
+      const crest = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.24), crestMat);
+      crest.position.set(0, 0.22, -0.02);
+      const beak = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.16), beakMat);
+      beak.position.set(0, -0.02, -0.22);
+      const wattle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.06), crestMat);
+      wattle.position.set(0, -0.09, -0.18);
+      const cEyeL = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.045, 0.02), eyeMat);
+      cEyeL.position.set(-0.08, 0.05, -0.168);
+      const cEyeR = cEyeL.clone();
+      cEyeR.position.x = 0.08;
+      headGroup.add(hood, crest, beak, wattle, cEyeL, cEyeR);
+    } else if (headId === 'top_hat') {
+      const hatMat = flatMat(0x09090b);
+      const brim = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.42), hatMat);
+      brim.position.set(0, 0.16, 0);
+      const cyl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.26, 0.28), hatMat);
+      cyl.position.set(0, 0.3, 0);
+      const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.05, 0.29), flatMat(0xdc2626));
+      ribbon.position.set(0, 0.2, 0);
+      headGroup.add(brim, cyl, ribbon);
     }
 
     this.meshGroup.add(headGroup);
