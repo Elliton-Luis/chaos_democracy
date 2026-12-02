@@ -713,8 +713,9 @@ function makeStairs({ x, z, yLow = 0, yHigh = 3.0, width = 2.4, length = 6.0, st
   return parts;
 }
 
-function makeTower({ x, z, height = 6.0, size = 6.4, stairDir = '+z' }) {
+function makeTower({ x, z, height = 6.0, size = 6.4, stairDir = '+z', openSides = [] }) {
   const half = size / 2;
+  const openSet = new Set([stairDir, ...openSides]);
   const parts = [
     // 4 pilares de sustentação
     { x: x - half + 0.45, y: height / 2, z: z - half + 0.45, w: 0.9, h: height, d: 0.9, mat: 'rust' },
@@ -725,32 +726,34 @@ function makeTower({ x, z, height = 6.0, size = 6.4, stairDir = '+z' }) {
     { x, y: height - 0.25, z, w: size, h: 0.5, d: size, mat: 'concrete' },
   ];
 
-  // Parapeitos com aberturas de tiro nos 3 lados (deixando o lado da escada aberto!)
-  if (stairDir !== '-z') {
+  // Parapeitos com aberturas de tiro nos lados fechados (lados abertos permitem passar andando livremente!)
+  if (!openSet.has('-z')) {
     parts.push(...makeHoledWall({ x, yBase: height, z: z - half + 0.25, length: size, height: 1.9, thickness: 0.4, axis: 'x', holeWidth: 2.6, holeBottom: 1.05, holeTop: 1.9, mat: 'rust' }));
   }
-  if (stairDir !== '+z') {
+  if (!openSet.has('+z')) {
     parts.push(...makeHoledWall({ x, yBase: height, z: z + half - 0.25, length: size, height: 1.9, thickness: 0.4, axis: 'x', holeWidth: 2.6, holeBottom: 1.05, holeTop: 1.9, mat: 'rust' }));
   }
-  if (stairDir !== '-x') {
+  if (!openSet.has('-x')) {
     parts.push(...makeHoledWall({ x: x - half + 0.25, yBase: height, z, length: size, height: 1.9, thickness: 0.4, axis: 'z', holeWidth: 2.6, holeBottom: 1.05, holeTop: 1.9, mat: 'rust' }));
   }
-  if (stairDir !== '+x') {
+  if (!openSet.has('+x')) {
     parts.push(...makeHoledWall({ x: x + half - 0.25, yBase: height, z, length: size, height: 1.9, thickness: 0.4, axis: 'z', holeWidth: 2.6, holeBottom: 1.05, holeTop: 1.9, mat: 'rust' }));
   }
 
   // Escada de 20 degraus suaves (0.30m cada) conectada ao lado aberto da torre
   const stairLen = 11.0;
   if (stairDir === '+z') {
-    parts.push(...makeStairs({ x, z: z + half + stairLen / 2, yLow: 0, yHigh: height, width: 2.6, length: stairLen, steps: 20, dir: '-z', mat: 'rust' }));
+    parts.push(...makeStairs({ x, z: z + half + stairLen / 2, yLow: 0, yHigh: height, width: 2.8, length: stairLen, steps: 20, dir: '-z', mat: 'rust' }));
   } else if (stairDir === '-z') {
-    parts.push(...makeStairs({ x, z: z - half - stairLen / 2, yLow: 0, yHigh: height, width: 2.6, length: stairLen, steps: 20, dir: '+z', mat: 'rust' }));
+    parts.push(...makeStairs({ x, z: z - half - stairLen / 2, yLow: 0, yHigh: height, width: 2.8, length: stairLen, steps: 20, dir: '+z', mat: 'rust' }));
+  } else if (stairDir === '-x') {
+    parts.push(...makeStairs({ x: x - half - stairLen / 2, z, yLow: 0, yHigh: height, width: 2.8, length: stairLen, steps: 20, dir: '+x', mat: 'rust' }));
   }
   return parts;
 }
 
 // Aqueduto Superior em pedra (brick) com arcos abertos embaixo e passarela com janelas de tiro em cima!
-function makeAqueduct({ xStart = -21, xEnd = 28, z = -26, height = 5.2, width = 4.6, arches = 5 }) {
+function makeAqueduct({ xStart = -20.5, xEnd = 28, z = -26, height = 5.2, width = 4.6, arches = 5 }) {
   const length = xEnd - xStart;
   const cx = (xStart + xEnd) / 2;
   const parts = [
@@ -766,34 +769,39 @@ function makeAqueduct({ xStart = -21, xEnd = 28, z = -26, height = 5.2, width = 
     parts.push({ x: px, y: (height - 0.7) / 2, z: z + width / 2 - 0.65, w: 1.5, h: height - 0.7, d: 1.3, mat: 'brick' });
   }
 
-  // Muretas laterais do aqueduto com janelas/aberturas para atirar no pátio abaixo
-  const segCount = 3;
-  const segLen = length / segCount;
-  for (let i = 0; i < segCount; i++) {
-    const sx = xStart + (i + 0.5) * segLen;
+  // Mureta Sul com janelas de tiro — deixa vão central (-2.4..+2.4) e vão Leste (+22..+28) livres para as rampas!
+  const southSegments = [
+    { a: xStart, b: -2.4 },
+    { a: 2.4, b: xEnd - 6.0 },
+  ];
+  for (const seg of southSegments) {
+    const segLen = seg.b - seg.a;
+    const sx = (seg.a + seg.b) / 2;
     parts.push(...makeHoledWall({
       x: sx,
       yBase: height,
       z: z + width / 2 - 0.25,
-      length: segLen - 0.2,
+      length: segLen,
       height: 1.85,
       thickness: 0.45,
       axis: 'x',
-      holeWidth: 3.4,
+      holeWidth: 4.0,
       holeBottom: 1.0,
       holeTop: 1.85,
       mat: 'brick',
     }));
-    parts.push({
-      x: sx,
-      y: height + 0.55,
-      z: z - width / 2 + 0.25,
-      w: segLen - 0.2,
-      h: 1.1,
-      d: 0.45,
-      mat: 'brick',
-    });
   }
+
+  // Mureta Norte contínua (proteção traseira)
+  parts.push({
+    x: cx,
+    y: height + 0.55,
+    z: z - width / 2 + 0.25,
+    w: length,
+    h: 1.1,
+    d: 0.45,
+    mat: 'brick',
+  });
 
   return parts;
 }
@@ -833,14 +841,16 @@ export const MAPS = {
       ...makeHoledWall({ x: 0, yBase: 0, z: -14, length: 14, height: 3.4, thickness: 0.9, axis: 'x', holeWidth: 3.0, holeBottom: 1.15, holeTop: 2.25, mat: 'concrete' }),
       ...makeHoledWall({ x: 0, yBase: 0, z: 14, length: 14, height: 3.4, thickness: 0.9, axis: 'x', holeWidth: 3.0, holeBottom: 1.15, holeTop: 2.25, mat: 'concrete' }),
 
-      // 2 Torres de Vigia / Sniper (altura 6.0m) com escadas e aberturas de tiro
-      ...makeTower({ x: -24, z: -26, height: 6.0, size: 6.4, stairDir: '+z' }),
-      ...makeTower({ x: 24, z: 26, height: 6.0, size: 6.4, stairDir: '-z' }),
+      // 2 Torres de Vigia / Sniper (altura 6.0m) com acessos livres e escadas largas
+      // Torre NW: lado +x aberto conectando direto ao Aqueduto Superior!
+      ...makeTower({ x: -24, z: -26, height: 6.0, size: 6.4, stairDir: '+z', openSides: ['+x'] }),
+      // Torre SE: escada pelo lado -x (voltada para o centro, sem bater no Platô Leste!)
+      ...makeTower({ x: 24, z: 26, height: 6.0, size: 6.4, stairDir: '-x' }),
 
       // Aqueduto Superior de pedra cruzando toda a parte Norte (y = 5.2m, com arcos embaixo e janelas em cima!)
-      ...makeAqueduct({ xStart: -20.5, xEnd: 28, z: -26, height: 5.2, width: 4.6, arches: 5 }),
-      // Pequena escada conectando o Aqueduto (5.2m) à Torre Noroeste (6.0m)
-      ...makeStairs({ x: -20.2, z: -26, yLow: 5.2, yHigh: 6.0, width: 2.8, length: 1.6, steps: 3, dir: '-x', mat: 'wood' }),
+      ...makeAqueduct({ xStart: -20.8, xEnd: 28, z: -26, height: 5.2, width: 4.6, arches: 5 }),
+      // Escadinha suave ligando o Aqueduto (5.2m) à Torre Noroeste (6.0m)
+      ...makeStairs({ x: -20.0, z: -26, yLow: 5.2, yHigh: 6.0, width: 3.2, length: 1.8, steps: 3, dir: '-x', mat: 'wood' }),
 
       // Caixas metálicas (verde-oliva), caixotes de madeira e estruturas preenchendo o mapa
       { x: -10, y: 1.0, z: -8, w: 2.8, h: 2.0, d: 2.4, mat: 'crate' },
@@ -864,16 +874,18 @@ export const MAPS = {
       { x: 0, y: 1.25, z: 29, w: 6.5, h: 2.5, d: 1.0, mat: 'concrete' },
       { x: 0, y: 1.25, z: -29, w: 6.5, h: 2.5, d: 1.0, mat: 'concrete' },
     ],
-    // Rampas inclinadas suaves ligando o chão (y=0) aos terrenos elevados (y=3.0m) e ao Aqueduto (y=5.2m)
+    // Rampas inclinadas suaves SEM sobreposição: todas as áreas são acessíveis andando!
     ramps: [
-      // Platô Oeste (acesso Sul e acesso Leste voltado ao centro)
+      // Platô Oeste (acesso Sul pelo chão + acesso central Leste)
       { minX: -28, maxX: -22, minZ: 11, maxZ: 21, yLow: 0, yHigh: 3.0, dir: '-z', mat: 'wood' },
       { minX: -19, maxX: -11, minZ: -10, maxZ: -6, yLow: 0, yHigh: 3.0, dir: '-x', mat: 'rust' },
-      // Platô Leste (acesso Norte e acesso Oeste voltado ao centro)
-      { minX: 22, maxX: 28, minZ: -21, maxZ: -11, yLow: 0, yHigh: 3.0, dir: '+z', mat: 'wood' },
+      // Platô Leste (acesso Sul pelo chão + acesso central Oeste)
+      { minX: 22, maxX: 28, minZ: 11, maxZ: 21, yLow: 0, yHigh: 3.0, dir: '-z', mat: 'wood' },
       { minX: 11, maxX: 19, minZ: 6, maxZ: 10, yLow: 0, yHigh: 3.0, dir: '+x', mat: 'rust' },
-      // Rampa de pedra ligando o Platô Leste (y=3.0) ao Aqueduto Superior (y=5.2)!
-      { minX: 23, maxX: 27, minZ: -23.7, maxZ: -11, yLow: 3.0, yHigh: 5.2, dir: '-z', mat: 'brick' },
+      // Rampa livre ligando o Platô Leste (y=3.0) direto ao Aqueduto Superior (y=5.2)!
+      { minX: 22.5, maxX: 27.5, minZ: -23.7, maxZ: -11, yLow: 3.0, yHigh: 5.2, dir: '-z', mat: 'brick' },
+      // Rampa central ligando o chão Norte (y=0) direto ao Aqueduto (y=5.2) para acesso rápido!
+      { minX: -2.2, maxX: 2.2, minZ: -23.7, maxZ: -14.5, yLow: 0, yHigh: 5.2, dir: '-z', mat: 'wood' },
     ],
     // Pontos de nascimento separados e protegidos
     spawns: [
