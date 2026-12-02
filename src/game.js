@@ -120,6 +120,11 @@ export class Game {
     this._mapVoteActive = false;
     this._mapVoteTimer = 0;
     this._mapVotes = new Map();
+    this._lobbyPhase = null; // null | 'waiting' | 'voting'
+    this._lobbyPlayers = new Map();
+    this._hostId = null;
+    this._roomCode = '';
+    this._localPendingInfo = null;
     this._previewPlayer = null;
     this._previewYaw = 0.4;
 
@@ -194,11 +199,6 @@ export class Game {
       onCreateRoom: (opts) => this._createRoom(opts),
       onJoinRoom: (opts) => this._joinRoom(opts),
       onStartTestRange: (opts) => this._startTestRange(opts),
-      onMapPreviewChange: (mapId) => {
-        if (!this.inMatch && mapId && mapId !== 'random' && MAPS[mapId]) {
-          this._loadMap(mapId);
-        }
-      },
       onCustomizeToggle: (open, appearance) => {
         this._setCustomizePreview(open, appearance);
       },
@@ -207,6 +207,12 @@ export class Game {
           this._updatePreviewMannequin(appearance);
         }
       },
+      onLobbyStartVote: () => {
+        if (this.isHost && this._lobbyPhase === 'waiting') {
+          this._hostStartLobbyVote();
+        }
+      },
+      onLobbyLeave: () => this._leaveMatch(),
       onResume: () => {
         this.ui.setPaused(false);
         this.input.requestPointerLock();
@@ -442,19 +448,39 @@ export class Game {
     }
   }
 
-  async _createRoom({ name, skinId, appearance, mapId, weaponId }) {
+  async _createRoom({ name, skinId, appearance, weaponId }) {
     this._setCustomizePreview(false);
     this._isTestMode = false;
-    const resolvedMapId = mapId === 'random'
-      ? PLAYABLE_MAP_IDS[Math.floor(Math.random() * PLAYABLE_MAP_IDS.length)]
-      : (MAPS[mapId] ? mapId : MATCH.DEFAULT_MAP);
-    this._loadMap(resolvedMapId);
     this.ui.setMenuBusy(true, 'Criando sala P2P...');
     try {
       const { roomCode, peerId } = await this.net.createRoom();
       this.isHost = true;
-      this._enterMatch({ localId: peerId, playerName: name, skinId, appearance, weaponId, roomCode, spawnIndex: 0 });
-      this.ui.setNetworkStatus('Aguardando adversário...');
+      this._hostId = peerId;
+      this._roomCode = roomCode;
+      this._nextSpawnSlot = 1;
+      this._lobbyPhase = 'waiting';
+      this._lobbyPlayers.clear();
+      this._mapVotes.clear();
+      this._localPendingInfo = {
+        localId: peerId,
+        playerName: name,
+        skinId,
+        appearance,
+        weaponId,
+        roomCode,
+        spawnIndex: 0,
+      };
+      this._lobbyPlayers.set(peerId, {
+        id: peerId,
+        name,
+        skinId,
+        appearance,
+        weaponId,
+        spawnIndex: 0,
+      });
+      this.ui.setMenuBusy(false, '');
+      this.ui.showLobby(roomCode, true);
+      this.ui.updateLobbyPlayers(this._lobbyPlayers.values(), peerId, this._hostId);
     } catch (err) {
       this.ui.setMenuBusy(false, `Não foi possível criar sala: ${err.message || err.type}`, true);
     }
@@ -463,7 +489,6 @@ export class Game {
   async _joinRoom({ name, skinId, appearance, weaponId, code }) {
     this._setCustomizePreview(false);
     this._isTestMode = false;
-    this._loadMap(MATCH.DEFAULT_MAP);
     if (!code) {
       this.ui.setMenuBusy(false, 'Digite o código da sala.', true);
       return;
@@ -472,8 +497,30 @@ export class Game {
     try {
       const { roomCode, peerId } = await this.net.joinRoom(code);
       this.isHost = false;
-      this._enterMatch({ localId: peerId, playerName: name, skinId, appearance, weaponId, roomCode, spawnIndex: 1 });
-      this.ui.setNetworkStatus('Conectado ao host');
+      this._roomCode = roomCode;
+      this._lobbyPhase = 'waiting';
+      this._lobbyPlayers.clear();
+      this._mapVotes.clear();
+      this._localPendingInfo = {
+        localId: peerId,
+        playerName: name,
+        skinId,
+        appearance,
+        weaponId,
+        roomCode,
+        spawnIndex: 1,
+      };
+      this._lobbyPlayers.set(peerId, {
+        id: peerId,
+        name,
+        skinId,
+        appearance,
+        weaponId,
+        spawnIndex: 1,
+      });
+      this.ui.setMenuBusy(false, '');
+      this.ui.showLobby(roomCode, false);
+      this.ui.updateLobbyPlayers(this._lobbyPlayers.values(), peerId, this._hostId);
       this.net.broadcastEvent({
         type: MSG.HELLO,
         id: peerId,
@@ -486,6 +533,73 @@ export class Game {
       this.net.disconnect();
       this.ui.setMenuBusy(false, `Falha ao entrar: ${err.message || err.type}`, true);
     }
+  }
+
+  _hostBroadcastLobbyState() {
+    if (!this.isHost || !this._lobbyPhase) return;
+    const payload = {
+      type: MSG.LOBBY_STATE,
+      hostId: this._hostId,
+      phase: this._lobbyPhase,
+      players: [...this._lobbyPlayers.values()],
+      votes: Object.fromEntries(this._mapVotes.entries()),
+      remaining: this._mapVoteTimer,
+    };
+    this.ui.updateLobbyPlayers(this._lobbyPlayers.values(), this._localPendingInfo?.localId, this._hostId);
+    this.net.broadcastEvent(payload);
+  }
+
+  _hostStartLobbyVote() {
+    if (!this.isHost) return;
+    this._lobbyPhase = 'voting';
+    this.ui.hideLobby();
+    this._mapVoteOpen = true;
+    this.ui.setMapVoteVisible(true, false);
+    this._hostStartMapVote();
+    this.net.broadcastEvent({
+      type: MSG.LOBBY_TO_VOTE,
+      remaining: this._mapVoteTimer,
+      votes: Object.fromEntries(this._mapVotes.entries()),
+    });
+  }
+
+  _startMatchFromLobby(mapId, wasRandom, playersList) {
+    this._lobbyPhase = null;
+    this._mapVoteActive = false;
+    this._mapVoteOpen = false;
+    this._mapVoteTimer = 0;
+    this._mapVotes.clear();
+    this.ui.hideLobby();
+    this.ui.setMapVoteVisible(false, true);
+
+    this._loadMap(mapId);
+
+    const list = Array.isArray(playersList) && playersList.length > 0
+      ? playersList
+      : [...this._lobbyPlayers.values()];
+    const localId = this._localPendingInfo?.localId;
+    const me = list.find((p) => p.id === localId);
+
+    this._enterMatch({
+      localId: me?.id || this._localPendingInfo.localId,
+      playerName: me?.name || this._localPendingInfo.playerName,
+      skinId: me?.skinId || this._localPendingInfo.skinId,
+      appearance: me?.appearance || this._localPendingInfo.appearance,
+      weaponId: me?.weaponId || this._localPendingInfo.weaponId,
+      roomCode: this._roomCode,
+      spawnIndex: me?.spawnIndex ?? this._localPendingInfo.spawnIndex ?? 0,
+    });
+
+    for (const pData of list) {
+      if (pData.id === this.localPlayer?.id) continue;
+      this._addRemotePlayer(pData);
+    }
+    this._refreshScoreboard();
+
+    const mapName = this.mapData?.name || mapId;
+    this.ui.setNetworkStatus(
+      wasRandom ? `Aleatório sorteou: ${mapName}` : `Mapa selecionado: ${mapName}`
+    );
   }
 
   _enterMatch({ localId, playerName, skinId, appearance, weaponId, roomCode, spawnIndex }) {
@@ -501,6 +615,11 @@ export class Game {
     this._mapVoteActive = false;
     this._mapVoteTimer = 0;
     this._mapVotes = new Map();
+    this._lobbyPhase = null; // null | 'waiting' | 'voting'
+    this._lobbyPlayers = new Map();
+    this._hostId = null;
+    this._roomCode = '';
+    this._localPendingInfo = null;
     this._previewPlayer = null;
     this._previewYaw = 0.4;
     this.ui.setFlashBlind(0);
@@ -605,11 +724,13 @@ export class Game {
   }
 
   _castMapVote(mapId) {
-    if (!this.inMatch || this._isTestMode) return;
+    if ((!this.inMatch && this._lobbyPhase !== 'voting') || this._isTestMode) return;
     if (mapId !== 'random' && !PLAYABLE_MAP_IDS.includes(mapId)) return;
+    const voterId = this.localPlayer?.id || this._localPendingInfo?.localId;
+    if (!voterId) return;
     if (this.isHost) {
       if (!this._mapVoteActive) this._hostStartMapVote();
-      this._hostRecordMapVote(this.localPlayer.id, mapId);
+      this._hostRecordMapVote(voterId, mapId);
     } else {
       this.net.broadcastEvent({ type: MSG.MAP_VOTE_CAST, mapId });
     }
@@ -628,7 +749,9 @@ export class Game {
     if (mapId !== 'random' && !PLAYABLE_MAP_IDS.includes(mapId)) return;
     this._mapVotes.set(voterId, mapId);
 
-    const totalVoters = [...this.players.values()].filter((p) => !p.isDummy).length;
+    const totalVoters = this._lobbyPhase === 'voting'
+      ? this._lobbyPlayers.size
+      : [...this.players.values()].filter((p) => !p.isDummy).length;
     if (totalVoters > 0 && this._mapVotes.size >= totalVoters && this._mapVoteTimer > 1.2) {
       this._mapVoteTimer = 1.2;
     }
@@ -663,9 +786,13 @@ export class Game {
     for (const choice of this._mapVotes.values()) {
       if (counts[choice] !== undefined) counts[choice] += 1;
     }
-    const myVote = this.localPlayer ? this._mapVotes.get(this.localPlayer.id) || null : null;
-    const totalPlayers = [...this.players.values()].filter((p) => !p.isDummy).length;
-    this.ui.updateMapVote(counts, myVote, this._mapVoteTimer, this.mapData?.id, totalPlayers);
+    const localId = this.localPlayer?.id || this._localPendingInfo?.localId;
+    const myVote = localId ? this._mapVotes.get(localId) || null : null;
+    const totalPlayers = this._lobbyPhase === 'voting'
+      ? this._lobbyPlayers.size
+      : [...this.players.values()].filter((p) => !p.isDummy).length;
+    const activeMapId = this.inMatch ? this.mapData?.id : null;
+    this.ui.updateMapVote(counts, myVote, this._mapVoteTimer, activeMapId, totalPlayers);
   }
 
   _hostFinishMapVote() {
@@ -697,12 +824,27 @@ export class Game {
     let targetMapId = winnerChoice;
     if (winnerChoice === 'random' || !MAPS[winnerChoice]) {
       wasRandom = true;
-      const others = PLAYABLE_MAP_IDS.filter((id) => id !== this.mapData?.id);
+      const others = this.inMatch
+        ? PLAYABLE_MAP_IDS.filter((id) => id !== this.mapData?.id)
+        : PLAYABLE_MAP_IDS;
       const pool = others.length > 0 ? others : PLAYABLE_MAP_IDS;
       targetMapId = pool[Math.floor(Math.random() * pool.length)];
     }
 
     this._mapVotes.clear();
+    if (this._lobbyPhase === 'voting') {
+      const playersList = [...this._lobbyPlayers.values()];
+      const startMsg = {
+        type: MSG.MATCH_START,
+        mapId: targetMapId,
+        wasRandom,
+        players: playersList,
+      };
+      this._startMatchFromLobby(targetMapId, wasRandom, playersList);
+      this.net.broadcastEvent(startMsg);
+      return;
+    }
+
     const msg = { type: MSG.MAP_CHANGE, mapId: targetMapId, wasRandom };
     this._applyMapChange(targetMapId, wasRandom);
     this.net.broadcastEvent(msg);
@@ -771,7 +913,10 @@ export class Game {
     this._arsenalOpen = false;
     this._mapVoteOpen = false;
     this._mapVoteActive = false;
+    this._lobbyPhase = null;
+    this._lobbyPlayers.clear();
     this._mapVotes.clear();
+    this.ui.hideLobby();
     this.ui.setArsenalVisible(false);
     this.ui.setMapVoteVisible(false);
     this.input.setActive(false);
@@ -842,6 +987,18 @@ export class Game {
   }
 
   _onPeerDisconnected(peerId) {
+    if (this._lobbyPhase) {
+      this._lobbyPlayers.delete(peerId);
+      this._mapVotes.delete(peerId);
+      if (this.isHost) {
+        this._hostBroadcastLobbyState();
+        if (this._lobbyPhase === 'voting') this._hostBroadcastMapVoteState();
+      } else {
+        this._leaveMatch();
+      }
+      return;
+    }
+
     const p = this.players.get(peerId);
     if (p) {
       if (p.meshGroup) this.scene.remove(p.meshGroup);
@@ -876,12 +1033,30 @@ export class Game {
   }
 
   _onEventMessage(peerId, msg) {
-    if (!this.inMatch || !msg) return;
+    if ((!this.inMatch && !this._lobbyPhase) || !msg) return;
 
     switch (msg.type) {
       case MSG.HELLO: {
         if (!this.isHost) return;
         const spawnIndex = this._nextSpawnSlot++;
+
+        // Se ainda estamos na Sala de Espera / Votação de Mapa, adiciona ao lobby!
+        if (this._lobbyPhase) {
+          this._lobbyPlayers.set(peerId, {
+            id: peerId,
+            name: msg.name || 'Jogador',
+            skinId: msg.skinId || MATCH.DEFAULT_SKIN,
+            appearance: msg.appearance || null,
+            weaponId: msg.weaponId || MATCH.DEFAULT_WEAPON,
+            spawnIndex,
+          });
+          this._hostBroadcastLobbyState();
+          if (this._lobbyPhase === 'voting') {
+            this._hostBroadcastMapVoteState();
+          }
+          break;
+        }
+
         const remote = this._addRemotePlayer({
           id: peerId,
           name: msg.name || 'Jogador',
@@ -935,10 +1110,64 @@ export class Game {
         break;
       }
 
+      case MSG.LOBBY_STATE: {
+        if (this.isHost) return;
+        this._hostId = msg.hostId;
+        this._lobbyPhase = msg.phase || 'waiting';
+        this._lobbyPlayers.clear();
+        for (const p of msg.players || []) {
+          this._lobbyPlayers.set(p.id, p);
+          if (p.id === this._localPendingInfo?.localId) {
+            this._localPendingInfo.spawnIndex = p.spawnIndex;
+          }
+        }
+        if (this._lobbyPhase === 'waiting') {
+          this.ui.showLobby(this._roomCode, false);
+          this.ui.updateLobbyPlayers(this._lobbyPlayers.values(), this._localPendingInfo?.localId, this._hostId);
+        } else if (this._lobbyPhase === 'voting') {
+          this.ui.hideLobby();
+          this._mapVoteOpen = true;
+          this._mapVoteActive = true;
+          this._mapVoteTimer = msg.remaining ?? 15;
+          this._mapVotes = new Map(Object.entries(msg.votes || {}));
+          this.ui.setMapVoteVisible(true, false);
+          this._syncMapVoteUi();
+        }
+        break;
+      }
+
+      case MSG.LOBBY_TO_VOTE: {
+        if (this.isHost) return;
+        this._lobbyPhase = 'voting';
+        this.ui.hideLobby();
+        this._mapVoteOpen = true;
+        this._mapVoteActive = true;
+        this._mapVoteTimer = msg.remaining ?? 15;
+        this._mapVotes = new Map(Object.entries(msg.votes || {}));
+        this.ui.setMapVoteVisible(true, false);
+        this._syncMapVoteUi();
+        break;
+      }
+
+      case MSG.MATCH_START: {
+        if (this.isHost) return;
+        this._startMatchFromLobby(msg.mapId, Boolean(msg.wasRandom), msg.players);
+        break;
+      }
+
       case MSG.WELCOME: {
         if (this.isHost) return;
         if (msg.mapId) {
           this._loadMap(msg.mapId);
+        }
+        // Se o jogador entrou com a partida já rolando, sai da sala de espera direto para o jogo
+        if (!this.inMatch && this._localPendingInfo) {
+          this._lobbyPhase = null;
+          this.ui.hideLobby();
+          this._enterMatch({
+            ...this._localPendingInfo,
+            spawnIndex: msg.yourSpawnIndex ?? 1,
+          });
         }
         const spawn = this.world.getSpawnPoint(msg.yourSpawnIndex);
         this.localPlayer.spawnIndex = msg.yourSpawnIndex;
@@ -1500,6 +1729,14 @@ export class Game {
 
       if (!this.inMatch && this._previewPlayer?.meshGroup) {
         this._previewPlayer.meshGroup.rotation.y += frameDt * 0.65;
+      }
+
+      if (!this.inMatch && this._lobbyPhase === 'voting' && this._mapVoteActive) {
+        this._mapVoteTimer = Math.max(0, this._mapVoteTimer - frameDt);
+        this.ui.updateMapVoteTimer(this._mapVoteTimer);
+        if (this.isHost && this._mapVoteTimer <= 0) {
+          this._hostFinishMapVote();
+        }
       }
 
       this.renderer.render(this.scene, this.camera);

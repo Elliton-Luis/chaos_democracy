@@ -31,18 +31,6 @@
       </div>
 
       <div class="field">
-        <label>Mapa da Sala</label>
-        <div class="map-picker-row">
-          <img id="menu-selected-map-img" class="menu-picker-thumb" alt="" />
-          <div class="map-picker-current">
-            <strong id="menu-selected-map-name">Complexo Industrial</strong>
-            <small id="menu-selected-map-desc">84×84 · Aqueduto, torres e barracos</small>
-          </div>
-          <button type="button" id="btn-open-map-select" class="btn btn-secondary btn-map-open">Escolher Mapa</button>
-        </div>
-      </div>
-
-      <div class="field">
         <label>Personagem &amp; Cosméticos</label>
         <div class="map-picker-row">
           <img id="menu-selected-outfit-img" class="menu-picker-thumb menu-picker-thumb-sq" alt="" />
@@ -136,21 +124,38 @@
     </div>
   </div>
 
-  <!-- Tela dedicada de Seleção de Mapa (Menu Inicial) -->
-  <div id="map-select-overlay" class="overlay hidden">
-    <div class="panel panel-maps">
+  <!-- Sala de Espera (Lobby pós-criação / entrada na sala) -->
+  <div id="lobby-overlay" class="overlay hidden">
+    <div class="panel panel-lobby">
       <div class="hub-header">
         <div>
-          <h2>SELECIONAR MAPA</h2>
-          <p class="subtitle">Escolha um dos 5 mapas ou Aleatório (Random)</p>
+          <h2>SALA DE ESPERA</h2>
+          <p class="subtitle">Convide amigos antes de votar o mapa da partida</p>
+        </div>
+        <div class="lobby-code-box">
+          <span>CÓDIGO</span>
+          <strong id="lobby-room-code">------</strong>
         </div>
       </div>
-      <div id="map-select-grid" class="map-cards-grid"></div>
-      <button type="button" id="btn-close-map-select" class="btn btn-primary">Confirmar Mapa</button>
+
+      <div class="lobby-actions-top">
+        <button type="button" id="btn-lobby-copy-code" class="btn btn-secondary">Copiar Código</button>
+        <button type="button" id="btn-lobby-copy-link" class="btn btn-secondary">Copiar Link de Convite</button>
+      </div>
+
+      <div class="field">
+        <label>Jogadores na Sala (<span id="lobby-player-count">1</span>)</label>
+        <div id="lobby-players-list" class="lobby-players-list"></div>
+      </div>
+
+      <p id="lobby-status" class="status-text"></p>
+
+      <button type="button" id="btn-lobby-start-vote" class="btn btn-primary">Ir para Votação de Mapa →</button>
+      <button type="button" id="btn-lobby-leave" class="btn btn-danger">Sair da Sala</button>
     </div>
   </div>
 
-  <!-- Tela dedicada de Votação de Mapa (Em Jogo - Tecla V) -->
+  <!-- Tela dedicada de Votação de Mapa (Após Sala de Espera ou Tecla V em jogo) -->
   <div id="map-vote-overlay" class="overlay hidden">
     <div class="panel panel-maps">
       <div class="hub-header">

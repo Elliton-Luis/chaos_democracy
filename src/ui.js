@@ -84,13 +84,16 @@ export class UI {
       custTabs: document.getElementById('cust-tabs'),
       custGrid: document.getElementById('cust-grid'),
       btnCloseCustomize: document.getElementById('btn-close-customize'),
-      menuSelectedMapImg: document.getElementById('menu-selected-map-img'),
-      menuSelectedMapName: document.getElementById('menu-selected-map-name'),
-      menuSelectedMapDesc: document.getElementById('menu-selected-map-desc'),
-      btnOpenMapSelect: document.getElementById('btn-open-map-select'),
-      mapSelectOverlay: document.getElementById('map-select-overlay'),
-      mapSelectGrid: document.getElementById('map-select-grid'),
-      btnCloseMapSelect: document.getElementById('btn-close-map-select'),
+
+      lobbyOverlay: document.getElementById('lobby-overlay'),
+      lobbyRoomCode: document.getElementById('lobby-room-code'),
+      lobbyPlayerCount: document.getElementById('lobby-player-count'),
+      lobbyPlayersList: document.getElementById('lobby-players-list'),
+      lobbyStatus: document.getElementById('lobby-status'),
+      btnLobbyCopyCode: document.getElementById('btn-lobby-copy-code'),
+      btnLobbyCopyLink: document.getElementById('btn-lobby-copy-link'),
+      btnLobbyStartVote: document.getElementById('btn-lobby-start-vote'),
+      btnLobbyLeave: document.getElementById('btn-lobby-leave'),
 
       mapVoteOverlay: document.getElementById('map-vote-overlay'),
       mapVoteGrid: document.getElementById('map-vote-grid'),
@@ -189,7 +192,6 @@ export class UI {
     this._killFeedToggle = false;
 
     this._bindSelectors();
-    this._renderMapSelectGrid();
     this._updateMenuAppearanceLabel();
     this._injectMenuWeaponIcons();
     this._syncSelectedWeaponCard();
@@ -340,23 +342,6 @@ export class UI {
       if (this._onAppearanceChange) this._onAppearanceChange(this.selectedAppearance);
     });
 
-    this.el.btnOpenMapSelect?.addEventListener('click', () => {
-      this._renderMapSelectGrid();
-      this.el.mapSelectOverlay?.classList.remove('hidden');
-    });
-    this.el.btnCloseMapSelect?.addEventListener('click', () => {
-      this.el.mapSelectOverlay?.classList.add('hidden');
-    });
-    this.el.mapSelectGrid?.addEventListener('click', (e) => {
-      const card = e.target.closest('[data-map-option]');
-      if (!card) return;
-      this.selectedMap = card.dataset.mapOption;
-      this._saveProfile();
-      this._updateMenuSelectedMapLabel();
-      this._renderMapSelectGrid();
-      if (this._onMapPreviewChange) this._onMapPreviewChange(this.selectedMap);
-    });
-
     this.el.weaponSelector?.addEventListener('click', (e) => {
       const card = e.target.closest('[data-weapon]');
       if (!card) return;
@@ -376,9 +361,10 @@ export class UI {
     onCreateRoom,
     onJoinRoom,
     onStartTestRange,
-    onMapPreviewChange,
     onCustomizeToggle,
     onAppearanceChange,
+    onLobbyStartVote,
+    onLobbyLeave,
     onResume,
     onLeave,
     onToggleMusic,
@@ -390,7 +376,6 @@ export class UI {
     onCloseMapVote,
     onCastMapVote,
   }) {
-    this._onMapPreviewChange = onMapPreviewChange;
     this._onCustomizeToggle = onCustomizeToggle;
     this._onAppearanceChange = onAppearanceChange;
     this.el.btnCreate.addEventListener('click', () => {
@@ -399,7 +384,6 @@ export class UI {
         name: this.getPlayerName(),
         skinId: this.selectedSkin,
         appearance: { ...this.selectedAppearance },
-        mapId: this.selectedMap,
         weaponId: this.selectedWeapon,
       });
     });
@@ -440,6 +424,16 @@ export class UI {
           code,
         });
       }
+    });
+
+    this.el.btnLobbyStartVote?.addEventListener('click', () => onLobbyStartVote && onLobbyStartVote());
+    this.el.btnLobbyLeave?.addEventListener('click', () => onLobbyLeave && onLobbyLeave());
+    this.el.btnLobbyCopyCode?.addEventListener('click', () => {
+      this._copyText(this._currentRoomCode, this.el.lobbyStatus, 'Código copiado!');
+    });
+    this.el.btnLobbyCopyLink?.addEventListener('click', () => {
+      const url = `${window.location.origin}${window.location.pathname}?room=${this._currentRoomCode}`;
+      this._copyText(url, this.el.lobbyStatus, 'Link de convite copiado!');
     });
 
     this.el.btnResume.addEventListener('click', () => onResume());
@@ -564,6 +558,8 @@ export class UI {
 
   showMenu() {
     this.el.menuScreen.classList.remove('hidden');
+    this.el.lobbyOverlay?.classList.add('hidden');
+    this.el.mapVoteOverlay?.classList.add('hidden');
     this.el.hud.classList.add('hidden');
     this.el.pauseOverlay.classList.add('hidden');
     this.el.deathOverlay.classList.add('hidden');
@@ -577,6 +573,8 @@ export class UI {
     this.el.pauseRoomCode.textContent = roomCode;
     this.setActiveWeapon(weaponConfig);
     this.el.menuScreen.classList.add('hidden');
+    this.el.lobbyOverlay?.classList.add('hidden');
+    this.el.mapVoteOverlay?.classList.add('hidden');
     this.el.hud.classList.remove('hidden');
     this.el.deathOverlay.classList.add('hidden');
   }
@@ -696,8 +694,78 @@ export class UI {
     this.el.arsenalOverlay?.classList.toggle('hidden', !visible);
   }
 
-  setMapVoteVisible(visible) {
+  showLobby(roomCode, isHost) {
+    this._currentRoomCode = roomCode;
+    this.el.menuScreen.classList.add('hidden');
+    this.el.customizeOverlay?.classList.add('hidden');
+    this.el.hud.classList.add('hidden');
+    this.el.pauseOverlay.classList.add('hidden');
+    this.el.deathOverlay.classList.add('hidden');
+    this.el.mapVoteOverlay?.classList.add('hidden');
+    this.el.lobbyOverlay?.classList.remove('hidden');
+    if (this.el.lobbyRoomCode) this.el.lobbyRoomCode.textContent = roomCode;
+    if (this.el.btnLobbyStartVote) {
+      this.el.btnLobbyStartVote.classList.toggle('hidden', !isHost);
+    }
+    if (this.el.lobbyStatus) {
+      this.el.lobbyStatus.textContent = isHost
+        ? 'Você é o Host. Quando todos entrarem, clique para iniciar a votação de mapa.'
+        : 'Conectado! Aguardando o Host iniciar a votação de mapa...';
+    }
+  }
+
+  hideLobby() {
+    this.el.lobbyOverlay?.classList.add('hidden');
+  }
+
+  updateLobbyPlayers(players, localId, hostId) {
+    if (!this.el.lobbyPlayersList) return;
+    const list = [...players];
+    if (this.el.lobbyPlayerCount) {
+      this.el.lobbyPlayerCount.textContent = String(list.length);
+    }
+    this.el.lobbyPlayersList.innerHTML = '';
+
+    for (const p of list) {
+      const app = p.appearance || DEFAULT_APPEARANCE;
+      const outfit = COSMETICS.outfits[app.outfit] || COSMETICS.outfits.comum_urbano;
+
+      const row = document.createElement('div');
+      row.className = `lobby-player-row${p.id === localId ? ' is-local' : ''}`;
+
+      const icon = document.createElement('img');
+      icon.className = 'lobby-player-icon';
+      icon.src = createCosmeticIconDataURL('outfit', outfit.id, outfit.previewColor);
+      icon.alt = p.name;
+
+      const name = document.createElement('strong');
+      name.textContent = p.name;
+
+      const tags = document.createElement('div');
+      tags.className = 'lobby-player-tags';
+      if (p.id === hostId) {
+        const b = document.createElement('span');
+        b.className = 'lobby-tag lobby-tag-host';
+        b.textContent = 'HOST';
+        tags.appendChild(b);
+      }
+      if (p.id === localId) {
+        const b = document.createElement('span');
+        b.className = 'lobby-tag lobby-tag-you';
+        b.textContent = 'VOCÊ';
+        tags.appendChild(b);
+      }
+
+      row.append(icon, name, tags);
+      this.el.lobbyPlayersList.appendChild(row);
+    }
+  }
+
+  setMapVoteVisible(visible, allowClose = true) {
     this.el.mapVoteOverlay?.classList.toggle('hidden', !visible);
+    if (this.el.btnCloseMapVote) {
+      this.el.btnCloseMapVote.classList.toggle('hidden', !allowClose);
+    }
   }
 
   _getMapOptions() {
