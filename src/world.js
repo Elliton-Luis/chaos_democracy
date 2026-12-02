@@ -274,6 +274,9 @@ export class World {
     // 5. Mísseis / RPGs ativos voando no ar (com hitbox interceptável por balas!)
     this.rockets = new Map();
     this._rocketRay = new THREE.Raycaster();
+
+    // 6. Granadas / Flash / Bombas de Recursão ativas
+    this.grenades = new Map();
   }
 
   getColliders() {
@@ -683,6 +686,136 @@ export class World {
     }
   }
 
+  // ---- Granadas, Flashbang e Bombas de Recursão (com física de arco e quique) ----
+
+  spawnGrenade({ id, shooterId, grenadeType, origin, velocity, fuse = 2.0, color = 0x4d7c0f }) {
+    if (this.grenades.has(id)) return this.grenades.get(id);
+
+    if (this.grenades.size >= 16) {
+      const oldestId = this.grenades.keys().next().value;
+      if (oldestId) this.removeGrenade(oldestId);
+    }
+
+    const group = new THREE.Group();
+    const bodyMat = new THREE.MeshLambertMaterial({ color, flatShading: true });
+    const capMat = new THREE.MeshLambertMaterial({ color: 0x27272a, flatShading: true });
+
+    const body = new THREE.Mesh(
+      grenadeType === 'flash'
+        ? new THREE.CylinderGeometry(0.065, 0.065, 0.2, 6)
+        : new THREE.IcosahedronGeometry(0.11, 0),
+      bodyMat
+    );
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.06), capMat);
+    cap.position.y = 0.11;
+    group.add(body, cap);
+    group.position.set(origin.x, origin.y, origin.z);
+    this.scene.add(group);
+
+    const g = {
+      id,
+      shooterId,
+      grenadeType,
+      x: origin.x,
+      y: origin.y,
+      z: origin.z,
+      vx: velocity.x,
+      vy: velocity.y,
+      vz: velocity.z,
+      fuse,
+      group,
+    };
+    this.grenades.set(id, g);
+    return g;
+  }
+
+  removeGrenade(id) {
+    const g = this.grenades.get(id);
+    if (!g) return null;
+    this.scene.remove(g.group);
+    g.group.traverse((obj) => {
+      if (obj.geometry) obj.geometry.dispose();
+      if (obj.material) obj.material.dispose();
+    });
+    this.grenades.delete(id);
+    return g;
+  }
+
+  stepGrenades(dt, onBounce, onDetonate) {
+    const toDetonate = [];
+    const r = 0.14;
+    const maxBound = this.mapData.size / 2 - r;
+
+    for (const g of this.grenades.values()) {
+      g.fuse -= dt;
+      g.vy -= 18 * dt;
+
+      const nextX = g.x + g.vx * dt;
+      const nextY = g.y + g.vy * dt;
+      const nextZ = g.z + g.vz * dt;
+
+      let bounced = false;
+
+      // Chão
+      if (nextY <= r) {
+        g.y = r;
+        if (Math.abs(g.vy) > 1.2) bounced = true;
+        g.vy = -g.vy * 0.45;
+        g.vx *= 0.78;
+        g.vz *= 0.78;
+      } else {
+        g.y = nextY;
+      }
+
+      // Colisão simples com obstáculos AABB e limites da arena
+      let hitX = Math.abs(nextX) >= maxBound;
+      let hitZ = Math.abs(nextZ) >= maxBound;
+
+      for (const box of this.colliders) {
+        if (g.y + r < box.minY || g.y - r > box.maxY) continue;
+        if (nextX + r > box.minX && nextX - r < box.maxX && g.z + r > box.minZ && g.z - r < box.maxZ) {
+          hitX = true;
+        }
+        if (g.x + r > box.minX && g.x - r < box.maxX && nextZ + r > box.minZ && nextZ - r < box.maxZ) {
+          hitZ = true;
+        }
+      }
+
+      if (hitX) {
+        g.vx = -g.vx * 0.52;
+        bounced = true;
+      } else {
+        g.x = nextX;
+      }
+
+      if (hitZ) {
+        g.vz = -g.vz * 0.52;
+        bounced = true;
+      } else {
+        g.z = nextZ;
+      }
+
+      g.group.position.set(g.x, g.y, g.z);
+      g.group.rotation.x += g.vz * dt * 2.5;
+      g.group.rotation.z -= g.vx * dt * 2.5;
+
+      if (bounced && onBounce) {
+        onBounce(g);
+      }
+
+      if (g.fuse <= 0) {
+        toDetonate.push({
+          grenade: g,
+          point: { x: g.x, y: g.y, z: g.z },
+        });
+      }
+    }
+
+    for (const item of toDetonate) {
+      if (onDetonate) onDetonate(item.grenade, item.point);
+    }
+  }
+
   updateEffects(dt) {
     // Atualiza traçadores animados (projétil viajando até o impacto)
     let tracersDirty = false;
@@ -840,6 +973,9 @@ export class World {
     }
     for (const id of [...this.rockets.keys()]) {
       this.removeRocket(id);
+    }
+    for (const id of [...this.grenades.keys()]) {
+      this.removeGrenade(id);
     }
     this.smokeTexture?.dispose();
     this.fireTexture?.dispose();

@@ -417,8 +417,55 @@ export const EFFECTS = {
   BULLET_HOLE_POOL_SIZE: 96,
   TRACER_POOL_SIZE: 64,
   SPARK_POOL_SIZE: 96,
-  SMOKE_POOL_SIZE: 110,
-  FIRE_POOL_SIZE: 28,
+  SMOKE_POOL_SIZE: 130,
+  FIRE_POOL_SIZE: 40,
+};
+
+// Utilitários arremessáveis:
+// [G] Granada (30s) | [F] Flash (60s) | [Q] Bomba de Recursão (60s, explode em 3 camadas: grande -> média -> pequena)
+export const GRENADES = {
+  frag: {
+    id: 'frag',
+    key: 'G',
+    name: 'Granada',
+    cooldown: 30, // 30 segundos
+    fuse: 2.0,
+    throwSpeed: 17,
+    radius: 5.5,
+    damage: 95,
+    color: 0x4d7c0f,
+    explosionColor: 0xf97316,
+  },
+  flash: {
+    id: 'flash',
+    key: 'F',
+    name: 'Flash',
+    cooldown: 60, // 1 minuto
+    fuse: 1.35,
+    throwSpeed: 18,
+    radius: 18,
+    blindDuration: 3.0,
+    color: 0xe2e8f0,
+    explosionColor: 0xffffff,
+  },
+  recursion: {
+    id: 'recursion',
+    key: 'Q',
+    name: 'Recursão',
+    cooldown: 60, // 1 minuto
+    fuse: 1.9,
+    throwSpeed: 16,
+    // Área maior; só mata em 100 HP se pegar exatamente no alvo (directRadius <= 1.2m)
+    directRadius: 1.2,
+    directDamage: 120,
+    stages: [
+      { name: 'large', delay: 0, radius: 7.5, splashDamage: 34, count: 1, spread: 0, color: 0xa855f7 },
+      { name: 'medium', delay: 0.42, radius: 4.6, splashDamage: 22, count: 2, spread: 2.2, color: 0xf97316 },
+      { name: 'small', delay: 0.84, radius: 2.8, splashDamage: 14, count: 3, spread: 3.4, color: 0xfacc15 },
+    ],
+    color: 0x9333ea,
+    explosionColor: 0xa855f7,
+  },
 };
 
 export const MAPS = {

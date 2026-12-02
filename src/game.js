@@ -3,7 +3,7 @@
 // rede P2P a 30 Hz, proteção de respawn, validação no host, sprite 2.5D, áudio e diagnóstico F3.
 
 import * as THREE from 'three';
-import { GRAPHICS_PRESETS, MAPS, MATCH, PLAYER, SIMULATION, WEAPONS, WEAPON_LIST } from './config.js';
+import { GRAPHICS_PRESETS, GRENADES, MAPS, MATCH, PLAYER, SIMULATION, WEAPONS, WEAPON_LIST } from './config.js';
 import { World } from './world.js';
 import { Player } from './player.js';
 import { Weapon } from './weapon.js';
@@ -87,7 +87,11 @@ export class Game {
     this._hostLastShotTime = new Map();
     this._hostAmmo = new Map();
     this._rocketSeq = 0;
+    this._grenadeSeq = 0;
     this._skillCooldowns = new Map();
+    this._grenadeCooldowns = { frag: 0, flash: 0, recursion: 0 };
+    this._pendingExplosions = [];
+    this._flashBlind = 0;
 
     // Animação da arma em primeira pessoa, mira (ADS/Scope), tremor de tela e câmera de morte
     this._cameraKick = 0;
@@ -211,6 +215,11 @@ export class Game {
       } else {
         this._setArsenalOpen(true);
       }
+    };
+
+    this.input.onGrenadePressed = (grenadeId) => {
+      if (!this.inMatch || !this.localPlayer?.alive) return;
+      this._throwGrenade(grenadeId);
     };
 
     this.input.onWeaponSlotPressed = (slot) => {
@@ -350,6 +359,11 @@ export class Game {
     this._nextSpawnSlot = 1;
     this._hostLastShotTime.clear();
     this._hostAmmo.clear();
+    this._grenadeCooldowns = { frag: 0, flash: 0, recursion: 0 };
+    this._pendingExplosions = [];
+    this._flashBlind = 0;
+    this.ui.setFlashBlind(0);
+    this.ui.updateGrenadeCooldowns(this._grenadeCooldowns);
 
     const chosenWeapon = WEAPONS[weaponId] || WEAPONS[MATCH.DEFAULT_WEAPON];
     this.weapon.setWeapon(chosenWeapon, true);
@@ -650,6 +664,16 @@ export class Game {
 
       case MSG.ROCKET_EXPLODE: {
         this._applyRocketExplode(msg);
+        break;
+      }
+
+      case MSG.GRENADE_THROW: {
+        this._handleIncomingGrenadeThrow(peerId, msg);
+        break;
+      }
+
+      case MSG.GRENADE_EXPLODE: {
+        this._applyGrenadeExplode(msg);
         break;
       }
 
@@ -1018,6 +1042,10 @@ export class Game {
         this._updateRemotePlayers(now, frameDt);
         this._cameraKick = Math.max(0, this._cameraKick - frameDt * 0.28);
         this._screenShake = Math.max(0, this._screenShake - frameDt * 2.4);
+        if (this._flashBlind > 0) {
+          this._flashBlind = Math.max(0, this._flashBlind - frameDt / GRENADES.flash.blindDuration);
+          this.ui.setFlashBlind(this._flashBlind);
+        }
         if (this.localPlayer && !this.localPlayer.alive) {
           this._deathCamRise = Math.min(7.5, this._deathCamRise + frameDt * 2.2);
         }
@@ -1121,12 +1149,18 @@ export class Game {
     const local = this.localPlayer;
     if (!local) return;
 
-    // Decrementa cooldowns de habilidades de armas brancas
+    // Decrementa cooldowns de habilidades de armas brancas e granadas
     for (const [wId, rem] of this._skillCooldowns.entries()) {
       if (rem > 0) {
         this._skillCooldowns.set(wId, Math.max(0, rem - dt));
       }
     }
+    for (const key of ['frag', 'flash', 'recursion']) {
+      if (this._grenadeCooldowns[key] > 0) {
+        this._grenadeCooldowns[key] = Math.max(0, this._grenadeCooldowns[key] - dt);
+      }
+    }
+    this.ui.updateGrenadeCooldowns(this._grenadeCooldowns);
 
     // Decrementa proteção de respawn para todos os jogadores
     for (const p of this.players.values()) {
@@ -1209,6 +1243,31 @@ export class Game {
       }
     });
 
+    // Atualiza granadas, flash e bombas de recursão em voo
+    this.world.stepGrenades(
+      dt,
+      () => this.audio.playBounce(),
+      (grenade, point) => {
+        if (this.isHost) {
+          this._hostDetonateGrenade(grenade, point);
+        } else {
+          this.world.removeGrenade(grenade.id);
+        }
+      }
+    );
+
+    // Processa camadas agendadas da Bomba de Recursão (Grande -> Média -> Pequena)
+    if (this.isHost && this._pendingExplosions.length > 0) {
+      for (let i = this._pendingExplosions.length - 1; i >= 0; i--) {
+        const exp = this._pendingExplosions[i];
+        exp.delay -= dt;
+        if (exp.delay <= 0) {
+          this._pendingExplosions.splice(i, 1);
+          this._hostTriggerRecursionStage(exp);
+        }
+      }
+    }
+
     if (this.syncScheduler.shouldSend(dt) && this.net.hasConnectedPeers()) {
       const stateMsg = createStateMessage(local.id, local.getStateSnapshot());
       this.net.broadcastState(stateMsg);
@@ -1220,6 +1279,240 @@ export class Game {
       if (this.net.hasConnectedPeers()) {
         this.net.broadcastEvent({ type: MSG.PING, t: performance.now() });
       }
+    }
+  }
+
+  // ---- Granadas (G), Flashbang (F) e Bomba de Recursão (Q) ----
+
+  _throwGrenade(grenadeId) {
+    const cfg = GRENADES[grenadeId];
+    const local = this.localPlayer;
+    if (!cfg || !local?.alive) return;
+
+    if ((this._grenadeCooldowns[grenadeId] || 0) > 0) {
+      this.audio.playEmptyClick();
+      return;
+    }
+
+    this._grenadeCooldowns[grenadeId] = cfg.cooldown;
+    this.ui.updateGrenadeCooldowns(this._grenadeCooldowns);
+    local.spawnProtectionTimer = 0;
+
+    this._syncCamera(true);
+    this.camera.updateMatrixWorld();
+    const eye = local.getEyePosition();
+    _shotDir.set(0, 0, -1).applyQuaternion(this.camera.quaternion).normalize();
+
+    const origin = {
+      x: eye.x + _shotDir.x * 0.5,
+      y: eye.y + _shotDir.y * 0.5 - 0.1,
+      z: eye.z + _shotDir.z * 0.5,
+    };
+    const velocity = {
+      x: _shotDir.x * cfg.throwSpeed + local.vx * 0.35,
+      y: _shotDir.y * cfg.throwSpeed + 4.2,
+      z: _shotDir.z * cfg.throwSpeed + local.vz * 0.35,
+    };
+    const id = `gr-${local.id}-${++this._grenadeSeq}`;
+
+    this.audio.playThrow();
+    this.world.spawnGrenade({
+      id,
+      shooterId: local.id,
+      grenadeType: cfg.id,
+      origin,
+      velocity,
+      fuse: cfg.fuse,
+      color: cfg.color,
+    });
+
+    this.net.broadcastEvent({
+      type: MSG.GRENADE_THROW,
+      id,
+      shooterId: local.id,
+      grenadeType: cfg.id,
+      origin,
+      velocity,
+    });
+  }
+
+  _handleIncomingGrenadeThrow(peerId, msg) {
+    const shooterId = this.isHost ? peerId : msg.shooterId;
+    const cfg = GRENADES[msg.grenadeType];
+    if (!cfg) return;
+
+    this.audio.playThrow();
+    this.world.spawnGrenade({
+      id: msg.id,
+      shooterId,
+      grenadeType: cfg.id,
+      origin: msg.origin,
+      velocity: msg.velocity,
+      fuse: cfg.fuse,
+      color: cfg.color,
+    });
+
+    if (this.isHost) {
+      this.net.broadcastEvent({ ...msg, shooterId }, peerId);
+    }
+  }
+
+  _hostDetonateGrenade(grenade, point) {
+    const cfg = GRENADES[grenade.grenadeType];
+    if (!cfg) return;
+    this.world.removeGrenade(grenade.id);
+
+    if (cfg.id === 'flash') {
+      const ev = {
+        type: MSG.GRENADE_EXPLODE,
+        id: grenade.id,
+        grenadeType: 'flash',
+        point,
+        radius: cfg.radius,
+        color: cfg.explosionColor,
+      };
+      this._applyGrenadeExplode(ev);
+      this.net.broadcastEvent(ev);
+      return;
+    }
+
+    if (cfg.id === 'recursion') {
+      // Agenda as 3 camadas: Grande (0s) -> Média (+0.42s) -> Pequena (+0.84s)
+      for (const stage of cfg.stages) {
+        if (stage.delay === 0) {
+          this._hostTriggerRecursionStage({
+            id: grenade.id,
+            shooterId: grenade.shooterId,
+            center: point,
+            stage,
+          });
+        } else {
+          this._pendingExplosions.push({
+            delay: stage.delay,
+            id: grenade.id,
+            shooterId: grenade.shooterId,
+            center: point,
+            stage,
+          });
+        }
+      }
+      return;
+    }
+
+    // Granada Frag padrão
+    const ev = {
+      type: MSG.GRENADE_EXPLODE,
+      id: grenade.id,
+      grenadeType: 'frag',
+      point,
+      radius: cfg.radius,
+      color: cfg.explosionColor,
+    };
+    this._applyGrenadeExplode(ev);
+    this.net.broadcastEvent(ev);
+
+    for (const victim of this.players.values()) {
+      if (!victim.alive) continue;
+      const dist = Math.hypot(victim.x - point.x, victim.y + 0.9 - point.y, victim.z - point.z);
+      if (dist <= cfg.radius) {
+        const falloff = Math.max(0.2, 1 - (dist / cfg.radius) * 0.8);
+        const selfFactor = victim.id === grenade.shooterId ? 0.55 : 1;
+        const dmg = Math.round(cfg.damage * falloff * selfFactor);
+        if (dmg > 0) this._hostProcessHit(grenade.shooterId, victim.id, dmg, false, true);
+      }
+    }
+  }
+
+  _hostTriggerRecursionStage({ id, shooterId, center, stage }) {
+    const cfg = GRENADES.recursion;
+    const maxBound = this.mapData.size / 2 - 1;
+
+    for (let i = 0; i < stage.count; i++) {
+      const ang = (i / stage.count) * Math.PI * 2 + (stage.name === 'small' ? 0.5 : 0);
+      const pt = {
+        x: Math.max(-maxBound, Math.min(maxBound, center.x + Math.cos(ang) * stage.spread)),
+        y: Math.max(0.25, center.y),
+        z: Math.max(-maxBound, Math.min(maxBound, center.z + Math.sin(ang) * stage.spread)),
+      };
+
+      const ev = {
+        type: MSG.GRENADE_EXPLODE,
+        id: `${id}-${stage.name}-${i}`,
+        grenadeType: 'recursion',
+        stage: stage.name,
+        point: pt,
+        radius: stage.radius,
+        color: stage.color,
+      };
+      this._applyGrenadeExplode(ev);
+      this.net.broadcastEvent(ev);
+
+      for (const victim of this.players.values()) {
+        if (!victim.alive) continue;
+        const dist = Math.hypot(victim.x - pt.x, victim.y + 0.9 - pt.y, victim.z - pt.z);
+        if (dist > stage.radius) continue;
+
+        let dmg;
+        // Só mata em 100 HP se pegar exatamente no alvo (centro da bomba)
+        if (stage.name === 'large' && dist <= cfg.directRadius) {
+          dmg = cfg.directDamage;
+        } else {
+          const falloff = Math.max(0.25, 1 - (dist / stage.radius) * 0.75);
+          dmg = Math.round(stage.splashDamage * falloff);
+        }
+        const selfFactor = victim.id === shooterId ? 0.5 : 1;
+        const finalDmg = Math.round(dmg * selfFactor);
+        if (finalDmg > 0) {
+          this._hostProcessHit(shooterId, victim.id, finalDmg, stage.name === 'large' && dist <= cfg.directRadius, true);
+        }
+      }
+    }
+  }
+
+  _applyGrenadeExplode(msg) {
+    this.world.removeGrenade(msg.id);
+    const local = this.localPlayer;
+    const dist = local
+      ? Math.hypot(local.x - msg.point.x, local.y + 1.2 - msg.point.y, local.z - msg.point.z)
+      : 99;
+
+    if (msg.grenadeType === 'flash') {
+      // Clarão brilhante no ponto da flash
+      this.world.addFirePuff(msg.point, {
+        color: 0xffffff,
+        startScale: 1.5,
+        endScale: 5.5,
+        duration: 0.25,
+        vy: 0,
+      });
+
+      if (local?.alive && dist <= msg.radius) {
+        // Verifica se o jogador está olhando na direção da flash
+        const toFlashX = msg.point.x - local.x;
+        const toFlashZ = msg.point.z - local.z;
+        const len = Math.hypot(toFlashX, toFlashZ) || 1;
+        const fwdX = -Math.sin(local.yaw);
+        const fwdZ = -Math.cos(local.yaw);
+        const lookDot = (toFlashX / len) * fwdX + (toFlashZ / len) * fwdZ;
+
+        const distFactor = 1 - dist / msg.radius;
+        const lookFactor = lookDot > 0.2 ? 1.0 : 0.45;
+        const intensity = Math.min(1, Math.max(0.25, distFactor * 1.35 * lookFactor));
+        this._flashBlind = Math.max(this._flashBlind, intensity);
+        this.ui.setFlashBlind(this._flashBlind);
+        this.audio.playFlashbang(intensity);
+      } else {
+        this.audio.playFlashbang(0.2);
+      }
+      return;
+    }
+
+    // Granada Frag ou camada da Bomba de Recursão (grande / média / pequena)
+    this.world.addExplosion(msg.point, msg.radius || 5.0, msg.color || 0xf97316);
+    this.audio.playExplosion(dist < 22);
+    if (dist < 24) {
+      const stageMult = msg.stage === 'large' ? 1.15 : msg.stage === 'small' ? 0.45 : 0.85;
+      this._addScreenShake(Math.max(0.12, (1 - dist / 24) * stageMult));
     }
   }
 

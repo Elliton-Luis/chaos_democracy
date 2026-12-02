@@ -33,11 +33,18 @@ export class UI {
       hud: document.getElementById('hud'),
       canvasContainer: document.getElementById('canvas-container'),
       lowHealthOverlay: document.getElementById('low-health-overlay'),
+      flashbangOverlay: document.getElementById('flashbang-overlay'),
       sniperScope: document.getElementById('sniper-scope'),
       bazookaSight: document.getElementById('bazooka-sight'),
       crosshair: document.getElementById('crosshair'),
       weaponSprite: document.getElementById('weapon-sprite'),
       damageFlash: document.getElementById('damage-flash'),
+      utilFrag: document.getElementById('util-frag'),
+      utilFragCd: document.getElementById('util-frag-cd'),
+      utilFlash: document.getElementById('util-flash'),
+      utilFlashCd: document.getElementById('util-flash-cd'),
+      utilRecursion: document.getElementById('util-recursion'),
+      utilRecursionCd: document.getElementById('util-recursion-cd'),
       hudRoomCode: document.getElementById('hud-room-code'),
       btnCopyCode: document.getElementById('btn-copy-code'),
       hudNetStatus: document.getElementById('hud-net-status'),
@@ -125,6 +132,7 @@ export class UI {
     this._lastReloading = null;
     this._lastReloadPct = -1;
     this._lastShield = null;
+    this._lastUtilText = {};
 
     this._bindSelectors();
 
@@ -391,6 +399,31 @@ export class UI {
     if (active === this._lastShield) return;
     this._lastShield = active;
     this.el.hudSpawnShield?.classList.toggle('hidden', !active);
+  }
+
+  setFlashBlind(opacity) {
+    if (this.el.flashbangOverlay) {
+      this.el.flashbangOverlay.style.opacity = Math.max(0, Math.min(1, opacity)).toFixed(3);
+    }
+  }
+
+  updateGrenadeCooldowns(cooldowns) {
+    const items = [
+      { key: 'frag', slot: this.el.utilFrag, label: this.el.utilFragCd },
+      { key: 'flash', slot: this.el.utilFlash, label: this.el.utilFlashCd },
+      { key: 'recursion', slot: this.el.utilRecursion, label: this.el.utilRecursionCd },
+    ];
+    for (const item of items) {
+      if (!item.slot || !item.label) continue;
+      const rem = cooldowns[item.key] || 0;
+      const ready = rem <= 0.05;
+      const text = ready ? 'PRONTA' : `${Math.ceil(rem)}s`;
+      if (this._lastUtilText[item.key] !== text) {
+        this._lastUtilText[item.key] = text;
+        item.label.textContent = text;
+        item.slot.classList.toggle('ready', ready);
+      }
+    }
   }
 
   setPaused(paused) {

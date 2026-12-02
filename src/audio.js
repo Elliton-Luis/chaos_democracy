@@ -239,6 +239,72 @@ export class AudioEngine {
     osc.stop(now + 0.2);
   }
 
+  playThrow() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const vol = 0.22 * this.masterVolume;
+
+    const noise = ctx.createBufferSource();
+    noise.buffer = this.noiseBuffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(700, now);
+    filter.frequency.exponentialRampToValueAtTime(1400, now + 0.11);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    noise.start(now);
+    noise.stop(now + 0.14);
+  }
+
+  playBounce() {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    this._click(ctx, ctx.currentTime, 380, 0.08 * this.masterVolume);
+  }
+
+  playFlashbang(intensity = 1) {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const vol = 0.4 * Math.max(0.2, intensity) * this.masterVolume;
+
+    // Estalo seco inicial
+    const noise = ctx.createBufferSource();
+    noise.buffer = this.noiseBuffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.setValueAtTime(1800, now);
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(vol, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    noise.connect(filter);
+    filter.connect(nGain);
+    nGain.connect(ctx.destination);
+    noise.start(now);
+    noise.stop(now + 0.18);
+
+    // Zumbido agudo característico da flashbang
+    if (intensity > 0.35) {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(3600, now);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.11 * intensity * this.masterVolume, now);
+      gain.gain.exponentialRampToValueAtTime(0.0005, now + 2.0 * intensity);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 2.1 * intensity);
+    }
+  }
+
   _playRocketLaunch(isLocal) {
     const ctx = this._ensureContext();
     if (!ctx) return;

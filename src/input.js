@@ -19,6 +19,7 @@ export class InputManager {
     this.onDebugTogglePressed = null;
     this.onScopeToggle = null;
     this.onArsenalTogglePressed = null;
+    this.onGrenadePressed = null;
     this._lastWheelTime = 0;
 
     this._bindEvents();
@@ -51,6 +52,12 @@ export class InputManager {
 
       if (e.code === 'KeyB' && !e.repeat && this.onArsenalTogglePressed) {
         this.onArsenalTogglePressed();
+      }
+
+      if (!e.repeat && this.isLocked && this.onGrenadePressed) {
+        if (e.code === 'KeyG') this.onGrenadePressed('frag');
+        else if (e.code === 'KeyF') this.onGrenadePressed('flash');
+        else if (e.code === 'KeyQ') this.onGrenadePressed('recursion');
       }
 
       if (!e.repeat && this.isLocked && this.onWeaponSlotPressed) {
