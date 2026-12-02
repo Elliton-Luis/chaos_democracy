@@ -23,7 +23,8 @@ export const NETWORK = {
 export const PLAYER = {
   MAX_HEALTH: 100,
   MOVE_SPEED: 6, // m/s
-  CROUCH_MULTIPLIER: 0.55, // velocidade ao agachar (Shift)
+  SPRINT_MULTIPLIER: 1.42, // correr (Shift)
+  CROUCH_MULTIPLIER: 0.55, // agachar (Z toggle)
   JUMP_SPEED: 7.5, // m/s
   GRAVITY: 20, // m/s²
   HEIGHT: 1.8, // m
@@ -142,6 +143,7 @@ export const WEAPONS = {
     penetrationArmDamage: 8,
     hasScope: true,
     scopeFov: 26,
+    moveSpeedMult: 0.9, // Arma longa: levemente mais pesada
     pellets: 1,
     magSize: 5,
     reloadTime: 2.2,
@@ -199,7 +201,9 @@ export const WEAPONS = {
     automatic: false,
     spread: 0.004,
     adsSpread: 0,
-    adsFov: 56,
+    adsFov: 58,
+    transparentSight: true,
+    moveSpeedMult: 0.84, // Arma pesada
     tracerDuration: 0.16,
     tracerSpeed: 95,
     tracerColor: 0xf97316,
@@ -226,7 +230,9 @@ export const WEAPONS = {
     automatic: false,
     spread: 0.003,
     adsSpread: 0,
-    adsFov: 54,
+    adsFov: 56,
+    transparentSight: true,
+    moveSpeedMult: 0.84, // Arma pesada
     tracerDuration: 0.18,
     tracerSpeed: 90,
     tracerColor: 0xef4444,
@@ -251,7 +257,9 @@ export const WEAPONS = {
     automatic: true,
     spread: 0.032,
     adsSpread: 0.015,
-    adsFov: 62,
+    adsFov: 60,
+    transparentSight: true,
+    moveSpeedMult: 0.78, // Arma muito pesada
     tracerDuration: 0.055,
     tracerSpeed: 210,
     tracerColor: 0xfde047,
@@ -414,6 +422,7 @@ export const WEAPONS = {
     shortName: 'FACA',
     summary: '30 dano (100 costas) · Skill: Bote',
     melee: true,
+    moveSpeedMult: 1.18, // Mais leve e ágil
     rpm: 158, // cooldown ~0.38s
     damage: 30,
     backstabDamage: 100, // Hitkill pelas costas!
@@ -442,6 +451,7 @@ export const WEAPONS = {
     shortName: 'KATANA',
     summary: '42 dano · 2.8m · Skill: Corte Relâmpago',
     melee: true,
+    moveSpeedMult: 1.14,
     rpm: 120, // cooldown 0.50s
     damage: 42,
     range: 2.8,
@@ -468,6 +478,7 @@ export const WEAPONS = {
     shortName: 'MACHADO',
     summary: '55 dano · 2.5m · Skill: Executor',
     melee: true,
+    moveSpeedMult: 1.08,
     rpm: 77, // cooldown ~0.78s
     damage: 55,
     range: 2.5,
@@ -496,6 +507,7 @@ export const WEAPONS = {
     shortName: 'MARRETA',
     summary: '62 dano · 2.6m · Skill: Terremoto',
     melee: true,
+    moveSpeedMult: 1.06,
     rpm: 63, // cooldown ~0.95s
     damage: 62,
     range: 2.6,
@@ -523,6 +535,7 @@ export const WEAPONS = {
     shortName: 'FOICE',
     summary: '45 dano (+10 cura) · Skill: Ceifa',
     melee: true,
+    moveSpeedMult: 1.12,
     rpm: 88, // cooldown ~0.68s
     damage: 45,
     lifesteal: 10, // Cura +10 HP ao acertar
@@ -550,6 +563,7 @@ export const WEAPONS = {
     shortName: 'LANÇA',
     summary: '48 dano · 3.8m · Skill: Investida',
     melee: true,
+    moveSpeedMult: 1.12,
     rpm: 92, // cooldown ~0.65s
     damage: 48,
     headshotMultiplier: 1.5,

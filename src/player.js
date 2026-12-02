@@ -377,6 +377,7 @@ export class Player {
     if (this.viewmodel) {
       const hiddenByScope = Boolean(fpAnim?.scoped);
       const isAiming = Boolean(fpAnim?.aiming) && !hiddenByScope;
+      const isTransparentSight = Boolean(fpAnim?.transparentSight) && isAiming;
       this.viewmodel.visible = this.alive && !hiddenByScope;
 
       this.recoilOffset = Math.max(0, this.recoilOffset - dt * 0.42);
@@ -389,9 +390,10 @@ export class Player {
       const swayX = (fpAnim?.swayX || 0) * aimDamp;
       const swayY = (fpAnim?.swayY || 0) * aimDamp;
 
-      const baseX = isAiming ? 0.0 : 0.26;
-      const baseY = isAiming ? -0.145 : -0.23;
-      const baseZ = isAiming ? -0.35 : -0.46;
+      // Armas pesadas com mira transparente (Minigun, Bazuca, RPG) não tampam o centro da tela
+      const baseX = isTransparentSight ? 0.3 : isAiming ? 0.0 : 0.26;
+      const baseY = isTransparentSight ? -0.32 : isAiming ? -0.145 : -0.23;
+      const baseZ = isTransparentSight ? -0.44 : isAiming ? -0.35 : -0.46;
 
       // Animação de golpe corpo a corpo (slash, thrust, heavy)
       let swingX = 0, swingY = 0, swingZ = 0, swingRotX = 0, swingRotY = 0, swingRotZ = 0;

@@ -433,9 +433,9 @@ export class Game {
     const next = Boolean(aiming && this.localPlayer?.alive);
     if (this._isAiming === next) return;
     this._isAiming = next;
-    // Luneta telescópica na Sniper; mira transparente militar na Bazuca
+    // Luneta telescópica na Sniper; mira transparente na Bazuca, RPG e Minigun
     this.ui.setScoped(next && Boolean(this.weapon.config.hasScope));
-    this.ui.setBazookaSight(next && this.weapon.config.id === 'bazooka');
+    this.ui.setBazookaSight(next && Boolean(this.weapon.config.transparentSight));
   }
 
   _addScreenShake(amount) {
@@ -1030,6 +1030,7 @@ export class Game {
 
     if (victim.id === this.localPlayer?.id) {
       this._setScoped(false);
+      this.input.resetCrouch();
       this._deathCamRise = 0;
       this.ui.updateHealth(0, PLAYER.MAX_HEALTH);
       this.ui.setSpawnProtection(false);
@@ -1179,6 +1180,7 @@ export class Game {
     this.ui.updateWeaponSprite();
     local.updateVisuals(dt, this.weapon.reloading, {
       scoped: this._isAiming && Boolean(this.weapon.config.hasScope),
+      transparentSight: this._isAiming && Boolean(this.weapon.config.transparentSight),
       aiming: this._isAiming,
       bobX,
       bobY,
@@ -1214,6 +1216,7 @@ export class Game {
 
     if (local.alive) {
       const moveInput = this.input.getMoveInput();
+      moveInput.speedMult = this.weapon.config.moveSpeedMult ?? 1;
       local.crouching = Boolean(moveInput.crouch);
       const targetEye = local.crouching ? PLAYER.CROUCH_EYE_HEIGHT : PLAYER.EYE_HEIGHT;
       local.currentEyeHeight += (targetEye - local.currentEyeHeight) * Math.min(1, dt * 14);

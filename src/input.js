@@ -21,6 +21,7 @@ export class InputManager {
     this.onArsenalTogglePressed = null;
     this.onGrenadePressed = null;
     this._lastWheelTime = 0;
+    this.crouchToggled = false;
 
     this._bindEvents();
   }
@@ -52,6 +53,14 @@ export class InputManager {
 
       if (e.code === 'KeyB' && !e.repeat && this.onArsenalTogglePressed) {
         this.onArsenalTogglePressed();
+      }
+
+      // Z alterna agachamento (toggle); correr com Shift desativa o agachamento
+      if (e.code === 'KeyZ' && !e.repeat && this.isLocked) {
+        this.crouchToggled = !this.crouchToggled;
+      }
+      if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && this.crouchToggled) {
+        this.crouchToggled = false;
       }
 
       if (!e.repeat && this.isLocked && this.onGrenadePressed) {
@@ -131,12 +140,17 @@ export class InputManager {
     if (!active) {
       this.keys.clear();
       this.mouseDown = false;
+      this.crouchToggled = false;
       this.lookDeltaX = 0;
       this.lookDeltaY = 0;
       if (document.pointerLockElement === this.domElement) {
         document.exitPointerLock();
       }
     }
+  }
+
+  resetCrouch() {
+    this.crouchToggled = false;
   }
 
   requestPointerLock() {
@@ -155,19 +169,23 @@ export class InputManager {
 
   getMoveInput() {
     if (!this.isLocked) {
-      return { moveX: 0, moveZ: 0, jump: false, crouch: false, fire: false };
+      return { moveX: 0, moveZ: 0, jump: false, sprint: false, crouch: false, fire: false };
     }
 
     const forward = (this.keys.has('KeyW') ? 1 : 0) - (this.keys.has('KeyS') ? 1 : 0);
     const strafe = (this.keys.has('KeyD') ? 1 : 0) - (this.keys.has('KeyA') ? 1 : 0);
     const jump = this.keys.has('Space');
-    const crouch = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+    const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+    if (sprint && this.crouchToggled) {
+      this.crouchToggled = false;
+    }
 
     return {
       moveX: strafe,
       moveZ: forward,
       jump,
-      crouch,
+      sprint,
+      crouch: this.crouchToggled,
       fire: this.mouseDown,
     };
   }
