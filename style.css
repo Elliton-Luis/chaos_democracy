@@ -214,6 +214,81 @@ input:focus {
   color: #e2e8f0;
 }
 
+/* Seletores de Skin e Arma */
+.option-grid {
+  display: grid;
+  gap: 8px;
+}
+
+.option-grid-2 {
+  grid-template-columns: 1fr 1fr;
+}
+
+.option-grid-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.option-card {
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 8px 6px;
+  color: #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.option-card small {
+  font-size: 10px;
+  font-weight: 400;
+  color: #94a3b8;
+}
+
+.option-card:hover {
+  border-color: #64748b;
+}
+
+.option-card.selected {
+  border-color: #3b82f6;
+  background: rgba(59, 130, 246, 0.18);
+}
+
+.swatch {
+  width: 18px;
+  height: 10px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.weapon-slots {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.w-slot {
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(30, 41, 59, 0.85);
+  color: #94a3b8;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.w-slot.active {
+  background: rgba(59, 130, 246, 0.35);
+  color: #f8fafc;
+  border-color: #60a5fa;
+  font-weight: 700;
+}
+
 /* HUD */
 #hud {
   position: fixed;

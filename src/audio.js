@@ -1,9 +1,28 @@
-// Sintetizador de áudio usando Web Audio API (sem arquivos externos).
+// Motor de áudio híbrido ultraleve:
+// - SFX reais CC0 (< 90 KB no total) decodificados 1x em AudioBuffer com fallback sintetizado
+// - Música CC0 via HTMLAudioElement em streaming (preload="none", zero impacto no FPS)
+
+const SFX_FILES = {
+  smg: './audio/smg.wav',
+  shotgun: './audio/shotgun.wav',
+  rifle: './audio/rifle.wav',
+  reload: './audio/reload.wav',
+  switch: './audio/switch.wav',
+};
 
 export class AudioEngine {
   constructor() {
     this.ctx = null;
     this.noiseBuffer = null;
+    this.buffers = new Map();
+    this._loadingStarted = false;
+
+    // Música de fundo sob demanda (streaming leve)
+    this.musicEnabled = true;
+    this.musicEl = new Audio('./audio/music.mp3');
+    this.musicEl.loop = true;
+    this.musicEl.preload = 'none';
+    this.musicEl.volume = 0.22;
   }
 
   _ensureContext() {
@@ -16,11 +35,75 @@ export class AudioEngine {
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
+    if (!this._loadingStarted) {
+      this._loadingStarted = true;
+      this._preloadSamples();
+    }
     return this.ctx;
   }
 
+  async _preloadSamples() {
+    const ctx = this.ctx;
+    if (!ctx) return;
+
+    await Promise.all(
+      Object.entries(SFX_FILES).map(async ([key, url]) => {
+        try {
+          const res = await fetch(url);
+          if (!res.ok) return;
+          const arr = await res.arrayBuffer();
+          const decoded = await ctx.decodeAudioData(arr);
+          this.buffers.set(key, decoded);
+        } catch (_) {
+          // Fallback sintetizado assume automaticamente se não carregar
+        }
+      })
+    );
+  }
+
+  _playSample(key, volume = 0.5, playbackRate = 1) {
+    const ctx = this._ensureContext();
+    if (!ctx) return false;
+    const buffer = this.buffers.get(key);
+    if (!buffer) return false;
+
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.playbackRate.value = playbackRate;
+
+    const gain = ctx.createGain();
+    gain.gain.value = volume;
+
+    src.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(0);
+    return true;
+  }
+
+  startMusic(inMatch = false) {
+    this._ensureContext();
+    this.musicEl.volume = inMatch ? 0.18 : 0.26;
+    if (this.musicEnabled) {
+      this.musicEl.play().catch(() => {});
+    }
+  }
+
+  stopMusic() {
+    this.musicEl.pause();
+  }
+
+  toggleMusic() {
+    this.musicEnabled = !this.musicEnabled;
+    if (this.musicEnabled) {
+      this.musicEl.play().catch(() => {});
+    } else {
+      this.musicEl.pause();
+    }
+    return this.musicEnabled;
+  }
+
   _createNoiseBuffer(ctx) {
-    const length = ctx.sampleRate * 0.25;
+    const length = ctx.sampleRate * 0.35;
     const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < length; i++) {
@@ -29,45 +112,51 @@ export class AudioEngine {
     return buffer;
   }
 
-  playShoot(isLocal = true) {
+  playShoot(isLocal = true, profile = 'smg') {
+    // Leve variação de pitch para naturalidade em rajadas
+    const jitter = 0.96 + Math.random() * 0.08;
+    const vol = isLocal ? 0.42 : 0.2;
+    if (this._playSample(profile, vol, jitter)) {
+      return;
+    }
+
+    // Fallback sintetizado caso o sample ainda esteja carregando
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
-    const volume = isLocal ? 0.22 : 0.1;
+    const baseVol = isLocal ? 0.22 : 0.1;
 
-    // Ruído filtrado (estampido)
     const noise = ctx.createBufferSource();
     noise.buffer = this.noiseBuffer;
-
     const filter = ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(isLocal ? 1100 : 800, now);
-    filter.Q.value = 0.9;
+    filter.type = profile === 'shotgun' ? 'lowpass' : 'bandpass';
+    filter.frequency.setValueAtTime(profile === 'rifle' ? 1500 : 1100, now);
 
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(volume, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+    gain.gain.setValueAtTime(baseVol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + (profile === 'shotgun' ? 0.22 : 0.09));
 
     noise.connect(filter);
     filter.connect(gain);
     gain.connect(ctx.destination);
     noise.start(now);
-    noise.stop(now + 0.085);
+    noise.stop(now + 0.24);
+  }
 
-    // Impacto grave (kick)
-    const osc = ctx.createOscillator();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(160, now);
-    osc.frequency.exponentialRampToValueAtTime(45, now + 0.06);
+  playReload() {
+    if (this._playSample('reload', 0.45, 1)) return;
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    this._click(ctx, now, 600, 0.08);
+    this._click(ctx, now + 0.18, 900, 0.08);
+  }
 
-    const oscGain = ctx.createGain();
-    oscGain.gain.setValueAtTime(volume * 0.8, now);
-    oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
-
-    osc.connect(oscGain);
-    oscGain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.07);
+  playWeaponSwitch() {
+    if (this._playSample('switch', 0.35, 1.05)) return;
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    this._click(ctx, ctx.currentTime, 480, 0.07);
   }
 
   playHitmarker() {
@@ -108,15 +197,6 @@ export class AudioEngine {
     gain.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + 0.14);
-  }
-
-  playReload() {
-    const ctx = this._ensureContext();
-    if (!ctx) return;
-    const now = ctx.currentTime;
-
-    this._click(ctx, now, 600, 0.08);
-    this._click(ctx, now + 0.18, 900, 0.08);
   }
 
   playEmptyClick() {

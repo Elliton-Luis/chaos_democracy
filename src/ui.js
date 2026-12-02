@@ -21,9 +21,13 @@ export class UI {
       healthVal: document.getElementById('hud-health-val'),
       healthBar: document.getElementById('hud-health-bar'),
       weaponName: document.getElementById('hud-weapon-name'),
+      weaponSlots: document.getElementById('hud-weapon-slots'),
       ammo: document.getElementById('hud-ammo'),
       reloadWrap: document.getElementById('hud-reload-wrap'),
       reloadBar: document.getElementById('hud-reload-bar'),
+
+      skinSelector: document.getElementById('skin-selector'),
+      weaponSelector: document.getElementById('weapon-selector'),
 
       deathOverlay: document.getElementById('death-overlay'),
       deathBy: document.getElementById('death-by'),
@@ -32,6 +36,7 @@ export class UI {
       pauseOverlay: document.getElementById('pause-overlay'),
       pauseRoomCode: document.getElementById('pause-room-code'),
       btnResume: document.getElementById('btn-resume'),
+      btnToggleMusic: document.getElementById('btn-toggle-music'),
       btnCopyLink: document.getElementById('btn-copy-link'),
       btnLeave: document.getElementById('btn-leave'),
       pauseFeedback: document.getElementById('pause-feedback'),
@@ -43,6 +48,10 @@ export class UI {
     this._hitmarkerTimeout = null;
     this._damageFlashTimeout = null;
     this._currentRoomCode = '';
+    this.selectedSkin = 'urbano';
+    this.selectedWeapon = 'smg';
+
+    this._bindSelectors();
 
     // Preenche código automaticamente se veio na URL (?sala=XXXXXX)
     const params = new URLSearchParams(window.location.search);
@@ -52,25 +61,60 @@ export class UI {
     }
   }
 
-  bindCallbacks({ onCreateRoom, onJoinRoom, onResume, onLeave }) {
+  _bindSelectors() {
+    this.el.skinSelector?.addEventListener('click', (e) => {
+      const card = e.target.closest('[data-skin]');
+      if (!card) return;
+      this.selectedSkin = card.dataset.skin;
+      for (const btn of this.el.skinSelector.querySelectorAll('.option-card')) {
+        btn.classList.toggle('selected', btn === card);
+      }
+    });
+
+    this.el.weaponSelector?.addEventListener('click', (e) => {
+      const card = e.target.closest('[data-weapon]');
+      if (!card) return;
+      this.selectedWeapon = card.dataset.weapon;
+      for (const btn of this.el.weaponSelector.querySelectorAll('.option-card')) {
+        btn.classList.toggle('selected', btn === card);
+      }
+    });
+  }
+
+  bindCallbacks({ onCreateRoom, onJoinRoom, onResume, onLeave, onToggleMusic }) {
     this.el.btnCreate.addEventListener('click', () => {
-      onCreateRoom(this.getPlayerName());
+      onCreateRoom({
+        name: this.getPlayerName(),
+        skinId: this.selectedSkin,
+        weaponId: this.selectedWeapon,
+      });
     });
 
     this.el.btnJoin.addEventListener('click', () => {
       const code = this.el.roomCodeInput.value.trim().toUpperCase();
-      onJoinRoom(this.getPlayerName(), code);
+      onJoinRoom({
+        name: this.getPlayerName(),
+        skinId: this.selectedSkin,
+        weaponId: this.selectedWeapon,
+        code,
+      });
     });
 
     this.el.roomCodeInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         const code = this.el.roomCodeInput.value.trim().toUpperCase();
-        onJoinRoom(this.getPlayerName(), code);
+        onJoinRoom({
+          name: this.getPlayerName(),
+          skinId: this.selectedSkin,
+          weaponId: this.selectedWeapon,
+          code,
+        });
       }
     });
 
     this.el.btnResume.addEventListener('click', () => onResume());
     this.el.btnLeave.addEventListener('click', () => onLeave());
+    this.el.btnToggleMusic?.addEventListener('click', () => onToggleMusic && onToggleMusic());
 
     this.el.btnCopyCode.addEventListener('click', () => {
       this._copyText(this._currentRoomCode, this.el.btnCopyCode, 'Copiado!');
@@ -102,14 +146,29 @@ export class UI {
     this.el.scoreboard.classList.add('hidden');
   }
 
-  showGame(roomCode, weaponName) {
+  showGame(roomCode, weaponConfig) {
     this._currentRoomCode = roomCode;
     this.el.hudRoomCode.textContent = roomCode;
     this.el.pauseRoomCode.textContent = roomCode;
-    this.el.weaponName.textContent = weaponName;
+    this.setActiveWeapon(weaponConfig);
     this.el.menuScreen.classList.add('hidden');
     this.el.hud.classList.remove('hidden');
     this.el.deathOverlay.classList.add('hidden');
+  }
+
+  setActiveWeapon(weaponConfig) {
+    this.el.weaponName.textContent = weaponConfig.name;
+    if (this.el.weaponSlots) {
+      for (const el of this.el.weaponSlots.querySelectorAll('.w-slot')) {
+        el.classList.toggle('active', Number(el.dataset.slot) === weaponConfig.slot);
+      }
+    }
+  }
+
+  setMusicEnabled(enabled) {
+    if (this.el.btnToggleMusic) {
+      this.el.btnToggleMusic.textContent = enabled ? 'Música: Ligada (M)' : 'Música: Desligada (M)';
+    }
   }
 
   setPaused(paused) {

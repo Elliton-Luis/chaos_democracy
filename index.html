@@ -20,6 +20,40 @@
         <input id="player-name" type="text" maxlength="16" placeholder="Jogador" />
       </div>
 
+      <div class="field">
+        <label>Personagem</label>
+        <div id="skin-selector" class="option-grid option-grid-2">
+          <button type="button" class="option-card selected" data-skin="urbano">
+            <span class="swatch" style="background:#2b4c7e"></span>
+            <span>Urbano</span>
+            <small>Jaqueta &amp; Jeans</small>
+          </button>
+          <button type="button" class="option-card" data-skin="casual">
+            <span class="swatch" style="background:#9b2c2c"></span>
+            <span>Casual</span>
+            <small>Moletom &amp; Boné</small>
+          </button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Arma Inicial (troque com 1 / 2 / 3)</label>
+        <div id="weapon-selector" class="option-grid option-grid-3">
+          <button type="button" class="option-card selected" data-weapon="smg">
+            <span>1. SMG</span>
+            <small>600 RPM · 30</small>
+          </button>
+          <button type="button" class="option-card" data-weapon="shotgun">
+            <span>2. Escopeta</span>
+            <small>8x11 dano · 6</small>
+          </button>
+          <button type="button" class="option-card" data-weapon="rifle">
+            <span>3. Carabina</span>
+            <small>34 dano · 12</small>
+          </button>
+        </div>
+      </div>
+
       <button id="btn-create" class="btn btn-primary">Criar Sala (Host)</button>
 
       <div class="divider"><span>ou entrar com código</span></div>
@@ -74,6 +108,11 @@
     </div>
 
     <div class="hud-bottom-right">
+      <div class="weapon-slots" id="hud-weapon-slots">
+        <span class="w-slot active" data-slot="1">1 SMG</span>
+        <span class="w-slot" data-slot="2">2 Escopeta</span>
+        <span class="w-slot" data-slot="3">3 Carabina</span>
+      </div>
       <div class="weapon-name" id="hud-weapon-name">Metralhadora</div>
       <div class="ammo-display">
         <span id="hud-ammo">30</span>
@@ -103,6 +142,7 @@
       <h2>Pausado</h2>
       <p class="subtitle">Sala: <strong id="pause-room-code">------</strong></p>
       <button id="btn-resume" class="btn btn-primary">Voltar ao Jogo</button>
+      <button id="btn-toggle-music" class="btn btn-secondary">Música: Ligada (M)</button>
       <button id="btn-copy-link" class="btn btn-secondary">Copiar Link de Convite</button>
       <button id="btn-leave" class="btn btn-danger">Sair da Sala</button>
       <p id="pause-feedback" class="status-text"></p>

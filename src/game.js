@@ -1,8 +1,8 @@
 // Coordenador principal do jogo:
-// conecta renderização Three.js, simulação a 60 Hz, rede P2P a 30 Hz, arma, física, áudio e UI.
+// conecta renderização Three.js, simulação a 60 Hz, rede P2P a 30 Hz, 3 armas, 2 skins PS2, física, áudio e UI.
 
 import * as THREE from 'three';
-import { MAPS, MATCH, PLAYER, SIMULATION, WEAPONS } from './config.js';
+import { MAPS, MATCH, PLAYER, SIMULATION, WEAPONS, WEAPON_LIST } from './config.js';
 import { World } from './world.js';
 import { Player } from './player.js';
 import { Weapon } from './weapon.js';
@@ -25,7 +25,7 @@ export class Game {
     this.localPlayer = null;
     this.weapon = new Weapon(WEAPONS[MATCH.DEFAULT_WEAPON]);
 
-    // Three.js
+    // Three.js (estética nítida low-poly PS2)
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, 150);
     this.camera.rotation.order = 'YXZ';
@@ -35,7 +35,7 @@ export class Game {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.BasicShadowMap;
     this.container.appendChild(this.renderer.domElement);
 
     // Módulos
@@ -69,13 +69,17 @@ export class Game {
     });
 
     this.ui.bindCallbacks({
-      onCreateRoom: (name) => this._createRoom(name),
-      onJoinRoom: (name, code) => this._joinRoom(name, code),
+      onCreateRoom: (opts) => this._createRoom(opts),
+      onJoinRoom: (opts) => this._joinRoom(opts),
       onResume: () => {
         this.ui.setPaused(false);
         this.input.requestPointerLock();
       },
       onLeave: () => this._leaveMatch(),
+      onToggleMusic: () => {
+        const enabled = this.audio.toggleMusic();
+        this.ui.setMusicEnabled(enabled);
+      },
     });
 
     this.input.onLockChange = (locked) => {
@@ -90,9 +94,21 @@ export class Game {
       }
     };
 
+    this.input.onWeaponSlotPressed = (slot) => {
+      if (!this.localPlayer?.alive) return;
+      const target = WEAPON_LIST.find((w) => w.slot === slot);
+      if (!target || target.id === this.weapon.config.id) return;
+      this._switchLocalWeapon(target.id);
+    };
+
     this.input.onScoreboardToggle = (visible) => {
       if (!this.inMatch) return;
       this.ui.setScoreboardVisible(visible);
+    };
+
+    this.input.onMusicTogglePressed = () => {
+      const enabled = this.audio.toggleMusic();
+      this.ui.setMusicEnabled(enabled);
     };
 
     // Callbacks de rede
@@ -113,19 +129,19 @@ export class Game {
     this.camera.lookAt(0, 1, 0);
   }
 
-  async _createRoom(playerName) {
+  async _createRoom({ name, skinId, weaponId }) {
     this.ui.setMenuBusy(true, 'Criando sala P2P...');
     try {
       const { roomCode, peerId } = await this.net.createRoom();
       this.isHost = true;
-      this._enterMatch({ localId: peerId, playerName, roomCode, spawnIndex: 0 });
+      this._enterMatch({ localId: peerId, playerName: name, skinId, weaponId, roomCode, spawnIndex: 0 });
       this.ui.setNetworkStatus('Aguardando adversário...');
     } catch (err) {
       this.ui.setMenuBusy(false, `Não foi possível criar sala: ${err.message || err.type}`, true);
     }
   }
 
-  async _joinRoom(playerName, code) {
+  async _joinRoom({ name, skinId, weaponId, code }) {
     if (!code) {
       this.ui.setMenuBusy(false, 'Digite o código da sala.', true);
       return;
@@ -134,22 +150,28 @@ export class Game {
     try {
       const { roomCode, peerId } = await this.net.joinRoom(code);
       this.isHost = false;
-      this._localPendingName = playerName;
-      this._enterMatch({ localId: peerId, playerName, roomCode, spawnIndex: 1 });
+      this._enterMatch({ localId: peerId, playerName: name, skinId, weaponId, roomCode, spawnIndex: 1 });
       this.ui.setNetworkStatus('Conectado ao host');
-      // Envia HELLO confiável com nome do jogador
-      this.net.broadcastEvent({ type: MSG.HELLO, id: peerId, name: playerName });
+      this.net.broadcastEvent({
+        type: MSG.HELLO,
+        id: peerId,
+        name,
+        skinId,
+        weaponId,
+      });
     } catch (err) {
       this.net.disconnect();
       this.ui.setMenuBusy(false, `Falha ao entrar: ${err.message || err.type}`, true);
     }
   }
 
-  _enterMatch({ localId, playerName, roomCode, spawnIndex }) {
+  _enterMatch({ localId, playerName, skinId, weaponId, roomCode, spawnIndex }) {
     this._clearPlayers();
     this.inMatch = true;
     this._nextSpawnSlot = 1;
-    this.weapon.reset();
+
+    const chosenWeapon = WEAPONS[weaponId] || WEAPONS[MATCH.DEFAULT_WEAPON];
+    this.weapon.setWeapon(chosenWeapon, true);
     this.syncScheduler.reset();
     this.interpolator.clearAll();
 
@@ -157,7 +179,8 @@ export class Game {
       id: localId,
       name: playerName,
       isLocal: true,
-      color: PLAYER.COLORS[spawnIndex % PLAYER.COLORS.length],
+      skinId,
+      weaponId: chosenWeapon.id,
       spawnIndex,
     });
     local.spawnAt(this.world.getSpawnPoint(spawnIndex));
@@ -167,18 +190,39 @@ export class Game {
     this.players.set(localId, local);
 
     this.ui.setMenuBusy(false, '');
-    this.ui.showGame(roomCode, this.weapon.config.name);
+    this.ui.showGame(roomCode, chosenWeapon);
     this.ui.updateHealth(local.health, PLAYER.MAX_HEALTH);
     this.ui.updateWeapon(this.weapon.ammo, false, 0);
     this._refreshScoreboard();
 
     this.input.setActive(true);
     this.input.requestPointerLock();
+    this.audio.startMusic(true);
+  }
+
+  _switchLocalWeapon(weaponId) {
+    const cfg = WEAPONS[weaponId];
+    if (!cfg || !this.localPlayer) return;
+
+    this.weapon.setWeapon(cfg, false);
+    this.localPlayer.setWeaponModel(cfg.id);
+    this.ui.setActiveWeapon(cfg);
+    this.ui.updateWeapon(this.weapon.ammo, false, 0);
+    this.audio.playWeaponSwitch();
+
+    if (this.net.hasConnectedPeers()) {
+      this.net.broadcastEvent({
+        type: MSG.WEAPON_CHANGE,
+        playerId: this.localPlayer.id,
+        weaponId: cfg.id,
+      });
+    }
   }
 
   _leaveMatch() {
     this.inMatch = false;
     this.input.setActive(false);
+    this.audio.stopMusic();
     this.net.disconnect();
     this._clearPlayers();
     this.interpolator.clearAll();
@@ -195,14 +239,25 @@ export class Game {
     this.localPlayer = null;
   }
 
-  _addRemotePlayer({ id, name, spawnIndex, kills = 0, deaths = 0, health = PLAYER.MAX_HEALTH, alive = true }) {
+  _addRemotePlayer({
+    id,
+    name,
+    skinId = MATCH.DEFAULT_SKIN,
+    weaponId = MATCH.DEFAULT_WEAPON,
+    spawnIndex,
+    kills = 0,
+    deaths = 0,
+    health = PLAYER.MAX_HEALTH,
+    alive = true,
+  }) {
     if (this.players.has(id)) return this.players.get(id);
 
     const remote = new Player({
       id,
       name,
       isLocal: false,
-      color: PLAYER.COLORS[spawnIndex % PLAYER.COLORS.length],
+      skinId,
+      weaponId,
       spawnIndex,
     });
     remote.spawnAt(this.world.getSpawnPoint(spawnIndex));
@@ -219,7 +274,7 @@ export class Game {
 
   // ---- Eventos de Rede ----
 
-  _onPeerConnected(peerId) {
+  _onPeerConnected() {
     if (this.isHost) {
       this.ui.setNetworkStatus('Adversário conectado');
     } else {
@@ -254,7 +309,6 @@ export class Game {
 
     this.interpolator.pushSnapshot(targetId, msg, performance.now());
 
-    // Host retransmite estados para outros peers (preparado para >2 jogadores)
     if (this.isHost) {
       this.net.broadcastState({ ...msg, id: peerId }, peerId);
     }
@@ -270,13 +324,16 @@ export class Game {
         const remote = this._addRemotePlayer({
           id: peerId,
           name: msg.name || 'Jogador',
+          skinId: msg.skinId || MATCH.DEFAULT_SKIN,
+          weaponId: msg.weaponId || MATCH.DEFAULT_WEAPON,
           spawnIndex,
         });
 
-        // Envia estado oficial da partida para o novo cliente
         const playersPayload = [...this.players.values()].map((p) => ({
           id: p.id,
           name: p.name,
+          skinId: p.skinId,
+          weaponId: p.weaponId,
           spawnIndex: p.spawnIndex,
           kills: p.kills,
           deaths: p.deaths,
@@ -291,13 +348,14 @@ export class Game {
           players: playersPayload,
         });
 
-        // Notifica demais clientes (suporte futuro para >2 jogadores)
         this.net.broadcastEvent(
           {
             type: MSG.PLAYER_JOINED,
             player: {
               id: remote.id,
               name: remote.name,
+              skinId: remote.skinId,
+              weaponId: remote.weaponId,
               spawnIndex: remote.spawnIndex,
               kills: 0,
               deaths: 0,
@@ -343,6 +401,18 @@ export class Game {
         break;
       }
 
+      case MSG.WEAPON_CHANGE: {
+        const playerId = this.isHost ? peerId : msg.playerId;
+        const player = this.players.get(playerId);
+        if (player && WEAPONS[msg.weaponId]) {
+          player.setWeaponModel(msg.weaponId);
+          if (this.isHost) {
+            this.net.broadcastEvent({ type: MSG.WEAPON_CHANGE, playerId, weaponId: msg.weaponId }, peerId);
+          }
+        }
+        break;
+      }
+
       case MSG.SHOT: {
         this._handleIncomingShot(peerId, msg);
         break;
@@ -382,24 +452,34 @@ export class Game {
     const shooter = this.players.get(shooterId);
     if (!shooter || !shooter.alive) return;
 
-    // Host valida cadência básica para evitar spam
+    const weaponCfg = WEAPONS[msg.weaponId] || WEAPONS[shooter.weaponId] || WEAPONS[MATCH.DEFAULT_WEAPON];
+
     if (this.isHost) {
       const now = performance.now();
       const last = this._hostLastShotTime.get(shooterId) || 0;
-      const minIntervalMs = (60 / this.weapon.config.rpm) * 750; // pequena tolerância de jitter
+      const minIntervalMs = (60 / weaponCfg.rpm) * 750;
       if (now - last < minIntervalMs) return;
       this._hostLastShotTime.set(shooterId, now);
     }
 
-    // Efeito visual e sonoro do disparo remoto
-    this.world.addTracer(msg.origin, msg.hitPoint, 0xf97316, this.weapon.config.tracerDuration);
-    this.audio.playShoot(false);
+    const pellets = Array.isArray(msg.pellets) ? msg.pellets.slice(0, weaponCfg.pellets) : [];
+    for (const p of pellets) {
+      this.world.addTracer(msg.origin, p.hitPoint, weaponCfg.tracerColor, weaponCfg.tracerDuration);
+    }
+    this.audio.playShoot(false, weaponCfg.soundProfile);
 
-    // Host é autoritativo: retransmite tiro e processa dano oficial
     if (this.isHost) {
       this.net.broadcastEvent({ ...msg, shooterId }, peerId);
-      if (msg.hitPlayerId) {
-        this._hostProcessHit(shooterId, msg.hitPlayerId, this.weapon.config.damage);
+
+      // Acumula dano de múltiplos pellets (ex.: escopeta) por vítima em um único evento
+      const damageByVictim = new Map();
+      for (const p of pellets) {
+        if (p.hitPlayerId && p.hitPlayerId !== shooterId) {
+          damageByVictim.set(p.hitPlayerId, (damageByVictim.get(p.hitPlayerId) || 0) + weaponCfg.damage);
+        }
+      }
+      for (const [victimId, totalDamage] of damageByVictim.entries()) {
+        this._hostProcessHit(shooterId, victimId, totalDamage);
       }
     }
   }
@@ -521,22 +601,17 @@ export class Game {
       if (this.inMatch) {
         this._updateLook();
 
-        // Simulação física e combate em passo fixo de 60 Hz
         this._accumulator += frameDt;
         while (this._accumulator >= SIMULATION.FIXED_DT) {
           this._fixedUpdate(SIMULATION.FIXED_DT);
           this._accumulator -= SIMULATION.FIXED_DT;
         }
 
-        // Interpolação de jogadores remotos na frequência do monitor
         this._updateRemotePlayers(now, frameDt);
-
-        // Atualiza câmera e efeitos visuais
         this._syncCamera();
         this.localPlayer.updateVisuals(frameDt, this.weapon.reloading);
         this.world.updateEffects(frameDt);
       } else {
-        // Rotação suave da câmera no menu
         const angle = now * 0.00018;
         this.camera.position.set(Math.sin(angle) * 24, 12, Math.cos(angle) * 24);
         this.camera.lookAt(0, 1, 0);
@@ -567,12 +642,10 @@ export class Game {
     const local = this.localPlayer;
     if (!local) return;
 
-    // Movimentação local imediata (client-side)
     if (local.alive) {
       const moveInput = this.input.getMoveInput();
       stepPlayerPhysics(local, moveInput, this.world.getColliders(), dt, PLAYER);
 
-      // Arma e disparos
       const { reloadFinished } = this.weapon.update(dt);
       if (reloadFinished) {
         this.audio.playReload();
@@ -593,12 +666,10 @@ export class Game {
         : 0;
       this.ui.updateWeapon(this.weapon.ammo, this.weapon.reloading, reloadProgress);
     } else if (!this.isHost && local.respawnTimer > 0) {
-      // Contagem visual local no cliente (respawn real é autorizado pelo host)
       local.respawnTimer = Math.max(0, local.respawnTimer - dt);
       this.ui.updateRespawnCountdown(local.respawnTimer);
     }
 
-    // Host gerencia timers oficiais de respawn
     if (this.isHost) {
       for (const player of this.players.values()) {
         if (!player.alive && player.respawnTimer > 0) {
@@ -620,13 +691,11 @@ export class Game {
       }
     }
 
-    // Sincronização de posição/rotação/velocidade a 30 Hz (canal sem retransmissão)
     if (this.syncScheduler.shouldSend(dt) && this.net.hasConnectedPeers()) {
       const stateMsg = createStateMessage(local.id, local.getStateSnapshot());
       this.net.broadcastState(stateMsg);
     }
 
-    // Medição leve de ping a cada 2 segundos
     this._pingTimer += dt;
     if (this._pingTimer >= 2) {
       this._pingTimer = 0;
@@ -638,15 +707,15 @@ export class Game {
 
   _performLocalShot() {
     const local = this.localPlayer;
-    this.audio.playShoot(true);
-    local.triggerRecoil(this.weapon.config.recoilKick);
+    const cfg = this.weapon.config;
 
-    // Origem no olho + direção da câmera
+    this.audio.playShoot(true, cfg.soundProfile);
+    local.triggerRecoil(cfg.recoilKick);
+
     this._syncCamera();
     const origin = local.getEyePosition();
     const direction = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
 
-    // Alvos vivos (cilindros dos adversários)
     const targetMeshes = [];
     for (const p of this.players.values()) {
       if (!p.isLocal && p.alive && p.hitMesh) {
@@ -654,24 +723,33 @@ export class Game {
       }
     }
 
-    const hit = this.weapon.performHitscan(
+    const pellets = this.weapon.performHitscan(
       origin,
       direction,
       this.world.getSolidMeshes(),
       targetMeshes
     );
 
-    // Origem visual do tracer ligeiramente à direita/abaixo (boca da arma)
     const muzzleOffset = new THREE.Vector3(0.16, -0.12, -0.45).applyQuaternion(this.camera.quaternion);
     const tracerStart = origin.clone().add(muzzleOffset);
-    this.world.addTracer(tracerStart, hit.hitPoint, 0xfef08a, this.weapon.config.tracerDuration);
 
-    const shotMsg = createShotMessage(local.id, tracerStart, hit.hitPoint, hit.hitPlayerId);
+    for (const p of pellets) {
+      this.world.addTracer(tracerStart, p.hitPoint, cfg.tracerColor, cfg.tracerDuration);
+    }
+
+    const shotMsg = createShotMessage(local.id, cfg.id, tracerStart, pellets);
     this.net.broadcastEvent(shotMsg);
 
-    // Se somos o host, aplicamos dano autoritativamente agora
-    if (this.isHost && hit.hitPlayerId) {
-      this._hostProcessHit(local.id, hit.hitPlayerId, this.weapon.config.damage);
+    if (this.isHost) {
+      const damageByVictim = new Map();
+      for (const p of pellets) {
+        if (p.hitPlayerId) {
+          damageByVictim.set(p.hitPlayerId, (damageByVictim.get(p.hitPlayerId) || 0) + cfg.damage);
+        }
+      }
+      for (const [victimId, totalDamage] of damageByVictim.entries()) {
+        this._hostProcessHit(local.id, victimId, totalDamage);
+      }
     }
   }
 

@@ -2,7 +2,7 @@
 
 export const CHANNELS = {
   STATE: 'state',   // Não confiável / sem retransmissão (posição, rotação, velocidade)
-  EVENTS: 'events', // Confiável (disparos, dano, morte, respawn, placar)
+  EVENTS: 'events', // Confiável (disparos, dano, morte, respawn, troca de arma, placar)
 };
 
 export const MSG = {
@@ -11,6 +11,7 @@ export const MSG = {
   WELCOME: 'welcome',
   PLAYER_JOINED: 'player_joined',
   PLAYER_LEFT: 'player_left',
+  WEAPON_CHANGE: 'weapon_change',
   SHOT: 'shot',
   DAMAGE: 'damage',
   DEATH: 'death',
@@ -48,12 +49,15 @@ export function createStateMessage(playerId, snap) {
   };
 }
 
-export function createShotMessage(shooterId, origin, hitPoint, hitPlayerId) {
+export function createShotMessage(shooterId, weaponId, origin, pellets) {
   return {
     type: MSG.SHOT,
     shooterId,
+    weaponId,
     origin: { x: round3(origin.x), y: round3(origin.y), z: round3(origin.z) },
-    hitPoint: { x: round3(hitPoint.x), y: round3(hitPoint.y), z: round3(hitPoint.z) },
-    hitPlayerId: hitPlayerId || null,
+    pellets: pellets.map((p) => ({
+      hitPoint: { x: round3(p.hitPoint.x), y: round3(p.hitPoint.y), z: round3(p.hitPoint.z) },
+      hitPlayerId: p.hitPlayerId || null,
+    })),
   };
 }

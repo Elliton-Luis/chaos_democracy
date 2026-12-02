@@ -1,15 +1,101 @@
-// Entidade de jogador (local e remoto).
-// Geometria primitiva (cilindro + arma) isolada em métodos dedicados para facilitar troca por modelos 3D no futuro.
+// Entidade de jogador (local e remoto) com visual low-poly estilo PS2.
+// Duas skins de roupa comum + 3 modelos low-poly de armas (1ª e 3ª pessoa).
 
 import * as THREE from 'three';
-import { PLAYER } from './config.js';
+import { MATCH, PLAYER, SKINS } from './config.js';
+
+function flatMat(color) {
+  return new THREE.MeshLambertMaterial({ color, flatShading: true });
+}
+
+function buildWeaponMesh(weaponId) {
+  const group = new THREE.Group();
+  const darkMetal = flatMat(0x27272a);
+  const midMetal = flatMat(0x52525b);
+  const woodMat = flatMat(0x784c2a);
+  const gripMat = flatMat(0x1c1917);
+
+  if (weaponId === 'shotgun') {
+    // Escopeta low-poly com coronha/telha de madeira e cano largo
+    const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.1, 0.34), darkMetal);
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.56, 6), midMetal);
+    barrel.rotation.x = Math.PI / 2;
+    barrel.position.set(0, 0.028, -0.36);
+
+    const underTube = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.44, 6), darkMetal);
+    underTube.rotation.x = Math.PI / 2;
+    underTube.position.set(0, -0.015, -0.3);
+
+    const pump = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.065, 0.22), woodMat);
+    pump.position.set(0, -0.02, -0.28);
+
+    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.11, 0.28), woodMat);
+    stock.position.set(0, -0.035, 0.26);
+    stock.rotation.x = -0.14;
+
+    group.add(receiver, barrel, underTube, pump, stock);
+  } else if (weaponId === 'rifle') {
+    // Carabina low-poly alongada com mira elevada e carregador reto
+    const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.095, 0.46), midMetal);
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.017, 0.52, 6), darkMetal);
+    barrel.rotation.x = Math.PI / 2;
+    barrel.position.set(0, 0.02, -0.46);
+
+    const handguard = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.07, 0.28), gripMat);
+    handguard.position.set(0, 0.005, -0.26);
+
+    const mag = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.14, 0.08), darkMetal);
+    mag.position.set(0, -0.1, -0.04);
+
+    const scopeBase = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.03, 0.16), darkMetal);
+    scopeBase.position.set(0, 0.06, -0.02);
+
+    const scopeTube = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.22, 6), gripMat);
+    scopeTube.rotation.x = Math.PI / 2;
+    scopeTube.position.set(0, 0.09, -0.02);
+
+    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.1, 0.26), gripMat);
+    stock.position.set(0, -0.02, 0.3);
+
+    group.add(receiver, barrel, handguard, mag, scopeBase, scopeTube, stock);
+  } else {
+    // Metralhadora compacta (SMG) low-poly
+    const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.105, 0.4), darkMetal);
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.24, 6), midMetal);
+    barrel.rotation.x = Math.PI / 2;
+    barrel.position.set(0, 0.02, -0.3);
+
+    const mag = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.17, 0.065), midMetal);
+    mag.position.set(0, -0.11, -0.06);
+    mag.rotation.x = 0.16;
+
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.12, 0.06), gripMat);
+    grip.position.set(0, -0.09, 0.11);
+    grip.rotation.x = -0.2;
+
+    const sight = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.035, 0.028), midMetal);
+    sight.position.set(0, 0.068, -0.15);
+
+    group.add(receiver, barrel, mag, grip, sight);
+  }
+
+  return group;
+}
 
 export class Player {
-  constructor({ id, name, isLocal = false, color = 0x3b82f6, spawnIndex = 0 }) {
+  constructor({
+    id,
+    name,
+    isLocal = false,
+    skinId = MATCH.DEFAULT_SKIN,
+    weaponId = MATCH.DEFAULT_WEAPON,
+    spawnIndex = 0,
+  }) {
     this.id = id;
     this.name = name;
     this.isLocal = isLocal;
-    this.color = color;
+    this.skinId = SKINS[skinId] ? skinId : MATCH.DEFAULT_SKIN;
+    this.weaponId = weaponId;
     this.spawnIndex = spawnIndex;
 
     // Estado físico
@@ -30,16 +116,24 @@ export class Player {
     this.kills = 0;
     this.deaths = 0;
 
-    // Feedback visual de recuo/dano
+    // Animação e feedback visual
     this.recoilOffset = 0;
     this.hitFlashTimer = 0;
+    this.walkPhase = 0;
+    this._prevX = 0;
+    this._prevZ = 0;
 
-    // Representação 3D (somente jogadores remotos têm corpo na cena; local tem viewmodel na câmera)
+    // Representação 3D
     this.meshGroup = null;
     this.hitMesh = null;
-    this.bodyMaterial = null;
+    this.flashMaterials = [];
     this.remoteWeaponPivot = null;
+    this.remoteWeaponMesh = null;
+    this.leftLegPivot = null;
+    this.rightLegPivot = null;
+    this.leftArmPivot = null;
     this.viewmodel = null;
+    this.viewmodelWeapon = null;
 
     if (!this.isLocal) {
       this._createBodyMesh();
@@ -47,68 +141,174 @@ export class Player {
   }
 
   _createBodyMesh() {
+    const skin = SKINS[this.skinId] || SKINS.urbano;
     this.meshGroup = new THREE.Group();
+    this.flashMaterials = [];
 
-    const bodyGeo = new THREE.CylinderGeometry(PLAYER.RADIUS, PLAYER.RADIUS, PLAYER.HEIGHT, 20);
-    this.bodyMaterial = new THREE.MeshLambertMaterial({ color: this.color });
-    const bodyMesh = new THREE.Mesh(bodyGeo, this.bodyMaterial);
-    bodyMesh.position.y = PLAYER.HEIGHT / 2;
-    bodyMesh.castShadow = true;
-    bodyMesh.receiveShadow = true;
-    bodyMesh.userData.playerId = this.id;
+    const skinMat = flatMat(skin.skinTone);
+    const hairMat = flatMat(skin.hairColor);
+    const torsoMat = flatMat(skin.torsoColor);
+    const shirtMat = flatMat(skin.shirtColor);
+    const sleeveMat = flatMat(skin.sleeveColor);
+    const pantsMat = flatMat(skin.pantsColor);
+    const shoeMat = flatMat(skin.shoeColor);
+    const eyeMat = flatMat(0x111827);
 
-    // Visor frontal para indicar direção da mira
-    const visorGeo = new THREE.BoxGeometry(0.36, 0.14, 0.12);
-    const visorMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });
-    const visor = new THREE.Mesh(visorGeo, visorMat);
-    visor.position.set(0, PLAYER.EYE_HEIGHT - 0.04, -PLAYER.RADIUS + 0.02);
-    visor.userData.playerId = this.id;
+    // Guarda materiais que piscam ao receber dano
+    this.flashMaterials.push(
+      { mat: torsoMat, base: skin.torsoColor },
+      { mat: sleeveMat, base: skin.sleeveColor },
+      { mat: pantsMat, base: skin.pantsColor }
+    );
 
-    // Arma primitiva em terceira pessoa
+    // Hitbox cilíndrica invisível (1,8 m x 0,6 m) para detecção de hit justa entre skins
+    const hitboxGeo = new THREE.CylinderGeometry(PLAYER.RADIUS, PLAYER.RADIUS, PLAYER.HEIGHT, 10);
+    const hitboxMat = new THREE.MeshBasicMaterial({ visible: false });
+    const hitbox = new THREE.Mesh(hitboxGeo, hitboxMat);
+    hitbox.position.y = PLAYER.HEIGHT / 2;
+    hitbox.userData.playerId = this.id;
+    this.hitMesh = hitbox;
+    this.meshGroup.add(hitbox);
+
+    // ---- Pernas com pivô no quadril (y = 0.78) ----
+    const createLeg = (offsetX) => {
+      const pivot = new THREE.Group();
+      pivot.position.set(offsetX, 0.78, 0);
+
+      const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.64, 0.2), pantsMat);
+      thigh.position.y = -0.32;
+      thigh.castShadow = true;
+
+      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.14, 0.27), shoeMat);
+      shoe.position.set(0, -0.71, -0.03);
+      shoe.castShadow = true;
+
+      pivot.add(thigh, shoe);
+      return pivot;
+    };
+
+    this.leftLegPivot = createLeg(-0.12);
+    this.rightLegPivot = createLeg(0.12);
+    this.meshGroup.add(this.leftLegPivot, this.rightLegPivot);
+
+    // ---- Tronco (jaqueta ou moletom) ----
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.62, 0.26), torsoMat);
+    torso.position.y = 1.09;
+    torso.castShadow = true;
+    torso.receiveShadow = true;
+    this.meshGroup.add(torso);
+
+    // Faixa frontal de camiseta / detalhe do peito
+    const chestDetail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.52, 0.03), shirtMat);
+    chestDetail.position.set(0, 1.1, -0.13);
+    this.meshGroup.add(chestDetail);
+
+    // ---- Braço esquerdo (balança ao andar) ----
+    this.leftArmPivot = new THREE.Group();
+    this.leftArmPivot.position.set(-0.31, 1.33, 0);
+
+    const leftSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.46, 0.16), sleeveMat);
+    leftSleeve.position.y = -0.22;
+    leftSleeve.castShadow = true;
+
+    const leftHand = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.11), skinMat);
+    leftHand.position.y = -0.5;
+    this.leftArmPivot.add(leftSleeve, leftHand);
+    this.meshGroup.add(this.leftArmPivot);
+
+    // ---- Braço direito + Arma em 3ª pessoa (acompanha pitch) ----
     this.remoteWeaponPivot = new THREE.Group();
-    this.remoteWeaponPivot.position.set(0.28, PLAYER.EYE_HEIGHT - 0.25, -0.15);
+    this.remoteWeaponPivot.position.set(0.3, 1.33, 0);
 
-    const gunMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
-    const gunBody = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 0.55), gunMat);
-    gunBody.position.set(0, 0, -0.22);
-    gunBody.castShadow = true;
-    this.remoteWeaponPivot.add(gunBody);
+    const rightSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.44, 0.15), sleeveMat);
+    rightSleeve.rotation.x = Math.PI / 2 - 0.15;
+    rightSleeve.position.set(0, -0.04, -0.2);
+    rightSleeve.castShadow = true;
 
-    this.meshGroup.add(bodyMesh, visor, this.remoteWeaponPivot);
-    this.hitMesh = bodyMesh;
+    const rightHand = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.11), skinMat);
+    rightHand.position.set(0, -0.06, -0.44);
+
+    this.remoteWeaponPivot.add(rightSleeve, rightHand);
+    this.meshGroup.add(this.remoteWeaponPivot);
+    this._attachRemoteWeapon(this.weaponId);
+
+    // ---- Cabeça low-poly + rosto simples + cabelo/boné ----
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 1.57, 0);
+
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.32, 0.3), skinMat);
+    head.castShadow = true;
+    headGroup.add(head);
+
+    // Olhos simples estilo PS2
+    const leftEye = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.035, 0.02), eyeMat);
+    leftEye.position.set(-0.065, 0.02, -0.152);
+    const rightEye = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.035, 0.02), eyeMat);
+    rightEye.position.set(0.065, 0.02, -0.152);
+    headGroup.add(leftEye, rightEye);
+
+    // Cabelo topo/trás
+    const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 0.32), hairMat);
+    hairTop.position.set(0, 0.15, 0.01);
+    const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.22, 0.08), hairMat);
+    hairBack.position.set(0, 0.03, 0.13);
+    headGroup.add(hairTop, hairBack);
+
+    // Boné opcional (skin Casual)
+    if (skin.hasCap) {
+      const capMat = flatMat(skin.capColor ?? 0x1c1917);
+      const capCrown = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.12, 0.33), capMat);
+      capCrown.position.set(0, 0.17, 0);
+      const capBrim = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.035, 0.18), capMat);
+      capBrim.position.set(0, 0.12, -0.2);
+      headGroup.add(capCrown, capBrim);
+    }
+
+    this.meshGroup.add(headGroup);
+  }
+
+  _attachRemoteWeapon(weaponId) {
+    if (!this.remoteWeaponPivot) return;
+    if (this.remoteWeaponMesh) {
+      this.remoteWeaponPivot.remove(this.remoteWeaponMesh);
+    }
+    const mesh = buildWeaponMesh(weaponId);
+    mesh.position.set(0, -0.02, -0.52);
+    mesh.scale.setScalar(0.95);
+    this.remoteWeaponMesh = mesh;
+    this.remoteWeaponPivot.add(mesh);
   }
 
   createViewmodel() {
     const group = new THREE.Group();
-
-    const bodyMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
-    const accentMat = new THREE.MeshLambertMaterial({ color: 0x475569 });
-    const barrelMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });
-
-    const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.11, 0.45), bodyMat);
-    receiver.position.set(0, 0, 0);
-
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.28, 10), barrelMat);
-    barrel.rotation.x = Math.PI / 2;
-    barrel.position.set(0, 0.02, -0.34);
-
-    const mag = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.16, 0.07), accentMat);
-    mag.position.set(0, -0.11, -0.06);
-    mag.rotation.x = 0.15;
-
-    const sight = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.035, 0.03), accentMat);
-    sight.position.set(0, 0.07, -0.15);
-
-    group.add(receiver, barrel, mag, sight);
-    group.position.set(0.24, -0.22, -0.42);
+    group.position.set(0.24, -0.22, -0.44);
     this.viewmodel = group;
+    this.setWeaponModel(this.weaponId);
     return group;
+  }
+
+  setWeaponModel(weaponId) {
+    this.weaponId = weaponId;
+
+    if (this.viewmodel) {
+      if (this.viewmodelWeapon) {
+        this.viewmodel.remove(this.viewmodelWeapon);
+      }
+      this.viewmodelWeapon = buildWeaponMesh(weaponId);
+      this.viewmodel.add(this.viewmodelWeapon);
+    }
+
+    if (this.remoteWeaponPivot) {
+      this._attachRemoteWeapon(weaponId);
+    }
   }
 
   spawnAt(spawnPoint) {
     this.x = spawnPoint.x;
     this.y = spawnPoint.y;
     this.z = spawnPoint.z;
+    this._prevX = this.x;
+    this._prevZ = this.z;
     this.vx = 0;
     this.vy = 0;
     this.vz = 0;
@@ -136,23 +336,45 @@ export class Player {
   }
 
   triggerRecoil(amount) {
-    this.recoilOffset = Math.min(0.08, this.recoilOffset + amount);
+    this.recoilOffset = Math.min(0.11, this.recoilOffset + amount);
   }
 
   updateVisuals(dt, isReloading = false) {
     if (this.viewmodel) {
-      this.recoilOffset = Math.max(0, this.recoilOffset - dt * 0.25);
-      const reloadDrop = isReloading ? -0.12 : 0;
-      const reloadTilt = isReloading ? -0.45 : 0;
-      this.viewmodel.position.z = -0.42 + this.recoilOffset;
+      this.recoilOffset = Math.max(0, this.recoilOffset - dt * 0.28);
+      const reloadDrop = isReloading ? -0.14 : 0;
+      const reloadTilt = isReloading ? -0.5 : 0;
+      this.viewmodel.position.z = -0.44 + this.recoilOffset;
       this.viewmodel.position.y += (-0.22 + reloadDrop - this.viewmodel.position.y) * Math.min(1, dt * 12);
       this.viewmodel.rotation.x += (reloadTilt - this.viewmodel.rotation.x) * Math.min(1, dt * 12);
     }
 
     if (this.hitFlashTimer > 0) {
       this.hitFlashTimer -= dt;
-      if (this.bodyMaterial) {
-        this.bodyMaterial.color.setHex(this.hitFlashTimer > 0 ? 0xffffff : this.color);
+      const flash = this.hitFlashTimer > 0;
+      for (const item of this.flashMaterials) {
+        item.mat.color.setHex(flash ? 0xffffff : item.base);
+      }
+    }
+
+    // Animação simples de caminhada para jogadores remotos
+    if (this.meshGroup && dt > 0) {
+      const moved = Math.hypot(this.x - this._prevX, this.z - this._prevZ);
+      const speed = moved / dt;
+      this._prevX = this.x;
+      this._prevZ = this.z;
+
+      if (speed > 0.3) {
+        this.walkPhase += dt * Math.min(14, speed * 2.1);
+        const swing = Math.sin(this.walkPhase) * 0.55;
+        if (this.leftLegPivot) this.leftLegPivot.rotation.x = swing;
+        if (this.rightLegPivot) this.rightLegPivot.rotation.x = -swing;
+        if (this.leftArmPivot) this.leftArmPivot.rotation.x = -swing * 0.65;
+      } else {
+        const damp = Math.min(1, dt * 10);
+        if (this.leftLegPivot) this.leftLegPivot.rotation.x *= 1 - damp;
+        if (this.rightLegPivot) this.rightLegPivot.rotation.x *= 1 - damp;
+        if (this.leftArmPivot) this.leftArmPivot.rotation.x *= 1 - damp;
       }
     }
 

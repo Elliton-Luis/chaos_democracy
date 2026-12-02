@@ -13,6 +13,8 @@ export class InputManager {
     this.onLockChange = null;
     this.onReloadPressed = null;
     this.onScoreboardToggle = null;
+    this.onWeaponSlotPressed = null;
+    this.onMusicTogglePressed = null;
 
     this._bindEvents();
   }
@@ -30,6 +32,16 @@ export class InputManager {
 
       if (e.code === 'KeyR' && !e.repeat && this.isLocked && this.onReloadPressed) {
         this.onReloadPressed();
+      }
+
+      if (e.code === 'KeyM' && !e.repeat && this.onMusicTogglePressed) {
+        this.onMusicTogglePressed();
+      }
+
+      if (!e.repeat && this.isLocked && this.onWeaponSlotPressed) {
+        if (e.code === 'Digit1') this.onWeaponSlotPressed(1);
+        else if (e.code === 'Digit2') this.onWeaponSlotPressed(2);
+        else if (e.code === 'Digit3') this.onWeaponSlotPressed(3);
       }
 
       this.keys.add(e.code);
