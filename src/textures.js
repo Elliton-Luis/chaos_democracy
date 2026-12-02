@@ -1321,6 +1321,48 @@ export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b'
         ctx.fillRect(33, 30, 6, 8);
       }
     }
+  } else if (category === 'face') {
+    // Rosto base + barba / óculos / tapa-olho
+    ctx.fillStyle = '#d9a982';
+    ctx.fillRect(14, 12, 28, 30);
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(19, 22, 4, 4);
+    ctx.fillRect(33, 22, 4, 4);
+
+    if (itemId === 'sunglasses' || itemId === 'aviator' || itemId === 'beard_sunglasses') {
+      ctx.fillStyle = itemId === 'aviator' ? '#eab308' : '#09090b';
+      ctx.fillRect(13, 20, 30, 3);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(15, 21, 11, 8);
+      ctx.fillRect(30, 21, 11, 8);
+      ctx.fillStyle = 'rgba(255,255,255,0.28)';
+      ctx.fillRect(17, 22, 4, 2);
+      ctx.fillRect(32, 22, 4, 2);
+    }
+    if (itemId === 'eyepatch' || itemId === 'beard_eyepatch') {
+      ctx.strokeStyle = '#09090b';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(14, 17);
+      ctx.lineTo(42, 28);
+      ctx.stroke();
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(16, 20, 10, 9);
+    }
+    if (itemId === 'mustache') {
+      ctx.fillStyle = '#2b1d12';
+      ctx.fillRect(20, 31, 16, 4);
+    }
+    if (itemId === 'beard_short') {
+      ctx.fillStyle = '#2b1d12';
+      ctx.fillRect(16, 33, 24, 10);
+      ctx.fillRect(20, 30, 16, 3);
+    }
+    if (itemId === 'beard_full' || itemId === 'beard_sunglasses' || itemId === 'beard_eyepatch') {
+      ctx.fillStyle = '#2b1d12';
+      ctx.fillRect(14, 31, 28, 13);
+      ctx.fillRect(18, 42, 20, 7);
+    }
   } else {
     // skinTone
     ctx.fillStyle = colorHex;

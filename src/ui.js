@@ -81,6 +81,8 @@ export class UI {
       menuSelectedOutfitDesc: document.getElementById('menu-selected-outfit-desc'),
       btnOpenCustomize: document.getElementById('btn-open-customize'),
       customizeOverlay: document.getElementById('customize-overlay'),
+      custPreviewStage: document.getElementById('cust-preview-stage'),
+      btnPreviewAutoSpin: document.getElementById('btn-preview-autospin'),
       custTabs: document.getElementById('cust-tabs'),
       custGrid: document.getElementById('cust-grid'),
       btnCloseCustomize: document.getElementById('btn-close-customize'),
@@ -141,6 +143,7 @@ export class UI {
       outfit: COSMETICS.outfits[saved.appearance?.outfit] ? saved.appearance.outfit : DEFAULT_APPEARANCE.outfit,
       headgear: COSMETICS.headgears[saved.appearance?.headgear] ? saved.appearance.headgear : DEFAULT_APPEARANCE.headgear,
       vest: COSMETICS.vests[saved.appearance?.vest] ? saved.appearance.vest : DEFAULT_APPEARANCE.vest,
+      face: COSMETICS.faces[saved.appearance?.face] ? saved.appearance.face : DEFAULT_APPEARANCE.face,
       skinTone: COSMETICS.skinTones[saved.appearance?.skinTone] ? saved.appearance.skinTone : DEFAULT_APPEARANCE.skinTone,
     };
     this.selectedMap = (saved.mapId === 'random' || MAPS[saved.mapId]) ? saved.mapId : 'arena_01';
@@ -253,9 +256,11 @@ export class UI {
     if (!this.el.menuSelectedOutfitName || !this.el.menuSelectedOutfitDesc) return;
     const outfit = COSMETICS.outfits[this.selectedAppearance.outfit] || COSMETICS.outfits.comum_urbano;
     const head = COSMETICS.headgears[this.selectedAppearance.headgear] || COSMETICS.headgears.none;
+    const face = COSMETICS.faces[this.selectedAppearance.face] || COSMETICS.faces.none;
     const vest = COSMETICS.vests[this.selectedAppearance.vest] || COSMETICS.vests.none;
     this.el.menuSelectedOutfitName.textContent = outfit.name;
-    this.el.menuSelectedOutfitDesc.textContent = `${head.name} · ${vest.name}`;
+    const extras = [head.id !== 'none' ? head.name : null, face.id !== 'none' ? face.name : null, vest.id !== 'none' ? vest.name : null].filter(Boolean);
+    this.el.menuSelectedOutfitDesc.textContent = extras.length > 0 ? extras.join(' · ') : 'Visual padrão';
     if (this.el.menuSelectedOutfitImg) {
       this.el.menuSelectedOutfitImg.src = createCosmeticIconDataURL('outfit', outfit.id, outfit.previewColor);
     }
@@ -265,7 +270,11 @@ export class UI {
     if (!this.el.custGrid) return;
     this.el.custGrid.innerHTML = '';
     const tab = this._custTab;
-    const mapKey = tab === 'outfit' ? 'outfits' : tab === 'headgear' ? 'headgears' : tab === 'vest' ? 'vests' : 'skinTones';
+    const mapKey =
+      tab === 'outfit' ? 'outfits' :
+      tab === 'headgear' ? 'headgears' :
+      tab === 'face' ? 'faces' :
+      tab === 'vest' ? 'vests' : 'skinTones';
     const items = Object.values(COSMETICS[mapKey] || {});
 
     for (const item of items) {
@@ -342,6 +351,45 @@ export class UI {
       if (this._onAppearanceChange) this._onAppearanceChange(this.selectedAppearance);
     });
 
+    // Arrastar com mouse/toque ou scroll no palco de preview 3D para girar 360° à vontade
+    let dragging = false;
+    let lastX = 0;
+    let lastY = 0;
+    this.el.custPreviewStage?.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button')) return;
+      dragging = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      this.el.custPreviewStage.setPointerCapture?.(e.pointerId);
+    });
+    this.el.custPreviewStage?.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      if (this._onPreviewRotate) this._onPreviewRotate(dx * 0.012, dy * 0.006);
+    });
+    const endDrag = () => { dragging = false; };
+    this.el.custPreviewStage?.addEventListener('pointerup', endDrag);
+    this.el.custPreviewStage?.addEventListener('pointercancel', endDrag);
+    this.el.custPreviewStage?.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      if (this._onPreviewZoom) this._onPreviewZoom(e.deltaY > 0 ? 0.25 : -0.25);
+    }, { passive: false });
+
+    this.el.custPreviewStage?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-preview-angle]');
+      if (btn && this._onPreviewSetAngle) {
+        const a = btn.dataset.previewAngle;
+        const yaw = a === 'front' ? Math.PI : a === 'side' ? Math.PI * 0.5 : 0;
+        this._onPreviewSetAngle(yaw, false);
+      }
+    });
+    this.el.btnPreviewAutoSpin?.addEventListener('click', () => {
+      if (this._onPreviewSetAngle) this._onPreviewSetAngle(null, true);
+    });
+
     this.el.weaponSelector?.addEventListener('click', (e) => {
       const card = e.target.closest('[data-weapon]');
       if (!card) return;
@@ -363,6 +411,9 @@ export class UI {
     onStartTestRange,
     onCustomizeToggle,
     onAppearanceChange,
+    onPreviewRotate,
+    onPreviewZoom,
+    onPreviewSetAngle,
     onLobbyStartVote,
     onLobbyLeave,
     onResume,
@@ -378,6 +429,9 @@ export class UI {
   }) {
     this._onCustomizeToggle = onCustomizeToggle;
     this._onAppearanceChange = onAppearanceChange;
+    this._onPreviewRotate = onPreviewRotate;
+    this._onPreviewZoom = onPreviewZoom;
+    this._onPreviewSetAngle = onPreviewSetAngle;
     this.el.btnCreate.addEventListener('click', () => {
       this._saveProfile();
       onCreateRoom({

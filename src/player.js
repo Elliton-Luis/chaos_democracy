@@ -162,6 +162,7 @@ export class Player {
       outfit: COSMETICS.outfits[raw.outfit] ? raw.outfit : fallbackOutfit,
       headgear: COSMETICS.headgears[raw.headgear] ? raw.headgear : fallbackHead,
       vest: COSMETICS.vests[raw.vest] ? raw.vest : DEFAULT_APPEARANCE.vest,
+      face: COSMETICS.faces[raw.face] ? raw.face : DEFAULT_APPEARANCE.face,
       skinTone: COSMETICS.skinTones[raw.skinTone] ? raw.skinTone : DEFAULT_APPEARANCE.skinTone,
     };
   }
@@ -469,6 +470,67 @@ export class Player {
       const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.05, 0.29), flatMat(0xdc2626));
       ribbon.position.set(0, 0.2, 0);
       headGroup.add(brim, cyl, ribbon);
+    }
+
+    // ---- Acessórios de Rosto: Barbas, Bigode, Tapa-Olho e Óculos Escuros ----
+    const faceId = app.face || 'none';
+    const fullFaceCovered = headId === 'gas_mask' || headId === 'chicken_head';
+    if (!fullFaceCovered && faceId !== 'none') {
+      const hasSunglasses = faceId === 'sunglasses' || faceId === 'beard_sunglasses';
+      const hasAviator = faceId === 'aviator';
+      const hasEyepatch = faceId === 'eyepatch' || faceId === 'beard_eyepatch';
+      const hasShortBeard = faceId === 'beard_short';
+      const hasFullBeard = faceId === 'beard_full' || faceId === 'beard_sunglasses' || faceId === 'beard_eyepatch';
+      const hasMustache = faceId === 'mustache';
+
+      if (hasSunglasses || hasAviator) {
+        const frameMat = flatMat(hasAviator ? 0xeab308 : 0x09090b);
+        const lensMat = flatMat(0x0f172a);
+        const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.025, 0.025), frameMat);
+        bridge.position.set(0, 0.04, -0.16);
+        const lensL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.065, 0.03), lensMat);
+        lensL.position.set(-0.07, 0.02, -0.164);
+        const lensR = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.065, 0.03), lensMat);
+        lensR.position.set(0.07, 0.02, -0.164);
+        const armL = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.16), frameMat);
+        armL.position.set(-0.155, 0.035, -0.09);
+        const armR = armL.clone();
+        armR.position.x = 0.155;
+        headGroup.add(bridge, lensL, lensR, armL, armR);
+      }
+
+      if (hasEyepatch) {
+        const patchMat = flatMat(0x09090b);
+        const patch = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.075, 0.03), patchMat);
+        patch.position.set(-0.07, 0.025, -0.165);
+        const strap = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.025, 0.32), patchMat);
+        strap.position.set(0, 0.055, 0);
+        strap.rotation.z = -0.22;
+        headGroup.add(patch, strap);
+      }
+
+      const beardMat = flatMat(0x2b1d12);
+      if (hasMustache) {
+        const stache = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, 0.035), beardMat);
+        stache.position.set(0, -0.055, -0.162);
+        headGroup.add(stache);
+      }
+      if (hasShortBeard) {
+        const chin = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.1, 0.06), beardMat);
+        chin.position.set(0, -0.11, -0.145);
+        const stache = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.035, 0.035), beardMat);
+        stache.position.set(0, -0.05, -0.16);
+        headGroup.add(chin, stache);
+      }
+      if (hasFullBeard) {
+        const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.14, 0.12), beardMat);
+        jaw.position.set(0, -0.12, -0.12);
+        const lowerBeard = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.12, 0.09), beardMat);
+        lowerBeard.position.set(0, -0.19, -0.135);
+        const stache = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 0.04), beardMat);
+        stache.position.set(0, -0.05, -0.165);
+        headGroup.add(jaw, lowerBeard, stache);
+      }
     }
 
     this.meshGroup.add(headGroup);

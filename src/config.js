@@ -174,6 +174,17 @@ export const COSMETICS = {
     trench_coat: { id: 'trench_coat', name: 'Sobretudo / Casaco', desc: 'Casaco longo com gola alta' },
     gold_vest: { id: 'gold_vest', name: 'Colete Dourado', desc: 'Colete blindado dourado' },
   },
+  faces: {
+    none: { id: 'none', name: 'Rosto Limpo', desc: 'Sem barba ou óculos' },
+    sunglasses: { id: 'sunglasses', name: 'Óculos Escuros', desc: 'Lentes escuras clássicas' },
+    aviator: { id: 'aviator', name: 'Óculos Aviador', desc: 'Armação dourada estilosa' },
+    eyepatch: { id: 'eyepatch', name: 'Tapa-Olho', desc: 'Tapa-olho preto com faixa' },
+    beard_short: { id: 'beard_short', name: 'Barba Curta', desc: 'Barba aparada e bigode' },
+    beard_full: { id: 'beard_full', name: 'Barba Cheia', desc: 'Barba volumosa de lenhador' },
+    mustache: { id: 'mustache', name: 'Bigode Clássico', desc: 'Bigode marcante retrô' },
+    beard_sunglasses: { id: 'beard_sunglasses', name: 'Barba + Óculos', desc: 'Combo barba cheia e óculos' },
+    beard_eyepatch: { id: 'beard_eyepatch', name: 'Barba + Tapa-Olho', desc: 'Combo veterano com tapa-olho' },
+  },
   skinTones: {
     claro: { id: 'claro', name: 'Claro', color: 0xe6bc98, hex: '#e6bc98' },
     medio: { id: 'medio', name: 'Médio', color: 0xd9a982, hex: '#d9a982' },
@@ -186,6 +197,7 @@ export const DEFAULT_APPEARANCE = {
   outfit: 'comum_urbano',
   headgear: 'none',
   vest: 'none',
+  face: 'none',
   skinTone: 'medio',
 };
 
