@@ -314,6 +314,66 @@ function createPerimeterWallCanvas() {
   return c;
 }
 
+// Textura 128x128: Chão de floresta (grama musgo + manchas de terra batida)
+function createForestGrassCanvas() {
+  const s = 128;
+  const c = createCanvas(s, s);
+  const ctx = c.getContext('2d');
+  const rand = mulberry32(801);
+
+  ctx.fillStyle = '#364d2e';
+  ctx.fillRect(0, 0, s, s);
+
+  // Manchas de grama clara/escura e terra batida
+  for (let i = 0; i < 45; i++) {
+    const isDirt = rand() < 0.25;
+    ctx.fillStyle = isDirt
+      ? `rgba(88, 66, 44, ${0.35 + rand() * 0.3})`
+      : `rgba(${44 + Math.floor(rand() * 34)}, ${72 + Math.floor(rand() * 34)}, ${34 + Math.floor(rand() * 20)}, 0.55)`;
+    ctx.fillRect(Math.floor(rand() * s), Math.floor(rand() * s), 6 + rand() * 18, 6 + rand() * 18);
+  }
+
+  // Tufos pixelados de capim
+  ctx.fillStyle = '#4f6e3c';
+  for (let i = 0; i < 36; i++) {
+    ctx.fillRect(Math.floor(rand() * s), Math.floor(rand() * s), 2, 5);
+  }
+
+  addGrain(ctx, s, s, 802, 16);
+  return c;
+}
+
+// Textura 128x128: Paliçada de troncos verticais para o muro da floresta
+function createForestPalisadeCanvas() {
+  const s = 128;
+  const c = createCanvas(s, s);
+  const ctx = c.getContext('2d');
+  const rand = mulberry32(803);
+
+  ctx.fillStyle = '#4f321c';
+  ctx.fillRect(0, 0, s, s);
+
+  for (let x = 0; x < s; x += 16) {
+    const shade = 78 + Math.floor(rand() * 28);
+    ctx.fillStyle = `rgb(${shade + 18}, ${Math.floor(shade * 0.68)}, ${Math.floor(shade * 0.36)})`;
+    ctx.fillRect(x + 1, 0, 14, s);
+    ctx.fillStyle = '#26160b';
+    ctx.fillRect(x, 0, 2, s);
+  }
+
+  // Travessas horizontais segurando a paliçada
+  ctx.fillStyle = '#3b2413';
+  ctx.fillRect(0, 24, s, 10);
+  ctx.fillRect(0, s - 32, s, 10);
+
+  // Folhagem verde no topo da paliçada
+  ctx.fillStyle = '#2d4a26';
+  ctx.fillRect(0, 0, s, 12);
+
+  addGrain(ctx, s, s, 804, 15);
+  return c;
+}
+
 export function createArenaTextureSet() {
   if (typeof document === 'undefined') {
     return {
@@ -324,6 +384,8 @@ export function createArenaTextureSet() {
       rustMetal: null,
       stoneBrick: null,
       woodPlank: null,
+      forestGrass: null,
+      forestPalisade: null,
     };
   }
 
@@ -335,6 +397,8 @@ export function createArenaTextureSet() {
     rustMetal: configureRetroTexture(createRustMetalCanvas(), 1, 1),
     stoneBrick: configureRetroTexture(createStoneBrickCanvas(), 1, 1),
     woodPlank: configureRetroTexture(createWoodPlankCanvas(), 1, 1),
+    forestGrass: configureRetroTexture(createForestGrassCanvas(), 16, 16),
+    forestPalisade: configureRetroTexture(createForestPalisadeCanvas(), 1, 1),
   };
 }
 

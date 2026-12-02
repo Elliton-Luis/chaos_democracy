@@ -188,6 +188,9 @@ export class Game {
       onCreateRoom: (opts) => this._createRoom(opts),
       onJoinRoom: (opts) => this._joinRoom(opts),
       onStartTestRange: (opts) => this._startTestRange(opts),
+      onMapPreviewChange: (mapId) => {
+        if (!this.inMatch) this._loadMap(mapId);
+      },
       onResume: () => {
         this.ui.setPaused(false);
         this.input.requestPointerLock();
@@ -363,9 +366,9 @@ export class Game {
     }
   }
 
-  async _createRoom({ name, skinId, weaponId }) {
+  async _createRoom({ name, skinId, mapId, weaponId }) {
     this._isTestMode = false;
-    this._loadMap(MATCH.DEFAULT_MAP);
+    this._loadMap(mapId || MATCH.DEFAULT_MAP);
     this.ui.setMenuBusy(true, 'Criando sala P2P...');
     try {
       const { roomCode, peerId } = await this.net.createRoom();
@@ -638,6 +641,7 @@ export class Game {
 
         this.net.sendEvent(peerId, {
           type: MSG.WELCOME,
+          mapId: this.mapData.id,
           yourSpawnIndex: spawnIndex,
           players: playersPayload,
         });
@@ -664,6 +668,9 @@ export class Game {
 
       case MSG.WELCOME: {
         if (this.isHost) return;
+        if (msg.mapId) {
+          this._loadMap(msg.mapId);
+        }
         const spawn = this.world.getSpawnPoint(msg.yourSpawnIndex);
         this.localPlayer.spawnIndex = msg.yourSpawnIndex;
         this.localPlayer.spawnAt(spawn);

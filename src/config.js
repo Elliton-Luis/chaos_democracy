@@ -806,6 +806,51 @@ function makeAqueduct({ xStart = -20.5, xEnd = 28, z = -26, height = 5.2, width 
   return parts;
 }
 
+// Guarita de vigia em madeira para o Acampamento Floresta (com teto, janelas e escada suave)
+function makeGuardhouse({ x, z, height = 3.2, size = 4.8, stairDir = '+z' }) {
+  const half = size / 2;
+  const roofH = height + 2.55;
+  const parts = [
+    // 4 postes de sustentação indo do chão até o teto
+    { x: x - half + 0.25, y: roofH / 2, z: z - half + 0.25, w: 0.45, h: roofH, d: 0.45, mat: 'wood' },
+    { x: x + half - 0.25, y: roofH / 2, z: z - half + 0.25, w: 0.45, h: roofH, d: 0.45, mat: 'wood' },
+    { x: x - half + 0.25, y: roofH / 2, z: z + half - 0.25, w: 0.45, h: roofH, d: 0.45, mat: 'wood' },
+    { x: x + half - 0.25, y: roofH / 2, z: z + half - 0.25, w: 0.45, h: roofH, d: 0.45, mat: 'wood' },
+    // Piso da guarita
+    { x, y: height - 0.2, z, w: size, h: 0.4, d: size, mat: 'wood' },
+    // Teto rústico
+    { x, y: roofH + 0.15, z, w: size + 0.6, h: 0.3, d: size + 0.6, mat: 'rust' },
+  ];
+
+  // Parapeitos de madeira nos 3 lados fechados (lado da escada livre!)
+  if (stairDir !== '-z') {
+    parts.push({ x, y: height + 0.55, z: z - half + 0.2, w: size - 0.4, h: 1.1, d: 0.3, mat: 'wood' });
+  }
+  if (stairDir !== '+z') {
+    parts.push({ x, y: height + 0.55, z: z + half - 0.2, w: size - 0.4, h: 1.1, d: 0.3, mat: 'wood' });
+  }
+  if (stairDir !== '-x') {
+    parts.push({ x: x - half + 0.2, y: height + 0.55, z, w: 0.3, h: 1.1, d: size - 0.4, mat: 'wood' });
+  }
+  if (stairDir !== '+x') {
+    parts.push({ x: x + half - 0.2, y: height + 0.55, z, w: 0.3, h: 1.1, d: size - 0.4, mat: 'wood' });
+  }
+
+  // Escada de madeira de 11 degraus (~0.29m cada)
+  const stairLen = 6.2;
+  if (stairDir === '+z') {
+    parts.push(...makeStairs({ x, z: z + half + stairLen / 2, yLow: 0, yHigh: height, width: 2.2, length: stairLen, steps: 11, dir: '-z', mat: 'wood' }));
+  } else if (stairDir === '-z') {
+    parts.push(...makeStairs({ x, z: z - half - stairLen / 2, yLow: 0, yHigh: height, width: 2.2, length: stairLen, steps: 11, dir: '+z', mat: 'wood' }));
+  } else if (stairDir === '+x') {
+    parts.push(...makeStairs({ x: x + half + stairLen / 2, z, yLow: 0, yHigh: height, width: 2.2, length: stairLen, steps: 11, dir: '-x', mat: 'wood' }));
+  } else if (stairDir === '-x') {
+    parts.push(...makeStairs({ x: x - half - stairLen / 2, z, yLow: 0, yHigh: height, width: 2.2, length: stairLen, steps: 11, dir: '+x', mat: 'wood' }));
+  }
+
+  return parts;
+}
+
 export const MAPS = {
   arena_01: {
     id: 'arena_01',
@@ -893,6 +938,93 @@ export const MAPS = {
       { x: 0, y: 0, z: -35, yaw: Math.PI },
       { x: -35, y: 0, z: 18, yaw: -Math.PI / 2 },
       { x: 35, y: 0, z: -18, yaw: Math.PI / 2 },
+    ],
+  },
+
+  forest_camp: {
+    id: 'forest_camp',
+    name: 'Acampamento Floresta (72x72)',
+    size: 72,
+    wallHeight: 5.2,
+    wallThickness: 1.2,
+    skyColor: 0x3b4d3f,
+    fogColor: 0x3b4d3f,
+    floorMat: 'grass',
+    perimeterMat: 'forestWall',
+    obstacles: [
+      // ---- Clareira central do acampamento (caixas de suprimentos + fogueira/tronco baixo) ----
+      { x: 0, y: 0.7, z: 0, w: 2.8, h: 1.4, d: 2.8, mat: 'crate' },
+      { x: -3.4, y: 0.5, z: 1.8, w: 1.6, h: 1.0, d: 1.6, mat: 'wood' },
+      { x: 3.4, y: 0.5, z: -1.8, w: 1.6, h: 1.0, d: 1.6, mat: 'wood' },
+
+      // ---- Anel interno do labirinto semi-aberto (paredes de madeira com janelas e passagens) ----
+      ...makeHoledWall({ x: 0, yBase: 0, z: -10, length: 12, height: 3.1, thickness: 0.75, axis: 'x', holeWidth: 2.6, holeBottom: 1.1, holeTop: 2.15, mat: 'wood' }),
+      ...makeHoledWall({ x: 0, yBase: 0, z: 10, length: 12, height: 3.1, thickness: 0.75, axis: 'x', holeWidth: 2.6, holeBottom: 1.1, holeTop: 2.15, mat: 'wood' }),
+      ...makeHoledWall({ x: -10, yBase: 0, z: 0, length: 11, height: 3.1, thickness: 0.75, axis: 'z', holeWidth: 2.6, holeBottom: 1.1, holeTop: 2.15, mat: 'wood' }),
+      ...makeHoledWall({ x: 10, yBase: 0, z: 0, length: 11, height: 3.1, thickness: 0.75, axis: 'z', holeWidth: 2.6, holeBottom: 1.1, holeTop: 2.15, mat: 'wood' }),
+
+      // ---- Corredores externos do labirinto semi-aberto (paliçadas de madeira com várias rotas) ----
+      // Quadrante Noroeste
+      { x: -18, y: 1.5, z: -8, w: 0.8, h: 3.0, d: 10, mat: 'wood' },
+      { x: -11, y: 1.5, z: -18, w: 10, h: 3.0, d: 0.8, mat: 'wood' },
+      { x: -26, y: 1.5, z: -2, w: 8, h: 3.0, d: 0.8, mat: 'wood' },
+
+      // Quadrante Nordeste
+      { x: 18, y: 1.5, z: -8, w: 0.8, h: 3.0, d: 10, mat: 'wood' },
+      { x: 11, y: 1.5, z: -18, w: 10, h: 3.0, d: 0.8, mat: 'wood' },
+      { x: 26, y: 1.5, z: -2, w: 8, h: 3.0, d: 0.8, mat: 'wood' },
+
+      // Quadrante Sudoeste
+      { x: -18, y: 1.5, z: 10, w: 0.8, h: 3.0, d: 10, mat: 'wood' },
+      { x: -12, y: 1.5, z: 19, w: 9, h: 3.0, d: 0.8, mat: 'wood' },
+      { x: -26, y: 1.5, z: 14, w: 7, h: 3.0, d: 0.8, mat: 'wood' },
+
+      // Quadrante Sudeste
+      { x: 18, y: 1.5, z: 10, w: 0.8, h: 3.0, d: 10, mat: 'wood' },
+      { x: 12, y: 1.5, z: 19, w: 9, h: 3.0, d: 0.8, mat: 'wood' },
+      { x: 26, y: 1.5, z: 14, w: 7, h: 3.0, d: 0.8, mat: 'wood' },
+
+      // Caixotes e suprimentos do acampamento nos corredores
+      { x: -14, y: 0.8, z: -13, w: 2.2, h: 1.6, d: 2.0, mat: 'crate' },
+      { x: 14, y: 0.8, z: -13, w: 2.2, h: 1.6, d: 2.0, mat: 'crate' },
+      { x: -14, y: 0.8, z: 14, w: 2.2, h: 1.6, d: 2.0, mat: 'crate' },
+      { x: 14, y: 0.8, z: 14, w: 2.2, h: 1.6, d: 2.0, mat: 'crate' },
+
+      // ---- 3 Guaritas de Vigia de Madeira com escadas ----
+      ...makeGuardhouse({ x: -24, z: -24, height: 3.2, size: 4.8, stairDir: '+z' }),
+      ...makeGuardhouse({ x: 24, z: -24, height: 3.2, size: 4.8, stairDir: '+z' }),
+      ...makeGuardhouse({ x: 0, z: 25, height: 3.2, size: 4.8, stairDir: '-z' }),
+    ],
+    ramps: [],
+    // Pinheiros low-poly espalhados pela floresta e clareiras
+    trees: [
+      { x: -31, z: -30, scale: 1.15 },
+      { x: -12, z: -30, scale: 1.0 },
+      { x: 0, z: -27, scale: 1.2 },
+      { x: 12, z: -30, scale: 1.05 },
+      { x: 31, z: -30, scale: 1.15 },
+      { x: -31, z: -14, scale: 1.0 },
+      { x: 31, z: -14, scale: 1.1 },
+      { x: -32, z: 6, scale: 1.2 },
+      { x: 32, z: 6, scale: 1.1 },
+      { x: -30, z: 24, scale: 1.15 },
+      { x: 30, z: 24, scale: 1.05 },
+      { x: -18, z: 30, scale: 1.0 },
+      { x: 18, z: 30, scale: 1.15 },
+      { x: -24, z: 5, scale: 0.95 },
+      { x: 24, z: 5, scale: 0.95 },
+      { x: -6, z: -22, scale: 0.9 },
+      { x: 6, z: -22, scale: 0.9 },
+      { x: -7, z: 26, scale: 0.95 },
+      { x: 7, z: 26, scale: 0.95 },
+      { x: -29, z: 31, scale: 1.2 },
+      { x: 29, z: 31, scale: 1.2 },
+    ],
+    spawns: [
+      { x: -28, y: 0, z: 28, yaw: -Math.PI * 0.75 },
+      { x: 28, y: 0, z: 28, yaw: Math.PI * 0.75 },
+      { x: -28, y: 0, z: -10, yaw: -Math.PI / 2 },
+      { x: 28, y: 0, z: -10, yaw: Math.PI / 2 },
     ],
   },
   shooting_range: {

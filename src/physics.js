@@ -25,6 +25,19 @@ export function buildCollidersFromMap(mapData) {
     });
   }
 
+  // Troncos das árvores low-poly também servem como cobertura real
+  for (const tree of mapData.trees || []) {
+    const r = 0.42 * (tree.scale ?? 1);
+    colliders.push({
+      minX: tree.x - r,
+      maxX: tree.x + r,
+      minY: 0,
+      maxY: 4.5 * (tree.scale ?? 1),
+      minZ: tree.z - r,
+      maxZ: tree.z + r,
+    });
+  }
+
   return colliders;
 }
 

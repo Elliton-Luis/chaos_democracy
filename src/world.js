@@ -90,26 +90,38 @@ export class World {
         flatShading: true,
       });
 
-    // Materiais compartilhados (muro perimetral com textura dedicada de alto destaque)
-    const wallTexLong = this.textures.perimeterWall ? this.textures.perimeterWall.clone() : null;
+    // Materiais compartilhados (muro perimetral e chão configuráveis por mapa)
+    const perimSrc = this.mapData.perimeterMat === 'forestWall'
+      ? this.textures.forestPalisade
+      : this.textures.perimeterWall;
+    const wallTexLong = perimSrc ? perimSrc.clone() : null;
     if (wallTexLong) {
       wallTexLong.needsUpdate = true;
       wallTexLong.repeat.set(Math.max(14, Math.round(size / 3.2)), 1);
     }
     this._extraTextures = wallTexLong ? [wallTexLong] : [];
 
+    if (this.textures.forestGrass) {
+      const grassTiles = Math.max(12, Math.round(size / 3.2));
+      this.textures.forestGrass.repeat.set(grassTiles, grassTiles);
+    }
+
     this.materials = {
       floor: makeMat(this.textures.floor, 0x31373d),
+      grass: makeMat(this.textures.forestGrass, 0x364d2e),
       perimeter: makeMat(wallTexLong, 0xc25d38),
       concrete: makeMat(this.textures.concreteWall, 0x928878),
       crate: makeMat(this.textures.metalCrate, 0x485c45),
       rust: makeMat(this.textures.rustMetal, 0x7c432b),
       brick: makeMat(this.textures.stoneBrick, 0x7c6c5e),
       wood: makeMat(this.textures.woodPlank, 0x825530),
+      bark: new THREE.MeshLambertMaterial({ color: 0x4a2f1a, flatShading: true }),
+      foliage: new THREE.MeshLambertMaterial({ color: 0x264d23, flatShading: true }),
     };
 
     const floorGeo = new THREE.PlaneGeometry(size, size);
-    const floor = new THREE.Mesh(floorGeo, this.materials.floor);
+    const floorMat = this.materials[this.mapData.floorMat] || this.materials.floor;
+    const floor = new THREE.Mesh(floorGeo, floorMat);
     floor.rotation.x = -Math.PI / 2;
     this._freezeStatic(floor);
     this.group.add(floor);
@@ -147,6 +159,36 @@ export class World {
       this._freezeStatic(mesh);
       this.group.add(mesh);
       this.solidMeshes.push(mesh);
+    }
+
+    // Árvores low-poly (pinheiros PS1) com tronco sólido para cobertura
+    if (this.mapData.trees && this.mapData.trees.length > 0) {
+      const trunkGeo = new THREE.CylinderGeometry(0.32, 0.44, 3.2, 6);
+      const coneLowGeo = new THREE.ConeGeometry(2.1, 3.4, 6);
+      const coneTopGeo = new THREE.ConeGeometry(1.5, 2.8, 6);
+      this._treeGeometries = [trunkGeo, coneLowGeo, coneTopGeo];
+
+      for (const t of this.mapData.trees) {
+        const sc = t.scale ?? 1;
+        const trunk = new THREE.Mesh(trunkGeo, this.materials.bark);
+        trunk.position.set(t.x, 1.6 * sc, t.z);
+        trunk.scale.set(sc, sc, sc);
+        this._freezeStatic(trunk);
+        this.group.add(trunk);
+        this.solidMeshes.push(trunk);
+
+        const c1 = new THREE.Mesh(coneLowGeo, this.materials.foliage);
+        c1.position.set(t.x, 4.1 * sc, t.z);
+        c1.scale.set(sc, sc, sc);
+        this._freezeStatic(c1);
+        this.group.add(c1);
+
+        const c2 = new THREE.Mesh(coneTopGeo, this.materials.foliage);
+        c2.position.set(t.x, 5.9 * sc, t.z);
+        c2.scale.set(sc, sc, sc);
+        this._freezeStatic(c2);
+        this.group.add(c2);
+      }
     }
   }
 
@@ -1203,6 +1245,11 @@ export class World {
     if (this._extraTextures) {
       for (const tex of this._extraTextures) {
         tex?.dispose();
+      }
+    }
+    if (this._treeGeometries) {
+      for (const geo of this._treeGeometries) {
+        geo?.dispose();
       }
     }
     this.scene.remove(this.tracerMesh);

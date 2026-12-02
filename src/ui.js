@@ -72,6 +72,7 @@ export class UI {
       reloadBar: document.getElementById('hud-reload-bar'),
 
       skinSelector: document.getElementById('skin-selector'),
+      mapSelector: document.getElementById('map-selector'),
       weaponSelector: document.getElementById('weapon-selector'),
 
       deathOverlay: document.getElementById('death-overlay'),
@@ -105,6 +106,7 @@ export class UI {
     this._damageFlashTimeout = null;
     this._currentRoomCode = '';
     this.selectedSkin = 'urbano';
+    this.selectedMap = 'arena_01';
     this.selectedWeapon = 'ak47';
     this._hubCategory = 'primary';
     this._hubLoadout = { primary: 'ak47', secondary: 'pistol9mm', melee: 'knife' };
@@ -166,6 +168,16 @@ export class UI {
       }
     });
 
+    this.el.mapSelector?.addEventListener('click', (e) => {
+      const card = e.target.closest('[data-map]');
+      if (!card) return;
+      this.selectedMap = card.dataset.map;
+      for (const btn of this.el.mapSelector.querySelectorAll('.option-card')) {
+        btn.classList.toggle('selected', btn === card);
+      }
+      if (this._onMapPreviewChange) this._onMapPreviewChange(this.selectedMap);
+    });
+
     this.el.weaponSelector?.addEventListener('click', (e) => {
       const card = e.target.closest('[data-weapon]');
       if (!card) return;
@@ -182,11 +194,13 @@ export class UI {
     this.el.btnCloseSettings?.addEventListener('click', closeSettings);
   }
 
-  bindCallbacks({ onCreateRoom, onJoinRoom, onStartTestRange, onResume, onLeave, onToggleMusic, onSettingsChange, onSelectArsenalWeapon, onOpenArsenal, onCloseArsenal }) {
+  bindCallbacks({ onCreateRoom, onJoinRoom, onStartTestRange, onMapPreviewChange, onResume, onLeave, onToggleMusic, onSettingsChange, onSelectArsenalWeapon, onOpenArsenal, onCloseArsenal }) {
+    this._onMapPreviewChange = onMapPreviewChange;
     this.el.btnCreate.addEventListener('click', () => {
       onCreateRoom({
         name: this.getPlayerName(),
         skinId: this.selectedSkin,
+        mapId: this.selectedMap,
         weaponId: this.selectedWeapon,
       });
     });
