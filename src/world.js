@@ -714,6 +714,47 @@ export class World {
     f.sprite.visible = true;
   }
 
+  // Jato de chamas 2D em camadas (billboards sobrepostos: núcleo amarelo -> laranja -> vermelho subindo)
+  addFlameStream(origin, endPoint) {
+    if (!origin || !endPoint) return;
+    const dx = endPoint.x - origin.x;
+    const dy = endPoint.y - origin.y;
+    const dz = endPoint.z - origin.z;
+    const layers = [
+      { t: 0.12, color: 0xfef08a, s0: 0.24, s1: 0.55, dur: 0.16, vy: 0.6 },
+      { t: 0.30, color: 0xfbbf24, s0: 0.34, s1: 0.85, dur: 0.20, vy: 0.9 },
+      { t: 0.52, color: 0xf97316, s0: 0.44, s1: 1.15, dur: 0.24, vy: 1.2 },
+      { t: 0.74, color: 0xea580c, s0: 0.52, s1: 1.35, dur: 0.27, vy: 1.4 },
+      { t: 0.94, color: 0xdc2626, s0: 0.56, s1: 1.45, dur: 0.30, vy: 1.6 },
+    ];
+    for (const l of layers) {
+      const spread = 0.08 + l.t * 0.32;
+      this.addFirePuff(
+        {
+          x: origin.x + dx * l.t + (Math.random() - 0.5) * spread,
+          y: origin.y + dy * l.t + (Math.random() - 0.5) * spread,
+          z: origin.z + dz * l.t + (Math.random() - 0.5) * spread,
+        },
+        {
+          color: l.color,
+          startScale: l.s0,
+          endScale: l.s1,
+          duration: l.dur,
+          vy: l.vy,
+        }
+      );
+    }
+    if (Math.random() < 0.45) {
+      this.addSmokePuff(endPoint, {
+        color: 0x332b26,
+        startScale: 0.45,
+        endScale: 1.35,
+        duration: 0.48,
+        vy: 1.4,
+      });
+    }
+  }
+
   addExplosion(point, radius = 4.5, colorHex = 0xf97316) {
     if (!point) return;
     const scaleFactor = Math.max(1.05, radius / 4.0);
@@ -775,7 +816,7 @@ export class World {
 
   // ---- Mísseis / RPGs voando no ar (com fumaça na cauda e hitbox interceptável) ----
 
-  spawnRocket({ id, shooterId, weaponId, origin, direction, speed, splashRadius, damage }) {
+  spawnRocket({ id, shooterId, weaponId, origin, direction, speed, splashRadius, damage, gravity = 0 }) {
     if (this.rockets.has(id)) return this.rockets.get(id);
 
     // Limite de segurança para nunca acumular mísseis e travar a cena
@@ -830,6 +871,10 @@ export class World {
       dx: dir.x,
       dy: dir.y,
       dz: dir.z,
+      vx: dir.x * speed,
+      vy: dir.y * speed,
+      vz: dir.z * speed,
+      gravity,
       speed,
       splashRadius,
       damage,
@@ -871,6 +916,16 @@ export class World {
 
     for (const r of this.rockets.values()) {
       r.age += dt;
+      if (r.gravity > 0) {
+        r.vy -= r.gravity * dt;
+        const mag = Math.hypot(r.vx, r.vy, r.vz) || 1;
+        r.speed = mag;
+        r.dx = r.vx / mag;
+        r.dy = r.vy / mag;
+        r.dz = r.vz / mag;
+        _dir.set(r.dx, r.dy, r.dz);
+        r.group.quaternion.setFromUnitVectors(_zAxis, _dir);
+      }
       const stepDist = r.speed * dt;
 
       // 1. Checa colisão com paredes / obstáculos / chão no segmento do passo

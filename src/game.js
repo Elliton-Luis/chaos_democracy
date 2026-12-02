@@ -1467,17 +1467,21 @@ export class Game {
     const pellets = Array.isArray(msg.pellets) ? msg.pellets.slice(0, weaponCfg.pellets) : [];
     const sparkPerPellet = weaponCfg.pellets > 1 ? 1 : 3;
     for (const p of pellets) {
-      this.world.addTracer(
-        msg.origin,
-        p.hitPoint,
-        weaponCfg.tracerColor,
-        weaponCfg.tracerDuration,
-        weaponCfg.tracerSpeed
-      );
+      if (weaponCfg.isFlamethrower) {
+        this.world.addFlameStream(msg.origin, p.hitPoint);
+      } else {
+        this.world.addTracer(
+          msg.origin,
+          p.hitPoint,
+          weaponCfg.tracerColor,
+          weaponCfg.tracerDuration,
+          weaponCfg.tracerSpeed
+        );
+      }
       if (weaponCfg.explosive) {
         this.world.addExplosion(p.hitPoint, weaponCfg.splashRadius, weaponCfg.tracerColor);
         this.audio.playExplosion(false);
-      } else if (p.hitNormal) {
+      } else if (p.hitNormal && !weaponCfg.noBulletHole) {
         this.world.addBulletHole(p.hitPoint, p.hitNormal);
         this.world.addImpactSparks(p.hitPoint, p.hitNormal, 0xfde047, sparkPerPellet);
       } else if (p.hitPlayerId) {
@@ -1505,7 +1509,7 @@ export class Game {
 
     shooter.spawnProtectionTimer = 0;
     shooter.triggerMuzzleFlash();
-    this.audio.playShoot(false, 'rocket');
+    this.audio.playShoot(false, weaponCfg.soundProfile || 'rocket');
 
     this.world.spawnRocket({
       id: msg.id,
@@ -1516,6 +1520,7 @@ export class Game {
       speed: weaponCfg.projectileSpeed || 24,
       splashRadius: weaponCfg.splashRadius || 4.5,
       damage: weaponCfg.damage || 120,
+      gravity: weaponCfg.projectileGravity || 0,
     });
 
     if (this.isHost) {
@@ -2649,6 +2654,7 @@ export class Game {
         speed: cfg.projectileSpeed || 24,
         splashRadius: cfg.splashRadius || 4.5,
         damage: cfg.damage || 120,
+        gravity: cfg.projectileGravity || 0,
       });
 
       this.net.broadcastEvent({
@@ -2681,8 +2687,12 @@ export class Game {
 
     const sparkPerPellet = cfg.pellets > 1 ? 1 : 3;
     for (const p of pellets) {
-      this.world.addTracer(_tracerStart, p.hitPoint, cfg.tracerColor, cfg.tracerDuration, cfg.tracerSpeed);
-      if (p.hitNormal) {
+      if (cfg.isFlamethrower) {
+        this.world.addFlameStream(_tracerStart, p.hitPoint);
+      } else {
+        this.world.addTracer(_tracerStart, p.hitPoint, cfg.tracerColor, cfg.tracerDuration, cfg.tracerSpeed);
+      }
+      if (p.hitNormal && !cfg.noBulletHole) {
         this.world.addBulletHole(p.hitPoint, p.hitNormal);
         this.world.addImpactSparks(p.hitPoint, p.hitNormal, 0xfde047, sparkPerPellet);
       } else if (p.hitPlayerId) {

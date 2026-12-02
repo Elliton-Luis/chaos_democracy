@@ -1095,17 +1095,20 @@ export class UI {
   }
 
   showHitmarker(isHead = false) {
-    this.el.hitmarker.classList.remove('hidden');
-    this.el.hitmarker.classList.toggle('headshot', Boolean(isHead));
+    const hm = this.el.hitmarker;
+    hm.classList.remove('hidden', 'headshot', 'anim-normal', 'anim-crit');
+    void hm.offsetWidth; // Reinicia animação em acertos consecutivos
+    hm.classList.toggle('headshot', Boolean(isHead));
+    hm.classList.add(isHead ? 'anim-crit' : 'anim-normal');
     if (this.el.critIndicator) {
       this.el.critIndicator.classList.toggle('hidden', !isHead);
     }
     clearTimeout(this._hitmarkerTimeout);
     this._hitmarkerTimeout = setTimeout(() => {
-      this.el.hitmarker.classList.add('hidden');
-      this.el.hitmarker.classList.remove('headshot');
+      hm.classList.add('hidden');
+      hm.classList.remove('headshot', 'anim-normal', 'anim-crit');
       this.el.critIndicator?.classList.add('hidden');
-    }, isHead ? 240 : 90);
+    }, isHead ? 390 : 200);
   }
 
   showDamageFlash() {

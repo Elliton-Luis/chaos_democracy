@@ -147,6 +147,30 @@ export class AudioEngine {
       this._playRocketLaunch(isLocal);
       return;
     }
+    if (profile === 'flamethrower') {
+      this._playFlameBurst(isLocal);
+      return;
+    }
+    if (profile === 'grenade_launcher') {
+      this._playGrenadeLauncher(isLocal);
+      return;
+    }
+    if (profile === 'crossbow') {
+      this._playCrossbow(isLocal);
+      return;
+    }
+    if (profile === 'railgun') {
+      this._playRailgun(isLocal);
+      return;
+    }
+    if (profile === 'silenced') {
+      this._playSilencedShot(isLocal);
+      return;
+    }
+    if (profile === 'throwing_knives') {
+      this.playMeleeSwing(false);
+      return;
+    }
     if (this._playSample(profile, vol, jitter)) {
       return;
     }
@@ -328,6 +352,113 @@ export class AudioEngine {
       osc.start(now);
       osc.stop(now + 2.1 * intensity);
     }
+  }
+
+  _playFlameBurst(isLocal) {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const vol = (isLocal ? 0.24 : 0.11) * this.masterVolume;
+
+    const noise = ctx.createBufferSource();
+    noise.buffer = this.noiseBuffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(340 + Math.random() * 140, now);
+    filter.Q.setValueAtTime(1.1, now);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.01, now);
+    gain.gain.linearRampToValueAtTime(vol, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    noise.start(now);
+    noise.stop(now + 0.14);
+  }
+
+  _playGrenadeLauncher(isLocal) {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const vol = (isLocal ? 0.52 : 0.24) * this.masterVolume;
+
+    // Clássico "THOOMP" grave de lança-granadas
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(170, now);
+    osc.frequency.exponentialRampToValueAtTime(48, now + 0.18);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.21);
+  }
+
+  _playCrossbow(isLocal) {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const vol = (isLocal ? 0.34 : 0.14) * this.masterVolume;
+
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(160, now + 0.11);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.13);
+  }
+
+  _playRailgun(isLocal) {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const vol = (isLocal ? 0.48 : 0.22) * this.masterVolume;
+
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(1450, now);
+    osc.frequency.exponentialRampToValueAtTime(110, now + 0.26);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.29);
+  }
+
+  _playSilencedShot(isLocal) {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const vol = (isLocal ? 0.26 : 0.1) * this.masterVolume;
+
+    const noise = ctx.createBufferSource();
+    noise.buffer = this.noiseBuffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1850, now);
+    filter.Q.setValueAtTime(1.6, now);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    noise.start(now);
+    noise.stop(now + 0.075);
   }
 
   _playRocketLaunch(isLocal) {

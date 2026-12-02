@@ -874,6 +874,105 @@ function drawWeaponPixelArt64(weaponId) {
     px(58, 17, 4, 3, '#e2e8f0');
     px(62, 18, 2, 1, '#ffffff');
     px(47, 16, 10, 2, '#cbd5e1');
+  } else if (weaponId === 'flamethrower') {
+    // Lança-Chamas: tanque vermelho pressurizado embaixo, corpo metálico, bico ignitor com chama piloto azul/laranja
+    px(6, 14, 14, 7, '#374151');
+    px(16, 12, 26, 8, '#4b5563');
+    px(18, 12, 22, 2, '#9ca3af');
+    // Tanque de combustível vermelho pressurizado
+    px(18, 20, 20, 9, '#b91c1c');
+    px(20, 21, 16, 2, '#ef4444');
+    px(22, 20, 2, 9, '#facc15');
+    px(32, 20, 2, 9, '#facc15');
+    // Empunhadura traseira
+    px(10, 21, 5, 9, '#1f2937');
+    // Cano longo e bico difusor
+    px(42, 14, 15, 5, '#27272a');
+    px(42, 14, 15, 1, '#6b7280');
+    px(56, 13, 5, 7, '#78350f');
+    // Chama piloto na ponta
+    px(61, 15, 2, 3, '#f97316');
+    px(62, 16, 2, 1, '#fef08a');
+  } else if (weaponId === 'grenade_launcher') {
+    // Lança-Granadas MGL: tambor rotativo grande de 6 tiros, coronha tática, cano largo
+    px(3, 14, 12, 6, '#1f2937');
+    px(3, 13, 3, 10, '#111827');
+    px(15, 13, 10, 8, '#374151');
+    px(15, 21, 5, 9, '#1f2937');
+    // Tambor rotativo de 6 granadas
+    px(24, 11, 15, 14, '#27272a');
+    px(26, 12, 11, 3, '#52525b');
+    px(26, 16, 11, 3, '#3f3f46');
+    px(26, 20, 11, 3, '#18181b');
+    px(28, 13, 3, 2, '#f59e0b');
+    px(33, 17, 3, 2, '#f59e0b');
+    // Cano largo + empunhadura frontal
+    px(39, 13, 20, 7, '#334155');
+    px(39, 13, 20, 2, '#64748b');
+    px(44, 20, 5, 8, '#1f2937');
+    px(48, 10, 3, 3, '#ef4444');
+  } else if (weaponId === 'crossbow') {
+    // Besta tática: coronha de madeira, trilho metálico, arco frontal e virote prateado
+    px(4, 16, 14, 6, '#78350f');
+    px(4, 16, 14, 2, '#a16207');
+    px(18, 14, 32, 6, '#334155');
+    px(18, 14, 32, 2, '#64748b');
+    px(18, 20, 5, 8, '#451a03');
+    // Arco frontal curvado + corda
+    px(44, 7, 5, 22, '#1e293b');
+    px(49, 9, 3, 5, '#475569');
+    px(49, 22, 3, 5, '#475569');
+    px(34, 11, 12, 1, '#cbd5e1');
+    px(34, 23, 12, 1, '#cbd5e1');
+    // Virote (flecha metálica) carregado
+    px(24, 16, 34, 2, '#e2e8f0');
+    px(56, 15, 5, 4, '#94a3b8');
+    px(60, 16, 3, 2, '#ffffff');
+  } else if (weaponId === 'railgun') {
+    // Railgun eletromagnética: corpo futurista cinza-escuro, trilhos paralelos duplos e núcleo ciano brilhante
+    px(4, 13, 14, 9, '#1e293b');
+    px(18, 11, 22, 11, '#334155');
+    px(20, 12, 18, 2, '#64748b');
+    px(16, 22, 5, 8, '#0f172a');
+    // Bobinas de energia ciano
+    px(22, 15, 4, 4, '#38bdf8');
+    px(28, 15, 4, 4, '#38bdf8');
+    px(34, 15, 4, 4, '#7dd3fc');
+    // Trilhos eletromagnéticos duplos (superior e inferior com fenda brilhante no meio)
+    px(40, 12, 22, 3, '#475569');
+    px(40, 12, 22, 1, '#94a3b8');
+    px(40, 15, 20, 3, '#0ea5e9');
+    px(42, 16, 18, 1, '#e0f2fe');
+    px(40, 18, 22, 3, '#334155');
+  } else if (weaponId === 'm4a1') {
+    // M4A1 Silenciada: coronha ajustável, alça/trilho tático, carregador reto e silenciador longo
+    px(3, 13, 12, 7, '#1f2937');
+    px(3, 12, 3, 10, '#111827');
+    px(15, 13, 20, 7, '#27272a');
+    px(17, 10, 14, 3, '#18181b');
+    px(17, 11, 14, 1, '#52525b');
+    px(17, 20, 5, 9, '#18181b');
+    px(26, 20, 5, 11, '#374151');
+    px(27, 21, 2, 9, '#52525b');
+    // Guarda-mão tático + cano + silenciador longo
+    px(35, 13, 12, 6, '#1f2937');
+    px(36, 14, 10, 1, '#4b5563');
+    px(47, 14, 4, 4, '#374151');
+    px(51, 13, 12, 6, '#111827');
+    px(52, 14, 10, 1, '#4b5563');
+  } else if (weaponId === 'throwing_knives') {
+    // Par de facas arremessáveis afiadas estilo kunai/tática
+    px(10, 16, 12, 4, '#1f2937');
+    px(12, 17, 8, 2, '#dc2626');
+    px(22, 15, 22, 6, '#94a3b8');
+    px(24, 15, 18, 2, '#e2e8f0');
+    px(44, 16, 8, 4, '#cbd5e1');
+    px(52, 17, 5, 2, '#ffffff');
+    // Segunda faca levemente deslocada embaixo
+    px(16, 23, 10, 3, '#1f2937');
+    px(26, 22, 18, 5, '#64748b');
+    px(44, 23, 8, 3, '#cbd5e1');
+    px(52, 24, 4, 1, '#ffffff');
   } else {
     // SMG (Metralhadora) 64px: coronha retrátil, corpo compacto, trilho superior, carregador vertical, cano + supressor curto
     // Coronha metálica retrátil
