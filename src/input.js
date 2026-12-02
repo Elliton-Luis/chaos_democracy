@@ -14,10 +14,12 @@ export class InputManager {
     this.onReloadPressed = null;
     this.onScoreboardToggle = null;
     this.onWeaponSlotPressed = null;
+    this.onWeaponScroll = null;
     this.onMusicTogglePressed = null;
     this.onDebugTogglePressed = null;
     this.onScopeToggle = null;
     this.onArsenalTogglePressed = null;
+    this._lastWheelTime = 0;
 
     this._bindEvents();
   }
@@ -85,6 +87,15 @@ export class InputManager {
     window.addEventListener('contextmenu', (e) => {
       if (this.active) e.preventDefault();
     });
+
+    window.addEventListener('wheel', (e) => {
+      if (!this.active || !this.isLocked || !this.onWeaponScroll) return;
+      if (Math.abs(e.deltaY) < 4) return;
+      const now = performance.now();
+      if (now - this._lastWheelTime < 85) return;
+      this._lastWheelTime = now;
+      this.onWeaponScroll(e.deltaY > 0 ? 1 : -1);
+    }, { passive: true });
 
     window.addEventListener('mouseup', (e) => {
       if (e.button === 0) this.mouseDown = false;

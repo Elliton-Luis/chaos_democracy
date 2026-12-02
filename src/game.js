@@ -88,9 +88,10 @@ export class Game {
     this._hostAmmo = new Map();
     this._rocketSeq = 0;
 
-    // Animação da arma em primeira pessoa, mira (ADS/Scope) e tremor de tela (screen shake)
+    // Animação da arma em primeira pessoa, mira (ADS/Scope), tremor de tela e câmera de morte
     this._cameraKick = 0;
     this._screenShake = 0;
+    this._deathCamRise = 0;
     this._fpBobPhase = 0;
     this._fpSwayX = 0;
     this._fpSwayY = 0;
@@ -212,6 +213,14 @@ export class Game {
       const target = WEAPON_LIST.find((w) => w.slot === slot);
       if (!target || target.id === this.weapon.config.id) return;
       this._switchLocalWeapon(target.id);
+    };
+
+    this.input.onWeaponScroll = (delta) => {
+      if (!this.localPlayer?.alive) return;
+      const idx = WEAPON_LIST.findIndex((w) => w.id === this.weapon.config.id);
+      if (idx === -1) return;
+      const nextIdx = (idx + delta + WEAPON_LIST.length) % WEAPON_LIST.length;
+      this._switchLocalWeapon(WEAPON_LIST[nextIdx].id);
     };
 
     this.input.onScoreboardToggle = (visible) => {
@@ -376,8 +385,9 @@ export class Game {
     const next = Boolean(aiming && this.localPlayer?.alive);
     if (this._isAiming === next) return;
     this._isAiming = next;
-    // Luneta telescópica aparece apenas na Sniper; outras armas centralizam a mira (ADS)
+    // Luneta telescópica na Sniper; mira transparente militar na Bazuca
     this.ui.setScoped(next && Boolean(this.weapon.config.hasScope));
+    this.ui.setBazookaSight(next && this.weapon.config.id === 'bazooka');
   }
 
   _addScreenShake(amount) {
@@ -944,6 +954,7 @@ export class Game {
 
     if (victim.id === this.localPlayer?.id) {
       this._setScoped(false);
+      this._deathCamRise = 0;
       this.ui.updateHealth(0, PLAYER.MAX_HEALTH);
       this.ui.setSpawnProtection(false);
       this.ui.setDeathState(true, attacker?.name || '', victim.respawnTimer);
@@ -960,6 +971,7 @@ export class Game {
     this.interpolator.clearPlayer(player.id);
 
     if (player.id === this.localPlayer?.id) {
+      this._deathCamRise = 0;
       this.weapon.reset();
       this.ui.updateHealth(player.health, PLAYER.MAX_HEALTH);
       this.ui.updateWeapon(this.weapon.ammo, false, 0);
@@ -996,6 +1008,9 @@ export class Game {
         this._updateRemotePlayers(now, frameDt);
         this._cameraKick = Math.max(0, this._cameraKick - frameDt * 0.28);
         this._screenShake = Math.max(0, this._screenShake - frameDt * 2.4);
+        if (this.localPlayer && !this.localPlayer.alive) {
+          this._deathCamRise = Math.min(7.5, this._deathCamRise + frameDt * 2.2);
+        }
         this._updateScopeFov(frameDt);
         this._syncCamera();
         this._updateFirstPersonWeaponSprite(frameDt);
@@ -1291,6 +1306,15 @@ export class Game {
   _syncCamera(ignoreEffects = false) {
     const local = this.localPlayer;
     if (!local) return;
+
+    // Ao morrer, a câmera sobe suavemente durante os 3 segundos olhando para baixo
+    if (!local.alive) {
+      this.camera.position.set(local.x, local.y + PLAYER.EYE_HEIGHT + this._deathCamRise, local.z);
+      this.camera.rotation.y = local.yaw;
+      this.camera.rotation.x = Math.max(-1.25, local.pitch - this._deathCamRise * 0.14);
+      this.camera.rotation.z = 0;
+      return;
+    }
 
     const shake = !ignoreEffects && this._screenShake > 0.005 ? this._screenShake : 0;
     const shakeX = shake ? (Math.random() - 0.5) * shake * 0.055 : 0;

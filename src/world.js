@@ -494,6 +494,12 @@ export class World {
   spawnRocket({ id, shooterId, weaponId, origin, direction, speed, splashRadius, damage }) {
     if (this.rockets.has(id)) return this.rockets.get(id);
 
+    // Limite de segurança para nunca acumular mísseis e travar a cena
+    if (this.rockets.size >= 12) {
+      const oldestId = this.rockets.keys().next().value;
+      if (oldestId) this.removeRocket(oldestId);
+    }
+
     const group = new THREE.Group();
     const bodyMat = new THREE.MeshLambertMaterial({
       color: weaponId === 'rpg' ? 0x3f5233 : 0x525860,
@@ -544,7 +550,7 @@ export class World {
       splashRadius,
       damage,
       age: 0,
-      maxAge: 5.0,
+      maxAge: 3.5,
       smokeAcc: 0,
       group,
       hitMesh,
@@ -576,6 +582,8 @@ export class World {
 
   stepRockets(dt, players, onDetonate) {
     const toDetonate = [];
+    const maxBound = this.mapData.size / 2 + 1.5;
+    const maxCeiling = 22;
 
     for (const r of this.rockets.values()) {
       r.age += dt;
@@ -650,10 +658,21 @@ export class World {
         );
       }
 
-      if (r.age >= r.maxAge || r.y <= 0.05) {
+      // Barreiras invisíveis (laterais, teto, chão e tempo máximo) para nenhum míssil voar infinitamente
+      if (
+        r.age >= r.maxAge ||
+        r.y <= 0.05 ||
+        r.y >= maxCeiling ||
+        Math.abs(r.x) >= maxBound ||
+        Math.abs(r.z) >= maxBound
+      ) {
         toDetonate.push({
           rocket: r,
-          point: { x: r.x, y: Math.max(0.1, r.y), z: r.z },
+          point: {
+            x: Math.max(-maxBound, Math.min(maxBound, r.x)),
+            y: Math.max(0.1, Math.min(maxCeiling, r.y)),
+            z: Math.max(-maxBound, Math.min(maxBound, r.z)),
+          },
           directHitPlayerId: null,
         });
       }

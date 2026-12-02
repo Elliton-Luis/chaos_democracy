@@ -34,6 +34,7 @@ export class UI {
       canvasContainer: document.getElementById('canvas-container'),
       lowHealthOverlay: document.getElementById('low-health-overlay'),
       sniperScope: document.getElementById('sniper-scope'),
+      bazookaSight: document.getElementById('bazooka-sight'),
       crosshair: document.getElementById('crosshair'),
       weaponSprite: document.getElementById('weapon-sprite'),
       damageFlash: document.getElementById('damage-flash'),
@@ -318,6 +319,10 @@ export class UI {
     this.el.crosshair?.classList.toggle('hidden', scoped);
   }
 
+  setBazookaSight(visible) {
+    this.el.bazookaSight?.classList.toggle('hidden', !visible);
+  }
+
   setArsenalVisible(visible) {
     this.el.arsenalOverlay?.classList.toggle('hidden', !visible);
   }
@@ -383,18 +388,22 @@ export class UI {
     this._applyLowHealthVisuals(clamped, maxHealth);
   }
 
-  _applyLowHealthVisuals(health, maxHealth) {
+  _applyLowHealthVisuals(health, maxHealth, isDead = false) {
     const ratio = Math.max(0, Math.min(1, health / maxHealth));
     // Começa a ficar cinza e vermelho abaixo de 75% de vida, ficando mais intenso até 0 HP
-    const severity = ratio >= 0.75 ? 0 : (0.75 - ratio) / 0.75;
+    const severity = isDead ? 1 : (ratio >= 0.75 ? 0 : (0.75 - ratio) / 0.75);
 
     if (this.el.lowHealthOverlay) {
       this.el.lowHealthOverlay.style.opacity = (severity * 0.85).toFixed(2);
     }
     if (this.el.canvasContainer) {
-      this.el.canvasContainer.style.filter = severity > 0.01
-        ? `grayscale(${(severity * 95).toFixed(0)}%)`
-        : '';
+      if (isDead) {
+        this.el.canvasContainer.style.filter = 'grayscale(95%) blur(6px)';
+      } else if (severity > 0.01) {
+        this.el.canvasContainer.style.filter = `grayscale(${(severity * 95).toFixed(0)}%)`;
+      } else {
+        this.el.canvasContainer.style.filter = '';
+      }
     }
   }
 
@@ -439,6 +448,9 @@ export class UI {
     if (dead) {
       this.el.deathBy.textContent = killerName ? `Eliminado por ${killerName}` : '';
       this.el.respawnCountdown.textContent = Math.max(0, countdown).toFixed(1);
+      this._applyLowHealthVisuals(0, 100, true);
+    } else {
+      this._applyLowHealthVisuals(100, 100, false);
     }
   }
 

@@ -431,6 +431,55 @@ input[type="range"] {
   box-shadow: 0 0 6px #ef4444;
 }
 
+/* Mira Transparente da Bazuca */
+#bazooka-sight {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 12;
+}
+
+.bz-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 240px;
+  height: 240px;
+  transform: translate(-50%, -50%);
+  border: 2px solid rgba(251, 191, 36, 0.55);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.04) 0%, rgba(15, 20, 15, 0.14) 100%);
+}
+
+.bz-ring-inner {
+  width: 90px;
+  height: 90px;
+  border: 1px dashed rgba(251, 191, 36, 0.6);
+  background: none;
+}
+
+.bz-tick {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(251, 191, 36, 0.72);
+}
+
+.bz-h { width: 220px; height: 1px; }
+.bz-v { width: 1px; height: 220px; }
+
+.bz-drop {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 2px;
+  background: rgba(251, 191, 36, 0.78);
+}
+
+.bz-drop-1 { top: calc(50% + 26px); width: 28px; }
+.bz-drop-2 { top: calc(50% + 52px); width: 16px; }
+
 #hitmarker.headshot::before,
 #hitmarker.headshot::after {
   background: #fbbf24;
