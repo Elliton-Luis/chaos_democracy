@@ -1136,3 +1136,8 @@ input[type="range"] {
   color: #fbbf24;
   font-weight: 700;
 }
+
+.scoreboard-box td:nth-child(3) {
+  color: #fb923c;
+  font-weight: 700;
+}

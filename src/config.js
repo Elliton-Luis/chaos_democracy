@@ -851,6 +851,86 @@ function makeGuardhouse({ x, z, height = 3.2, size = 4.8, stairDir = '+z' }) {
   return parts;
 }
 
+// Casa / Barraco entrável com portas, janelas de tiro, telhado e cobertura interna
+function makeShack({
+  x,
+  z,
+  w = 8.0,
+  d = 8.0,
+  height = 3.4,
+  thickness = 0.55,
+  wallMat = 'wood',
+  roofMat = 'rust',
+  doors = ['+z'],
+  windows = [],
+  interiorCrate = true,
+}) {
+  const parts = [];
+  const doorSet = new Set(doors);
+  const winSet = new Set(windows);
+  const halfW = w / 2;
+  const halfD = d / 2;
+  const doorW = 2.6;
+  const doorH = 2.55;
+
+  const addWall = (side) => {
+    const isX = side === '-z' || side === '+z';
+    const len = isX ? w : d;
+    const wx = side === '-x' ? x - halfW + thickness / 2 : side === '+x' ? x + halfW - thickness / 2 : x;
+    const wz = side === '-z' ? z - halfD + thickness / 2 : side === '+z' ? z + halfD - thickness / 2 : z;
+
+    if (doorSet.has(side)) {
+      const sideLen = Math.max(0.5, (len - doorW) / 2);
+      const lintelH = Math.max(0.35, height - doorH);
+      const offset = doorW / 2 + sideLen / 2;
+      if (isX) {
+        parts.push({ x: wx - offset, y: height / 2, z: wz, w: sideLen, h: height, d: thickness, mat: wallMat });
+        parts.push({ x: wx + offset, y: height / 2, z: wz, w: sideLen, h: height, d: thickness, mat: wallMat });
+        parts.push({ x: wx, y: doorH + lintelH / 2, z: wz, w: doorW, h: lintelH, d: thickness, mat: wallMat });
+      } else {
+        parts.push({ x: wx, y: height / 2, z: wz - offset, w: thickness, h: height, d: sideLen, mat: wallMat });
+        parts.push({ x: wx, y: height / 2, z: wz + offset, w: thickness, h: height, d: sideLen, mat: wallMat });
+        parts.push({ x: wx, y: doorH + lintelH / 2, z: wz, w: thickness, h: lintelH, d: doorW, mat: wallMat });
+      }
+    } else if (winSet.has(side)) {
+      parts.push(
+        ...makeHoledWall({
+          x: wx,
+          yBase: 0,
+          z: wz,
+          length: len,
+          height,
+          thickness,
+          axis: isX ? 'x' : 'z',
+          holeWidth: Math.min(2.4, len * 0.35),
+          holeBottom: 1.1,
+          holeTop: 2.2,
+          mat: wallMat,
+        })
+      );
+    } else if (isX) {
+      parts.push({ x: wx, y: height / 2, z: wz, w: len, h: height, d: thickness, mat: wallMat });
+    } else {
+      parts.push({ x: wx, y: height / 2, z: wz, w: thickness, h: height, d: len, mat: wallMat });
+    }
+  };
+
+  addWall('-z');
+  addWall('+z');
+  addWall('-x');
+  addWall('+x');
+
+  // Telhado com leve beiral
+  parts.push({ x, y: height + 0.18, z, w: w + 0.7, h: 0.36, d: d + 0.7, mat: roofMat });
+
+  // Caixote/mesa interna para cobertura dentro do barraco
+  if (interiorCrate) {
+    parts.push({ x: x + 0.9, y: 0.55, z: z - 0.7, w: 1.5, h: 1.1, d: 1.4, mat: 'crate' });
+  }
+
+  return parts;
+}
+
 export const MAPS = {
   arena_01: {
     id: 'arena_01',
@@ -918,6 +998,21 @@ export const MAPS = {
       // Muretas de proteção perto dos pontos de nascimento
       { x: 0, y: 1.25, z: 29, w: 6.5, h: 2.5, d: 1.0, mat: 'concrete' },
       { x: 0, y: 1.25, z: -29, w: 6.5, h: 2.5, d: 1.0, mat: 'concrete' },
+
+      // ---- Casas e Barracos preenchendo as laterais e cantos do mapa (todos entráveis!) ----
+      // Flanco Oeste
+      ...makeShack({ x: -36, z: -22, w: 8.0, d: 9.0, wallMat: 'wood', roofMat: 'rust', doors: ['+x', '+z'], windows: ['-z'] }),
+      ...makeShack({ x: -36.5, z: 4, w: 7.5, d: 10.0, wallMat: 'brick', roofMat: 'concrete', doors: ['-z', '+z'], windows: ['+x'] }),
+      ...makeShack({ x: -33, z: 32, w: 10.0, d: 8.0, wallMat: 'wood', roofMat: 'rust', doors: ['+x', '-z'], windows: ['+z'] }),
+      // Flanco Sul-Oeste
+      ...makeShack({ x: -15, z: 33, w: 9.0, d: 8.0, wallMat: 'concrete', roofMat: 'rust', doors: ['-z', '+x'], windows: ['-x'] }),
+      // Flanco Leste
+      ...makeShack({ x: 36, z: 23, w: 8.0, d: 9.0, wallMat: 'brick', roofMat: 'rust', doors: ['-z', '-x'], windows: ['+z'] }),
+      ...makeShack({ x: 36.5, z: -5, w: 7.5, d: 10.0, wallMat: 'wood', roofMat: 'rust', doors: ['-z', '+z'], windows: ['-x'] }),
+      ...makeShack({ x: 34, z: -34, w: 9.0, d: 8.0, wallMat: 'brick', roofMat: 'concrete', doors: ['-x', '+z'], windows: ['-z'] }),
+      // Flanco Norte (Leste e Oeste)
+      ...makeShack({ x: 15, z: -35, w: 9.0, d: 7.5, wallMat: 'wood', roofMat: 'rust', doors: ['-x', '+z'], windows: ['+x'] }),
+      ...makeShack({ x: -14, z: -35, w: 8.5, d: 7.5, wallMat: 'wood', roofMat: 'rust', doors: ['+x', '+z'], windows: ['-x'] }),
     ],
     // Rampas inclinadas suaves SEM sobreposição: todas as áreas são acessíveis andando!
     ramps: [
