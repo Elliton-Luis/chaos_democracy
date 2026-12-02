@@ -85,6 +85,7 @@ export class UI {
       btnPreviewAutoSpin: document.getElementById('btn-preview-autospin'),
       custTabs: document.getElementById('cust-tabs'),
       custGrid: document.getElementById('cust-grid'),
+      btnCancelCustomize: document.getElementById('btn-cancel-customize'),
       btnCloseCustomize: document.getElementById('btn-close-customize'),
 
       lobbyOverlay: document.getElementById('lobby-overlay'),
@@ -102,6 +103,7 @@ export class UI {
       mapVoteTimer: document.getElementById('map-vote-timer'),
       mapVoteStatus: document.getElementById('map-vote-status'),
       btnCloseMapVote: document.getElementById('btn-close-map-vote'),
+      btnVoteLeave: document.getElementById('btn-vote-leave'),
 
       deathOverlay: document.getElementById('death-overlay'),
       deathBy: document.getElementById('death-by'),
@@ -315,13 +317,26 @@ export class UI {
     this.el.playerName?.addEventListener('input', () => this._saveProfile());
 
     this.el.btnOpenCustomize?.addEventListener('click', () => {
+      this._appearanceBackup = { ...this.selectedAppearance };
       this._renderCustomizeGrid();
       this.el.menuScreen?.classList.add('hidden');
       this.el.customizeOverlay?.classList.remove('hidden');
       if (this._onCustomizeToggle) this._onCustomizeToggle(true, this.selectedAppearance);
     });
 
+    this.el.btnCancelCustomize?.addEventListener('click', () => {
+      if (this._appearanceBackup) {
+        this.selectedAppearance = { ...this._appearanceBackup };
+        this._saveProfile();
+        this._updateMenuAppearanceLabel();
+      }
+      this.el.customizeOverlay?.classList.add('hidden');
+      this.el.menuScreen?.classList.remove('hidden');
+      if (this._onCustomizeToggle) this._onCustomizeToggle(false, this.selectedAppearance);
+    });
+
     this.el.btnCloseCustomize?.addEventListener('click', () => {
+      this._appearanceBackup = null;
       this._saveProfile();
       this.el.customizeOverlay?.classList.add('hidden');
       this.el.menuScreen?.classList.remove('hidden');
@@ -482,6 +497,7 @@ export class UI {
 
     this.el.btnLobbyStartVote?.addEventListener('click', () => onLobbyStartVote && onLobbyStartVote());
     this.el.btnLobbyLeave?.addEventListener('click', () => onLobbyLeave && onLobbyLeave());
+    this.el.btnVoteLeave?.addEventListener('click', () => onLobbyLeave && onLobbyLeave());
     this.el.btnLobbyCopyCode?.addEventListener('click', () => {
       this._copyText(this._currentRoomCode, this.el.lobbyStatus, 'Código copiado!');
     });
@@ -819,6 +835,9 @@ export class UI {
     this.el.mapVoteOverlay?.classList.toggle('hidden', !visible);
     if (this.el.btnCloseMapVote) {
       this.el.btnCloseMapVote.classList.toggle('hidden', !allowClose);
+    }
+    if (this.el.btnVoteLeave) {
+      this.el.btnVoteLeave.classList.toggle('hidden', allowClose);
     }
   }
 

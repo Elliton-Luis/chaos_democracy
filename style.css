@@ -1570,3 +1570,12 @@ input[type="range"] {
   border: 1px solid #38bdf8;
   color: #7dd3fc;
 }
+
+.modal-footer-row {
+  display: flex;
+  gap: 10px;
+}
+
+.modal-footer-row .btn {
+  flex: 1;
+}
