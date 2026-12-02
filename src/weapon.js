@@ -103,10 +103,12 @@ export class Weapon {
     };
   }
 
-  // Retorna lista de impactos hitscan (com normal da parede para marcas de tiro)
-  performHitscan(origin, baseDirection, worldMeshes, playerMeshes) {
+  // Retorna lista de impactos hitscan (com normal da parede e flag de headshot)
+  performHitscan(origin, baseDirection, worldMeshes, playerMeshes, isScoped = false) {
     const pelletCount = this.config.pellets ?? 1;
-    const spread = this.config.spread ?? 0;
+    const spread = !isScoped && this.config.hipSpread !== undefined
+      ? this.config.hipSpread
+      : (this.config.spread ?? 0);
     const results = [];
 
     // Base ortonormal perpendicular à mira para espalhamento circular real (cone)
@@ -153,6 +155,7 @@ export class Weapon {
           },
           hitNormal: null,
           hitPlayerId: closestPlayerHit.object.userData.playerId ?? null,
+          isHead: Boolean(closestPlayerHit.object.userData.isHead),
           distance: closestPlayerHit.distance,
         });
       } else if (closestWorldHit) {
@@ -171,6 +174,7 @@ export class Weapon {
           },
           hitNormal,
           hitPlayerId: null,
+          isHead: false,
           distance: closestWorldDist,
         });
       } else {
@@ -182,6 +186,7 @@ export class Weapon {
           },
           hitNormal: null,
           hitPlayerId: null,
+          isHead: false,
           distance: this.config.maxRange,
         });
       }

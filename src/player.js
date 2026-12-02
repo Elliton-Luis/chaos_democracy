@@ -34,12 +34,12 @@ function buildWeaponMesh(weaponId) {
     stock.rotation.x = -0.14;
 
     group.add(receiver, barrel, underTube, pump, stock);
-  } else if (weaponId === 'rifle') {
-    // Carabina low-poly alongada com mira elevada e carregador reto
+  } else if (weaponId === 'sniper' || weaponId === 'rifle') {
+    // Sniper low-poly alongada com luneta
     const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.095, 0.46), midMetal);
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.017, 0.52, 6), darkMetal);
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.017, 0.58, 6), darkMetal);
     barrel.rotation.x = Math.PI / 2;
-    barrel.position.set(0, 0.02, -0.46);
+    barrel.position.set(0, 0.02, -0.49);
 
     const handguard = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.07, 0.28), gripMat);
     handguard.position.set(0, 0.005, -0.26);
@@ -50,7 +50,7 @@ function buildWeaponMesh(weaponId) {
     const scopeBase = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.03, 0.16), darkMetal);
     scopeBase.position.set(0, 0.06, -0.02);
 
-    const scopeTube = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.22, 6), gripMat);
+    const scopeTube = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.24, 6), gripMat);
     scopeTube.rotation.x = Math.PI / 2;
     scopeTube.position.set(0, 0.09, -0.02);
 
@@ -58,6 +58,60 @@ function buildWeaponMesh(weaponId) {
     stock.position.set(0, -0.02, 0.3);
 
     group.add(receiver, barrel, handguard, mag, scopeBase, scopeTube, stock);
+  } else if (weaponId === 'ak47') {
+    // AK-47 low-poly com madeira e carregador curvo
+    const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.42), darkMetal);
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.42, 6), midMetal);
+    barrel.rotation.x = Math.PI / 2;
+    barrel.position.set(0, 0.02, -0.4);
+
+    const handguard = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.075, 0.24), woodMat);
+    handguard.position.set(0, 0.01, -0.24);
+
+    const mag = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.2, 0.075), darkMetal);
+    mag.position.set(0, -0.12, -0.08);
+    mag.rotation.x = 0.28;
+
+    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.105, 0.28), woodMat);
+    stock.position.set(0, -0.03, 0.28);
+    stock.rotation.x = -0.12;
+
+    group.add(receiver, barrel, handguard, mag, stock);
+  } else if (weaponId === 'bazooka') {
+    // Bazuca verde-oliva com tubo largo
+    const oliveMat = flatMat(0x4b5d3f);
+    const bandMat = flatMat(0xca8a04);
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 1.05, 8), oliveMat);
+    tube.rotation.x = Math.PI / 2;
+    tube.position.set(0, 0.04, -0.12);
+
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.079, 0.079, 0.1, 8), bandMat);
+    band.rotation.x = Math.PI / 2;
+    band.position.set(0, 0.04, -0.35);
+
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.14, 0.06), gripMat);
+    grip.position.set(0, -0.06, -0.12);
+
+    group.add(tube, band, grip);
+  } else if (weaponId === 'rpg') {
+    // RPG-7: tubo metálico, proteção de madeira e ogiva verde-oliva na frente
+    const oliveMat = flatMat(0x3f5233);
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.95, 8), darkMetal);
+    tube.rotation.x = Math.PI / 2;
+    tube.position.set(0, 0.03, -0.08);
+
+    const woodWrap = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.34, 8), woodMat);
+    woodWrap.rotation.x = Math.PI / 2;
+    woodWrap.position.set(0, 0.03, -0.14);
+
+    const warhead = new THREE.Mesh(new THREE.ConeGeometry(0.072, 0.28, 6), oliveMat);
+    warhead.rotation.x = -Math.PI / 2;
+    warhead.position.set(0, 0.03, -0.66);
+
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.14, 0.06), gripMat);
+    grip.position.set(0, -0.06, -0.18);
+
+    group.add(tube, woodWrap, warhead, grip);
   } else {
     // Metralhadora compacta (SMG) low-poly
     const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.105, 0.4), darkMetal);
@@ -86,9 +140,15 @@ function buildWeaponMesh(weaponId) {
   if (weaponId === 'shotgun') {
     muzzleFlash.position.set(0, 0.028, -0.68);
     muzzleFlash.scale.set(1.5, 1.5, 1.9);
-  } else if (weaponId === 'rifle') {
-    muzzleFlash.position.set(0, 0.02, -0.75);
-    muzzleFlash.scale.set(1.2, 1.2, 1.6);
+  } else if (weaponId === 'sniper' || weaponId === 'rifle') {
+    muzzleFlash.position.set(0, 0.02, -0.8);
+    muzzleFlash.scale.set(1.25, 1.25, 1.7);
+  } else if (weaponId === 'ak47') {
+    muzzleFlash.position.set(0, 0.02, -0.64);
+    muzzleFlash.scale.set(1.15, 1.15, 1.5);
+  } else if (weaponId === 'bazooka' || weaponId === 'rpg') {
+    muzzleFlash.position.set(0, 0.04, -0.78);
+    muzzleFlash.scale.set(1.9, 1.9, 2.2);
   } else {
     muzzleFlash.position.set(0, 0.02, -0.46);
     muzzleFlash.scale.set(0.95, 0.95, 1.25);
@@ -146,6 +206,7 @@ export class Player {
     // Representação 3D
     this.meshGroup = null;
     this.hitMesh = null;
+    this.headHitMesh = null;
     this.flashMaterials = [];
     this.remoteWeaponPivot = null;
     this.remoteWeaponMesh = null;
@@ -181,14 +242,23 @@ export class Player {
       { mat: pantsMat, base: skin.pantsColor }
     );
 
-    // Hitbox cilíndrica invisível (1,8 m x 0,6 m) para detecção de hit justa entre skins
-    const hitboxGeo = new THREE.CylinderGeometry(PLAYER.RADIUS, PLAYER.RADIUS, PLAYER.HEIGHT, 10);
+    // Hitbox separada em corpo (0..1.40m) e cabeça (1.40..1.80m) para detecção justa de Headshot
     const hitboxMat = new THREE.MeshBasicMaterial({ visible: false });
-    const hitbox = new THREE.Mesh(hitboxGeo, hitboxMat);
-    hitbox.position.y = PLAYER.HEIGHT / 2;
-    hitbox.userData.playerId = this.id;
-    this.hitMesh = hitbox;
-    this.meshGroup.add(hitbox);
+    const bodyHitGeo = new THREE.CylinderGeometry(PLAYER.RADIUS, PLAYER.RADIUS, 1.4, 10);
+    const bodyHitbox = new THREE.Mesh(bodyHitGeo, hitboxMat);
+    bodyHitbox.position.y = 0.7;
+    bodyHitbox.userData.playerId = this.id;
+    bodyHitbox.userData.isHead = false;
+    this.hitMesh = bodyHitbox;
+
+    const headHitGeo = new THREE.BoxGeometry(0.38, 0.4, 0.38);
+    const headHitbox = new THREE.Mesh(headHitGeo, hitboxMat);
+    headHitbox.position.y = 1.6;
+    headHitbox.userData.playerId = this.id;
+    headHitbox.userData.isHead = true;
+    this.headHitMesh = headHitbox;
+
+    this.meshGroup.add(bodyHitbox, headHitbox);
 
     // ---- Pernas com pivô no quadril (y = 0.78) ----
     const createLeg = (offsetX) => {
@@ -443,6 +513,12 @@ export class Player {
     if (this.remoteWeaponPivot) {
       this.remoteWeaponPivot.rotation.x = this.pitch;
     }
+  }
+
+  getHitMeshes(out = []) {
+    if (this.headHitMesh) out.push(this.headHitMesh);
+    if (this.hitMesh) out.push(this.hitMesh);
+    return out;
   }
 
   getEyePosition() {

@@ -366,6 +366,64 @@ input[type="range"] {
   opacity: 1;
 }
 
+/* Mira Telescópica da Sniper */
+#sniper-scope {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 12;
+}
+
+.scope-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at center,
+    transparent 0%,
+    transparent 34%,
+    rgba(0, 0, 0, 0.96) 35.5%,
+    #000 100%
+  );
+}
+
+.scope-line {
+  position: absolute;
+  background: rgba(15, 18, 20, 0.92);
+}
+
+.scope-h {
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+
+.scope-v {
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+
+.scope-dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  transform: translate(-50%, -50%);
+  background: #ef4444;
+  border-radius: 50%;
+  box-shadow: 0 0 6px #ef4444;
+}
+
+#hitmarker.headshot::before,
+#hitmarker.headshot::after {
+  background: #fbbf24;
+  width: 22px;
+  height: 3px;
+}
+
 .hud-top-left {
   position: absolute;
   top: 14px;
@@ -517,8 +575,10 @@ input[type="range"] {
 
 .weapon-slots {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 5px;
+  gap: 4px;
+  max-width: 240px;
   margin-bottom: 5px;
 }
 

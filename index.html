@@ -47,7 +47,7 @@
       </div>
 
       <div class="field">
-        <label>Arma Inicial (troque com 1 / 2 / 3)</label>
+        <label>Arma Inicial (teclas 1–6 ou B em jogo)</label>
         <div id="weapon-selector" class="option-grid option-grid-3">
           <button type="button" class="option-card selected" data-weapon="smg">
             <span>1. SMG</span>
@@ -57,9 +57,21 @@
             <span>2. Escopeta</span>
             <small>8x13 dano · 6</small>
           </button>
-          <button type="button" class="option-card" data-weapon="rifle">
-            <span>3. Carabina</span>
-            <small>34 dano · 12</small>
+          <button type="button" class="option-card" data-weapon="sniper">
+            <span>3. Sniper</span>
+            <small>Mira · HS 1-shot</small>
+          </button>
+          <button type="button" class="option-card" data-weapon="ak47">
+            <span>4. AK-47</span>
+            <small>500 RPM · 22 dano</small>
+          </button>
+          <button type="button" class="option-card" data-weapon="bazooka">
+            <span>5. Bazuca</span>
+            <small>Explosivo · 4.5m</small>
+          </button>
+          <button type="button" class="option-card" data-weapon="rpg">
+            <span>6. RPG-7</span>
+            <small>Explosivo · 5.5m</small>
           </button>
         </div>
       </div>
@@ -80,12 +92,12 @@
       <div class="controls-hint">
         <span><b>WASD</b> Mover</span>
         <span><b>Mouse</b> Mirar</span>
-        <span><b>Clique</b> Atirar</span>
-        <span><b>Espaço</b> Pular</span>
-        <span><b>Shift</b> Correr</span>
-        <span><b>R</b> Recarregar</span>
-        <span><b>Tab</b> Placar</span>
+        <span><b>Esq / Dir</b> Tiro / Mira</span>
+        <span><b>1–6 / B</b> Armas</span>
+        <span><b>Espaço / Shift</b> Pulo / Correr</span>
+        <span><b>R / Tab</b> Recarga / Placar</span>
         <span><b>F3</b> Diagnóstico</span>
+        <span><b>Esc</b> Pausa</span>
       </div>
     </div>
   </div>
@@ -129,6 +141,14 @@
   <div id="hud" class="hidden">
     <div id="damage-flash"></div>
 
+    <!-- Mira Telescópica da Sniper (Botão Direito) -->
+    <div id="sniper-scope" class="hidden">
+      <div class="scope-vignette"></div>
+      <div class="scope-line scope-h"></div>
+      <div class="scope-line scope-v"></div>
+      <div class="scope-dot"></div>
+    </div>
+
     <!-- Arma 2.5D em Primeira Pessoa (sprite pixelado em perspectiva) -->
     <div id="weapon-layer">
       <img id="weapon-sprite" alt="" draggable="false" />
@@ -164,7 +184,10 @@
       <div class="weapon-slots" id="hud-weapon-slots">
         <span class="w-slot active" data-slot="1">1 SMG</span>
         <span class="w-slot" data-slot="2">2 DOZE</span>
-        <span class="w-slot" data-slot="3">3 RIFLE</span>
+        <span class="w-slot" data-slot="3">3 SNIPER</span>
+        <span class="w-slot" data-slot="4">4 AK-47</span>
+        <span class="w-slot" data-slot="5">5 BAZUCA</span>
+        <span class="w-slot" data-slot="6">6 RPG</span>
       </div>
       <div class="weapon-name" id="hud-weapon-name">Metralhadora</div>
       <div class="ammo-display">
@@ -189,12 +212,48 @@
     </div>
   </div>
 
+  <!-- Menu de Arsenal em Jogo (tecla B) -->
+  <div id="arsenal-overlay" class="overlay hidden">
+    <div class="panel">
+      <h2>ARSENAL (B)</h2>
+      <p class="subtitle">Escolha uma arma para equipar imediatamente</p>
+      <div id="arsenal-grid" class="option-grid option-grid-2">
+        <button type="button" class="option-card" data-arsenal="smg">
+          <span>1. Metralhadora (SMG)</span>
+          <small>600 RPM · 10 dano · 30 munições</small>
+        </button>
+        <button type="button" class="option-card" data-arsenal="shotgun">
+          <span>2. Escopeta (Doze)</span>
+          <small>8x13 dano (1-shot de perto) · 6</small>
+        </button>
+        <button type="button" class="option-card" data-arsenal="sniper">
+          <span>3. Sniper (Botão Dir. Mira)</span>
+          <small>HS mata em 1 tiro até 32m · 5</small>
+        </button>
+        <button type="button" class="option-card" data-arsenal="ak47">
+          <span>4. AK-47</span>
+          <small>500 RPM · 22 dano · 30 munições</small>
+        </button>
+        <button type="button" class="option-card" data-arsenal="bazooka">
+          <span>5. Bazuca</span>
+          <small>Explosivo · 95 dano · Raio 4.5m</small>
+        </button>
+        <button type="button" class="option-card" data-arsenal="rpg">
+          <span>6. RPG-7</span>
+          <small>Explosivo · 110 dano · Raio 5.5m</small>
+        </button>
+      </div>
+      <button id="btn-close-arsenal" class="btn btn-secondary">Voltar ao Jogo</button>
+    </div>
+  </div>
+
   <!-- Overlay de Pausa / Cursor Liberado -->
   <div id="pause-overlay" class="overlay hidden">
     <div class="panel panel-compact">
       <h2>PAUSADO</h2>
       <p class="subtitle">SALA: <strong id="pause-room-code">------</strong></p>
       <button id="btn-resume" class="btn btn-primary">Voltar ao Jogo</button>
+      <button id="btn-pause-arsenal" class="btn btn-secondary">Arsenal / Armas (B)</button>
       <button id="btn-pause-settings" class="btn btn-secondary">Configurações</button>
       <button id="btn-toggle-music" class="btn btn-secondary">Música: Ligada (M)</button>
       <button id="btn-copy-link" class="btn btn-secondary">Copiar Link de Convite</button>

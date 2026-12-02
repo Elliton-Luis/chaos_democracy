@@ -61,6 +61,8 @@ export function createShotMessage(shooterId, weaponId, origin, pellets) {
         ? { x: round3(p.hitNormal.x), y: round3(p.hitNormal.y), z: round3(p.hitNormal.z) }
         : null,
       hitPlayerId: p.hitPlayerId || null,
+      isHead: Boolean(p.isHead),
+      distance: p.distance !== undefined ? round3(p.distance) : 0,
     })),
   };
 }

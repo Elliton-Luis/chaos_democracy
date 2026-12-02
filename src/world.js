@@ -210,6 +210,34 @@ export class World {
     this.sparkMesh.instanceMatrix.needsUpdate = true;
     this.sparkMesh.instanceColor.needsUpdate = true;
     this.scene.add(this.sparkMesh);
+
+    // 4. Pool de Explosões Low-Poly (Bazuca / RPG — InstancedMesh, 1 draw call)
+    const expCount = EFFECTS.EXPLOSION_POOL_SIZE || 12;
+    const expGeo = new THREE.IcosahedronGeometry(1, 0);
+    const expMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.85,
+    });
+    this.explosionMesh = new THREE.InstancedMesh(expGeo, expMat, expCount);
+    this.explosionMesh.frustumCulled = false;
+    this.explosionMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.explosionSlots = [];
+    for (let i = 0; i < expCount; i++) {
+      this.explosionMesh.setMatrixAt(i, _hiddenMat);
+      this.explosionMesh.setColorAt(i, _color.setHex(0xf97316));
+      this.explosionSlots.push({
+        active: false,
+        age: 0,
+        duration: 0.36,
+        maxRadius: 3.5,
+        px: 0, py: 0, pz: 0,
+      });
+    }
+    this.explosionCursor = 0;
+    this.explosionMesh.instanceMatrix.needsUpdate = true;
+    this.explosionMesh.instanceColor.needsUpdate = true;
+    this.scene.add(this.explosionMesh);
   }
 
   getColliders() {
@@ -306,6 +334,25 @@ export class World {
     this.sparkMesh.instanceColor.needsUpdate = true;
   }
 
+  addExplosion(point, radius = 4.5, colorHex = 0xf97316) {
+    if (!point) return;
+    const idx = this.explosionCursor;
+    this.explosionCursor = (this.explosionCursor + 1) % this.explosionSlots.length;
+    const e = this.explosionSlots[idx];
+    e.active = true;
+    e.age = 0;
+    e.duration = 0.34;
+    e.maxRadius = Math.max(1.8, radius * 0.58);
+    e.px = point.x;
+    e.py = point.y;
+    e.pz = point.z;
+
+    this.explosionMesh.setColorAt(idx, _color.setHex(colorHex));
+    this.explosionMesh.instanceColor.needsUpdate = true;
+
+    this.addImpactSparks(point, { x: 0, y: 1, z: 0 }, 0xfb923c, 12);
+  }
+
   updateEffects(dt) {
     // Atualiza traçadores animados (projétil viajando até o impacto)
     let tracersDirty = false;
@@ -386,6 +433,30 @@ export class World {
     if (sparksDirty) {
       this.sparkMesh.instanceMatrix.needsUpdate = true;
     }
+
+    // Atualiza explosões low-poly (expansão rápida + contração final)
+    let expDirty = false;
+    for (let i = 0; i < this.explosionSlots.length; i++) {
+      const e = this.explosionSlots[i];
+      if (!e.active) continue;
+      expDirty = true;
+      e.age += dt;
+      if (e.age >= e.duration) {
+        e.active = false;
+        this.explosionMesh.setMatrixAt(i, _hiddenMat);
+      } else {
+        const t = e.age / e.duration;
+        const radius = e.maxRadius * (t < 0.35 ? t / 0.35 : 1 - ((t - 0.35) / 0.65) * 0.75);
+        _pos.set(e.px, e.py, e.pz);
+        _quat.setFromAxisAngle(_zAxis, e.age * 4);
+        _scale.setScalar(Math.max(0.01, radius));
+        _mat.compose(_pos, _quat, _scale);
+        this.explosionMesh.setMatrixAt(i, _mat);
+      }
+    }
+    if (expDirty) {
+      this.explosionMesh.instanceMatrix.needsUpdate = true;
+    }
   }
 
   dispose() {
@@ -411,11 +482,14 @@ export class World {
     this.scene.remove(this.tracerMesh);
     this.scene.remove(this.holeMesh);
     this.scene.remove(this.sparkMesh);
+    this.scene.remove(this.explosionMesh);
     this.tracerMesh.geometry.dispose();
     this.tracerMesh.material.dispose();
     this.holeMesh.geometry.dispose();
     this.holeMesh.material.dispose();
     this.sparkMesh.geometry.dispose();
     this.sparkMesh.material.dispose();
+    this.explosionMesh.geometry.dispose();
+    this.explosionMesh.material.dispose();
   }
 }

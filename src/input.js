@@ -16,6 +16,8 @@ export class InputManager {
     this.onWeaponSlotPressed = null;
     this.onMusicTogglePressed = null;
     this.onDebugTogglePressed = null;
+    this.onScopeToggle = null;
+    this.onArsenalTogglePressed = null;
 
     this._bindEvents();
   }
@@ -45,10 +47,17 @@ export class InputManager {
         this.onMusicTogglePressed();
       }
 
+      if (e.code === 'KeyB' && !e.repeat && this.onArsenalTogglePressed) {
+        this.onArsenalTogglePressed();
+      }
+
       if (!e.repeat && this.isLocked && this.onWeaponSlotPressed) {
         if (e.code === 'Digit1') this.onWeaponSlotPressed(1);
         else if (e.code === 'Digit2') this.onWeaponSlotPressed(2);
         else if (e.code === 'Digit3') this.onWeaponSlotPressed(3);
+        else if (e.code === 'Digit4') this.onWeaponSlotPressed(4);
+        else if (e.code === 'Digit5') this.onWeaponSlotPressed(5);
+        else if (e.code === 'Digit6') this.onWeaponSlotPressed(6);
       }
 
       this.keys.add(e.code);
@@ -70,6 +79,11 @@ export class InputManager {
     window.addEventListener('mousedown', (e) => {
       if (!this.active || !this.isLocked) return;
       if (e.button === 0) this.mouseDown = true;
+      if (e.button === 2 && this.onScopeToggle) this.onScopeToggle();
+    });
+
+    window.addEventListener('contextmenu', (e) => {
+      if (this.active) e.preventDefault();
     });
 
     window.addEventListener('mouseup', (e) => {

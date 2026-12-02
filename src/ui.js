@@ -30,6 +30,8 @@ export class UI {
       dbgPing: document.getElementById('dbg-ping'),
 
       hud: document.getElementById('hud'),
+      sniperScope: document.getElementById('sniper-scope'),
+      crosshair: document.getElementById('crosshair'),
       weaponSprite: document.getElementById('weapon-sprite'),
       damageFlash: document.getElementById('damage-flash'),
       hudRoomCode: document.getElementById('hud-room-code'),
@@ -54,9 +56,14 @@ export class UI {
       deathBy: document.getElementById('death-by'),
       respawnCountdown: document.getElementById('respawn-countdown'),
 
+      arsenalOverlay: document.getElementById('arsenal-overlay'),
+      arsenalGrid: document.getElementById('arsenal-grid'),
+      btnCloseArsenal: document.getElementById('btn-close-arsenal'),
+
       pauseOverlay: document.getElementById('pause-overlay'),
       pauseRoomCode: document.getElementById('pause-room-code'),
       btnResume: document.getElementById('btn-resume'),
+      btnPauseArsenal: document.getElementById('btn-pause-arsenal'),
       btnPauseSettings: document.getElementById('btn-pause-settings'),
       btnToggleMusic: document.getElementById('btn-toggle-music'),
       btnCopyLink: document.getElementById('btn-copy-link'),
@@ -83,9 +90,21 @@ export class UI {
         idle: createWeaponSpriteDataURL('shotgun', false),
         fire: createWeaponSpriteDataURL('shotgun', true),
       },
-      rifle: {
-        idle: createWeaponSpriteDataURL('rifle', false),
-        fire: createWeaponSpriteDataURL('rifle', true),
+      sniper: {
+        idle: createWeaponSpriteDataURL('sniper', false),
+        fire: createWeaponSpriteDataURL('sniper', true),
+      },
+      ak47: {
+        idle: createWeaponSpriteDataURL('ak47', false),
+        fire: createWeaponSpriteDataURL('ak47', true),
+      },
+      bazooka: {
+        idle: createWeaponSpriteDataURL('bazooka', false),
+        fire: createWeaponSpriteDataURL('bazooka', true),
+      },
+      rpg: {
+        idle: createWeaponSpriteDataURL('rpg', false),
+        fire: createWeaponSpriteDataURL('rpg', true),
       },
     };
     this._currentSpriteKey = '';
@@ -132,7 +151,7 @@ export class UI {
     this.el.btnCloseSettings?.addEventListener('click', closeSettings);
   }
 
-  bindCallbacks({ onCreateRoom, onJoinRoom, onResume, onLeave, onToggleMusic, onSettingsChange }) {
+  bindCallbacks({ onCreateRoom, onJoinRoom, onResume, onLeave, onToggleMusic, onSettingsChange, onSelectArsenalWeapon, onOpenArsenal, onCloseArsenal }) {
     this.el.btnCreate.addEventListener('click', () => {
       onCreateRoom({
         name: this.getPlayerName(),
@@ -166,6 +185,14 @@ export class UI {
     this.el.btnResume.addEventListener('click', () => onResume());
     this.el.btnLeave.addEventListener('click', () => onLeave());
     this.el.btnToggleMusic?.addEventListener('click', () => onToggleMusic && onToggleMusic());
+    this.el.btnPauseArsenal?.addEventListener('click', () => onOpenArsenal && onOpenArsenal());
+    this.el.btnCloseArsenal?.addEventListener('click', () => onCloseArsenal && onCloseArsenal());
+
+    this.el.arsenalGrid?.addEventListener('click', (e) => {
+      const card = e.target.closest('[data-arsenal]');
+      if (!card) return;
+      if (onSelectArsenalWeapon) onSelectArsenalWeapon(card.dataset.arsenal);
+    });
 
     this.el.btnCopyCode.addEventListener('click', () => {
       this._copyText(this._currentRoomCode, this.el.btnCopyCode, 'COPIADO');
@@ -264,7 +291,21 @@ export class UI {
         el.classList.toggle('active', Number(el.dataset.slot) === weaponConfig.slot);
       }
     }
+    if (this.el.arsenalGrid) {
+      for (const el of this.el.arsenalGrid.querySelectorAll('[data-arsenal]')) {
+        el.classList.toggle('selected', el.dataset.arsenal === weaponConfig.id);
+      }
+    }
     this._setWeaponSpriteState(weaponConfig.id, false);
+  }
+
+  setScoped(scoped) {
+    this.el.sniperScope?.classList.toggle('hidden', !scoped);
+    this.el.crosshair?.classList.toggle('hidden', scoped);
+  }
+
+  setArsenalVisible(visible) {
+    this.el.arsenalOverlay?.classList.toggle('hidden', !visible);
   }
 
   _setWeaponSpriteState(weaponId, firing) {
@@ -350,12 +391,14 @@ export class UI {
     }
   }
 
-  showHitmarker() {
+  showHitmarker(isHead = false) {
     this.el.hitmarker.classList.remove('hidden');
+    this.el.hitmarker.classList.toggle('headshot', Boolean(isHead));
     clearTimeout(this._hitmarkerTimeout);
     this._hitmarkerTimeout = setTimeout(() => {
       this.el.hitmarker.classList.add('hidden');
-    }, 90);
+      this.el.hitmarker.classList.remove('headshot');
+    }, isHead ? 150 : 90);
   }
 
   showDamageFlash() {
@@ -378,10 +421,12 @@ export class UI {
     this.el.respawnCountdown.textContent = Math.max(0, countdown).toFixed(1);
   }
 
-  addKillFeed(killerName, victimName) {
+  addKillFeed(killerName, victimName, isHead = false) {
     const item = document.createElement('div');
     item.className = 'kill-item';
-    item.textContent = `${killerName} eliminou ${victimName}`;
+    item.textContent = isHead
+      ? `${killerName} [HS] eliminou ${victimName}`
+      : `${killerName} eliminou ${victimName}`;
     this.el.killFeed.prepend(item);
 
     setTimeout(() => {

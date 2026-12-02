@@ -16,6 +16,22 @@ import { MSG, createShotMessage, createStateMessage } from './network/protocol.j
 import { StateInterpolator, SyncScheduler } from './network/sync.js';
 
 const SETTINGS_KEY = 'arena97_settings_v1';
+const BASE_FOV = 75;
+
+// Cálculo puro de dano (exportado para testes automatizados).
+// Sniper: tiro na cabeça mata em 1 único tiro, exceto em distâncias extremas (> 32 m).
+export function computeWeaponDamage(weaponCfg, isHead, distance = 0) {
+  if (isHead && weaponCfg.headshotDamage !== undefined) {
+    if (weaponCfg.headshotFalloffStart && distance > weaponCfg.headshotFalloffStart) {
+      return weaponCfg.headshotFarDamage ?? Math.round(weaponCfg.headshotDamage * 0.65);
+    }
+    return weaponCfg.headshotDamage;
+  }
+  if (isHead && weaponCfg.headshotMultiplier) {
+    return Math.round(weaponCfg.damage * weaponCfg.headshotMultiplier);
+  }
+  return weaponCfg.damage;
+}
 
 // Vetores reutilizáveis para evitar alocações por tiro/frame
 const _shotDir = new THREE.Vector3();
@@ -71,7 +87,7 @@ export class Game {
     this._hostLastShotTime = new Map();
     this._hostAmmo = new Map();
 
-    // Animação do sprite 2.5D em primeira pessoa
+    // Animação do sprite 2.5D em primeira pessoa e mira telescópica
     this._cameraKick = 0;
     this._fpBobPhase = 0;
     this._fpSwayX = 0;
@@ -79,6 +95,8 @@ export class Game {
     this._fpRecoil = 0;
     this._fpReloadDrop = 0;
     this._fpFlashTimer = 0;
+    this._isScoped = false;
+    this._arsenalOpen = false;
 
     // Métricas de diagnóstico (F3)
     this._dbgFrames = 0;
@@ -137,17 +155,53 @@ export class Game {
         this.ui.setMusicEnabled(enabled);
       },
       onSettingsChange: (s) => this._applySettings(s),
+      onOpenArsenal: () => this._setArsenalOpen(true),
+      onCloseArsenal: () => {
+        this._setArsenalOpen(false);
+        this.input.requestPointerLock();
+      },
+      onSelectArsenalWeapon: (weaponId) => {
+        this._switchLocalWeapon(weaponId);
+        this._setArsenalOpen(false);
+        this.input.requestPointerLock();
+      },
     });
 
     this.input.onLockChange = (locked) => {
       if (!this.inMatch) return;
-      this.ui.setPaused(!locked);
+      if (!locked) {
+        this._setScoped(false);
+        if (!this._arsenalOpen) {
+          this.ui.setPaused(true);
+        }
+      } else {
+        this._arsenalOpen = false;
+        this.ui.setArsenalVisible(false);
+        this.ui.setPaused(false);
+      }
     };
 
     this.input.onReloadPressed = () => {
       if (!this.localPlayer?.alive) return;
       if (this.weapon.startReload()) {
+        this._setScoped(false);
         this.audio.playReload();
+      }
+    };
+
+    this.input.onScopeToggle = () => {
+      if (!this.localPlayer?.alive || this.weapon.reloading) return;
+      if (!this.weapon.config.hasScope) return;
+      this._setScoped(!this._isScoped);
+    };
+
+    this.input.onArsenalTogglePressed = () => {
+      if (!this.inMatch) return;
+      if (this._arsenalOpen) {
+        this._setArsenalOpen(false);
+        this.input.requestPointerLock();
+      } else {
+        this._setArsenalOpen(true);
       }
     };
 
@@ -263,10 +317,30 @@ export class Game {
     this.audio.startMusic(true);
   }
 
+  _setScoped(scoped) {
+    const next = Boolean(scoped && this.weapon.config.hasScope && this.localPlayer?.alive);
+    if (this._isScoped === next) return;
+    this._isScoped = next;
+    this.ui.setScoped(next);
+  }
+
+  _setArsenalOpen(open) {
+    this._arsenalOpen = open;
+    this.ui.setArsenalVisible(open);
+    if (open) {
+      this._setScoped(false);
+      this.ui.setPaused(false);
+      if (document.pointerLockElement) {
+        document.exitPointerLock();
+      }
+    }
+  }
+
   _switchLocalWeapon(weaponId) {
     const cfg = WEAPONS[weaponId];
     if (!cfg || !this.localPlayer) return;
 
+    this._setScoped(false);
     this.weapon.setWeapon(cfg, false);
     this.localPlayer.setWeaponModel(cfg.id);
     this.ui.setActiveWeapon(cfg);
@@ -284,6 +358,9 @@ export class Game {
 
   _leaveMatch() {
     this.inMatch = false;
+    this._setScoped(false);
+    this._arsenalOpen = false;
+    this.ui.setArsenalVisible(false);
     this.input.setActive(false);
     this.audio.stopMusic();
     this.net.disconnect();
@@ -570,7 +647,10 @@ export class Game {
         weaponCfg.tracerDuration,
         weaponCfg.tracerSpeed
       );
-      if (p.hitNormal) {
+      if (weaponCfg.explosive) {
+        this.world.addExplosion(p.hitPoint, weaponCfg.splashRadius, weaponCfg.tracerColor);
+        this.audio.playExplosion(false);
+      } else if (p.hitNormal) {
         this.world.addBulletHole(p.hitPoint, p.hitNormal);
         this.world.addImpactSparks(p.hitPoint, p.hitNormal, 0xfde047, sparkPerPellet);
       } else if (p.hitPlayerId) {
@@ -582,21 +662,51 @@ export class Game {
 
     if (this.isHost) {
       this.net.broadcastEvent({ ...msg, shooterId }, peerId);
-
-      const damageByVictim = new Map();
-      for (const p of pellets) {
-        if (p.hitPlayerId && p.hitPlayerId !== shooterId) {
-          damageByVictim.set(p.hitPlayerId, (damageByVictim.get(p.hitPlayerId) || 0) + weaponCfg.damage);
-        }
-      }
-      for (const [victimId, totalDamage] of damageByVictim.entries()) {
-        this._hostProcessHit(shooterId, victimId, totalDamage);
-      }
+      this._hostResolveShotDamage(shooterId, weaponCfg, pellets);
     }
   }
 
-  _hostProcessHit(attackerId, victimId, damage) {
-    if (!this.isHost || attackerId === victimId) return;
+  _hostResolveShotDamage(shooterId, weaponCfg, pellets) {
+    if (weaponCfg.explosive && pellets.length > 0) {
+      const impact = pellets[0].hitPoint;
+      const radius = weaponCfg.splashRadius || 4.5;
+      for (const victim of this.players.values()) {
+        if (!victim.alive) continue;
+        const dist = Math.hypot(
+          victim.x - impact.x,
+          victim.y + 0.9 - impact.y,
+          victim.z - impact.z
+        );
+        if (dist <= radius) {
+          const falloff = Math.max(0.25, 1 - (dist / radius) * 0.75);
+          // Auto-dano reduzido para não punir excessivamente (estilo Quake)
+          const selfFactor = victim.id === shooterId ? 0.5 : 1;
+          const dmg = Math.round(weaponCfg.damage * falloff * selfFactor);
+          if (dmg > 0) {
+            this._hostProcessHit(shooterId, victim.id, dmg, false, true);
+          }
+        }
+      }
+      return;
+    }
+
+    const damageByVictim = new Map();
+    const headByVictim = new Map();
+    for (const p of pellets) {
+      if (p.hitPlayerId && p.hitPlayerId !== shooterId) {
+        const dmg = computeWeaponDamage(weaponCfg, Boolean(p.isHead), p.distance || 0);
+        damageByVictim.set(p.hitPlayerId, (damageByVictim.get(p.hitPlayerId) || 0) + dmg);
+        if (p.isHead) headByVictim.set(p.hitPlayerId, true);
+      }
+    }
+    for (const [victimId, totalDamage] of damageByVictim.entries()) {
+      this._hostProcessHit(shooterId, victimId, totalDamage, Boolean(headByVictim.get(victimId)));
+    }
+  }
+
+  _hostProcessHit(attackerId, victimId, damage, isHead = false, allowSelf = false) {
+    if (!this.isHost) return;
+    if (!allowSelf && attackerId === victimId) return;
     const victim = this.players.get(victimId);
     const attacker = this.players.get(attackerId);
     if (!victim || !attacker || !victim.alive) return;
@@ -612,12 +722,15 @@ export class Game {
       victimId,
       damage,
       health: victim.health,
+      isHead,
     };
     this._applyDamageEvent(damageEvent);
     this.net.broadcastEvent(damageEvent);
 
     if (victim.health <= 0) {
-      attacker.kills += 1;
+      if (attackerId !== victimId) {
+        attacker.kills += 1;
+      }
       victim.deaths += 1;
       victim.setAlive(false);
       victim.respawnTimer = PLAYER.RESPAWN_TIME;
@@ -630,6 +743,7 @@ export class Game {
         attackerKills: attacker.kills,
         victimDeaths: victim.deaths,
         respawnTime: PLAYER.RESPAWN_TIME,
+        isHead,
       };
       this._applyDeathEvent(deathEvent);
       this.net.broadcastEvent(deathEvent);
@@ -641,9 +755,9 @@ export class Game {
     if (!victim) return;
     victim.health = msg.health;
 
-    if (msg.attackerId === this.localPlayer?.id) {
-      this.ui.showHitmarker();
-      this.audio.playHitmarker();
+    if (msg.attackerId === this.localPlayer?.id && msg.victimId !== this.localPlayer?.id) {
+      this.ui.showHitmarker(Boolean(msg.isHead));
+      this.audio.playHitmarker(Boolean(msg.isHead));
     }
 
     if (msg.victimId === this.localPlayer?.id) {
@@ -672,10 +786,11 @@ export class Game {
     victim.setAlive(false);
     victim.respawnTimer = msg.respawnTime ?? PLAYER.RESPAWN_TIME;
 
-    this.ui.addKillFeed(attacker?.name || 'Jogador', victim.name);
+    this.ui.addKillFeed(attacker?.name || 'Jogador', victim.name, Boolean(msg.isHead));
     this._refreshScoreboard();
 
     if (victim.id === this.localPlayer?.id) {
+      this._setScoped(false);
       this.ui.updateHealth(0, PLAYER.MAX_HEALTH);
       this.ui.setSpawnProtection(false);
       this.ui.setDeathState(true, attacker?.name || '', victim.respawnTimer);
@@ -727,6 +842,7 @@ export class Game {
 
         this._updateRemotePlayers(now, frameDt);
         this._cameraKick = Math.max(0, this._cameraKick - frameDt * 0.24);
+        this._updateScopeFov(frameDt);
         this._syncCamera();
         this._updateFirstPersonWeaponSprite(frameDt);
         this.world.updateEffects(frameDt);
@@ -759,6 +875,19 @@ export class Game {
     requestAnimationFrame(tick);
   }
 
+  _updateScopeFov(dt) {
+    const targetFov = this._isScoped && this.weapon.config.hasScope
+      ? (this.weapon.config.scopeFov || 26)
+      : BASE_FOV;
+    if (Math.abs(this.camera.fov - targetFov) > 0.1) {
+      this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 16);
+      this.camera.updateProjectionMatrix();
+    } else if (this.camera.fov !== targetFov) {
+      this.camera.fov = targetFov;
+      this.camera.updateProjectionMatrix();
+    }
+  }
+
   _updateLook(dt) {
     if (!this.localPlayer?.alive) {
       this.input.consumeLookDelta();
@@ -766,7 +895,8 @@ export class Game {
     }
 
     const { dx, dy } = this.input.consumeLookDelta();
-    const sens = PLAYER.MOUSE_SENSITIVITY * (this.settings.sensitivity || 1);
+    const scopeMult = this._isScoped ? 0.35 : 1;
+    const sens = PLAYER.MOUSE_SENSITIVITY * (this.settings.sensitivity || 1) * scopeMult;
 
     if (dx !== 0 || dy !== 0) {
       this.localPlayer.yaw -= dx * sens;
@@ -805,7 +935,7 @@ export class Game {
 
     this.ui.updateWeaponSprite({
       weaponId: this.weapon.config.id,
-      alive: local.alive,
+      alive: local.alive && !this._isScoped,
       firing: this._fpFlashTimer > 0,
       bobX,
       bobY,
@@ -909,8 +1039,8 @@ export class Game {
 
     const targetMeshes = [];
     for (const p of this.players.values()) {
-      if (!p.isLocal && p.alive && p.hitMesh) {
-        targetMeshes.push(p.hitMesh);
+      if (!p.isLocal && p.alive) {
+        p.getHitMeshes(targetMeshes);
       }
     }
 
@@ -918,7 +1048,8 @@ export class Game {
       origin,
       _shotDir,
       this.world.getSolidMeshes(),
-      targetMeshes
+      targetMeshes,
+      this._isScoped
     );
 
     _muzzleOffset.set(0.16, -0.14, -0.45).applyQuaternion(this.camera.quaternion);
@@ -927,7 +1058,10 @@ export class Game {
     const sparkPerPellet = cfg.pellets > 1 ? 1 : 3;
     for (const p of pellets) {
       this.world.addTracer(_tracerStart, p.hitPoint, cfg.tracerColor, cfg.tracerDuration, cfg.tracerSpeed);
-      if (p.hitNormal) {
+      if (cfg.explosive) {
+        this.world.addExplosion(p.hitPoint, cfg.splashRadius, cfg.tracerColor);
+        this.audio.playExplosion(true);
+      } else if (p.hitNormal) {
         this.world.addBulletHole(p.hitPoint, p.hitNormal);
         this.world.addImpactSparks(p.hitPoint, p.hitNormal, 0xfde047, sparkPerPellet);
       } else if (p.hitPlayerId) {
@@ -939,15 +1073,7 @@ export class Game {
     this.net.broadcastEvent(shotMsg);
 
     if (this.isHost) {
-      const damageByVictim = new Map();
-      for (const p of pellets) {
-        if (p.hitPlayerId) {
-          damageByVictim.set(p.hitPlayerId, (damageByVictim.get(p.hitPlayerId) || 0) + cfg.damage);
-        }
-      }
-      for (const [victimId, totalDamage] of damageByVictim.entries()) {
-        this._hostProcessHit(local.id, victimId, totalDamage);
-      }
+      this._hostResolveShotDamage(local.id, cfg, pellets);
     }
   }
 

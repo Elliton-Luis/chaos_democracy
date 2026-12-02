@@ -253,9 +253,9 @@ export function createWeaponSpriteDataURL(weaponId, isFiring = false) {
 
   // Muzzle flash pixelado atrás da boca do cano quando disparando
   if (isFiring) {
-    const fx = weaponId === 'shotgun' ? 68 : weaponId === 'rifle' ? 62 : 70;
-    const fy = weaponId === 'rifle' ? 32 : 38;
-    ctx.fillStyle = '#ff922b';
+    const fx = weaponId === 'shotgun' ? 68 : weaponId === 'sniper' ? 62 : weaponId === 'bazooka' || weaponId === 'rpg' ? 60 : 70;
+    const fy = weaponId === 'sniper' || weaponId === 'bazooka' || weaponId === 'rpg' ? 32 : 38;
+    ctx.fillStyle = weaponId === 'bazooka' || weaponId === 'rpg' ? '#ef4444' : '#ff922b';
     ctx.beginPath();
     ctx.moveTo(fx, fy - 24);
     ctx.lineTo(fx + 8, fy - 7);
@@ -328,9 +328,8 @@ export function createWeaponSpriteDataURL(weaponId, isFiring = false) {
     // Massa de mira
     ctx.fillStyle = '#d97706';
     ctx.fillRect(71, 39, 3, 4);
-  } else if (weaponId === 'rifle') {
-    // Carabina em perspectiva 3/4: cano longo, trilho superior, luneta cilíndrica
-    // Corpo lateral esquerdo (sombreado)
+  } else if (weaponId === 'sniper' || weaponId === 'rifle') {
+    // Sniper em perspectiva 3/4: cano longo, trilho superior, luneta telescópica
     ctx.fillStyle = '#25292e';
     ctx.beginPath();
     ctx.moveTo(64, 46);
@@ -340,7 +339,6 @@ export function createWeaponSpriteDataURL(weaponId, isFiring = false) {
     ctx.closePath();
     ctx.fill();
 
-    // Face superior metálica
     ctx.fillStyle = '#5c6670';
     ctx.beginPath();
     ctx.moveTo(62, 34);
@@ -350,7 +348,6 @@ export function createWeaponSpriteDataURL(weaponId, isFiring = false) {
     ctx.closePath();
     ctx.fill();
 
-    // Guarda-mão tático com fendas
     ctx.fillStyle = '#383f45';
     ctx.beginPath();
     ctx.moveTo(72, 54);
@@ -360,7 +357,6 @@ export function createWeaponSpriteDataURL(weaponId, isFiring = false) {
     ctx.closePath();
     ctx.fill();
 
-    // Luneta / mira elevada em 3/4
     ctx.fillStyle = '#1f2328';
     ctx.beginPath();
     ctx.moveTo(88, 58);
@@ -377,9 +373,167 @@ export function createWeaponSpriteDataURL(weaponId, isFiring = false) {
     ctx.lineTo(108, 88);
     ctx.closePath();
     ctx.fill();
-    // Lente azulada discreta
     ctx.fillStyle = '#3b82f6';
     ctx.fillRect(108, 88, 12, 6);
+  } else if (weaponId === 'ak47') {
+    // AK-47 em perspectiva 3/4: guarda-mão de madeira, cano + tubo de gás, carregador banana curvo
+    // Carregador curvo na lateral inferior
+    ctx.fillStyle = '#2b2d30';
+    ctx.beginPath();
+    ctx.moveTo(66, 76);
+    ctx.lineTo(84, 72);
+    ctx.lineTo(76, 112);
+    ctx.lineTo(58, 108);
+    ctx.closePath();
+    ctx.fill();
+
+    // Cano e tubo de gás
+    ctx.fillStyle = '#232629';
+    ctx.fillRect(66, 36, 9, 20);
+    ctx.fillStyle = '#525860';
+    ctx.fillRect(68, 36, 5, 16);
+
+    // Lateral esquerda do receptor metálico
+    ctx.fillStyle = '#2d3136';
+    ctx.beginPath();
+    ctx.moveTo(72, 56);
+    ctx.lineTo(106, 118);
+    ctx.lineTo(128, 118);
+    ctx.lineTo(90, 56);
+    ctx.closePath();
+    ctx.fill();
+
+    // Superfície superior metálica
+    ctx.fillStyle = '#60676e';
+    ctx.beginPath();
+    ctx.moveTo(74, 54);
+    ctx.lineTo(88, 54);
+    ctx.lineTo(144, 118);
+    ctx.lineTo(118, 118);
+    ctx.closePath();
+    ctx.fill();
+
+    // Guarda-mão de madeira icônico da AK-47
+    ctx.fillStyle = '#8b4e24';
+    ctx.beginPath();
+    ctx.moveTo(68, 54);
+    ctx.lineTo(86, 52);
+    ctx.lineTo(102, 82);
+    ctx.lineTo(82, 86);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#a86432';
+    ctx.beginPath();
+    ctx.moveTo(72, 53);
+    ctx.lineTo(84, 52);
+    ctx.lineTo(96, 76);
+    ctx.lineTo(85, 78);
+    ctx.closePath();
+    ctx.fill();
+
+    // Massa de mira frontal
+    ctx.fillStyle = '#1f2326';
+    ctx.fillRect(68, 33, 5, 6);
+  } else if (weaponId === 'bazooka') {
+    // Bazuca: tubo verde-oliva largo em perspectiva 3/4 apoiado no ombro direito
+    // Lateral escura do tubo
+    ctx.fillStyle = '#2f3d29';
+    ctx.beginPath();
+    ctx.moveTo(56, 34);
+    ctx.lineTo(102, 118);
+    ctx.lineTo(132, 118);
+    ctx.lineTo(80, 32);
+    ctx.closePath();
+    ctx.fill();
+
+    // Topo iluminado do tubo
+    ctx.fillStyle = '#4f6444';
+    ctx.beginPath();
+    ctx.moveTo(58, 28);
+    ctx.lineTo(86, 26);
+    ctx.lineTo(156, 118);
+    ctx.lineTo(118, 118);
+    ctx.closePath();
+    ctx.fill();
+
+    // Anel metálico frontal (boca do tubo)
+    ctx.fillStyle = '#1f241d';
+    ctx.fillRect(56, 26, 30, 10);
+    ctx.fillStyle = '#738c64';
+    ctx.fillRect(58, 28, 26, 3);
+
+    // Faixa amarela militar + mira lateral
+    ctx.fillStyle = '#ca8a04';
+    ctx.beginPath();
+    ctx.moveTo(78, 52);
+    ctx.lineTo(104, 48);
+    ctx.lineTo(112, 60);
+    ctx.lineTo(84, 64);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#26292c';
+    ctx.fillRect(62, 46, 12, 16);
+  } else if (weaponId === 'rpg') {
+    // RPG-7: tubo metálico + proteção de madeira + ogiva verde-oliva na ponta
+    // Ogiva explosiva na ponta
+    ctx.fillStyle = '#3f5233';
+    ctx.beginPath();
+    ctx.moveTo(52, 22);
+    ctx.lineTo(68, 20);
+    ctx.lineTo(76, 38);
+    ctx.lineTo(54, 42);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#657d54';
+    ctx.beginPath();
+    ctx.moveTo(56, 20);
+    ctx.lineTo(66, 20);
+    ctx.lineTo(72, 34);
+    ctx.lineTo(60, 36);
+    ctx.closePath();
+    ctx.fill();
+    // Ponta detonadora metálica
+    ctx.fillStyle = '#9ca3af';
+    ctx.fillRect(57, 16, 6, 6);
+
+    // Tubo lançador escuro
+    ctx.fillStyle = '#2a2e33';
+    ctx.beginPath();
+    ctx.moveTo(64, 40);
+    ctx.lineTo(110, 118);
+    ctx.lineTo(154, 118);
+    ctx.lineTo(86, 38);
+    ctx.closePath();
+    ctx.fill();
+
+    // Topo metálico do tubo
+    ctx.fillStyle = '#525860';
+    ctx.beginPath();
+    ctx.moveTo(68, 38);
+    ctx.lineTo(84, 38);
+    ctx.lineTo(148, 118);
+    ctx.lineTo(124, 118);
+    ctx.closePath();
+    ctx.fill();
+
+    // Proteção térmica de madeira marrom no meio do tubo
+    ctx.fillStyle = '#7c4a26';
+    ctx.beginPath();
+    ctx.moveTo(84, 60);
+    ctx.lineTo(108, 56);
+    ctx.lineTo(132, 94);
+    ctx.lineTo(104, 98);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#9e6236';
+    ctx.beginPath();
+    ctx.moveTo(88, 60);
+    ctx.lineTo(104, 58);
+    ctx.lineTo(124, 90);
+    ctx.lineTo(108, 92);
+    ctx.closePath();
+    ctx.fill();
   } else {
     // Metralhadora (SMG) em perspectiva 3/4 retrô (Quake / PS1)
     // Cano frontal com profundidade
