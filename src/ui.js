@@ -1,7 +1,7 @@
 // Controle de Menu, HUD retrô, sprite 2.5D da arma em 1ª pessoa, Configurações e Diagnóstico F3.
 // Inclui cache de valores para evitar atualizações redundantes de DOM.
 
-import { SKINS, WEAPONS, WEAPON_CATEGORIES } from './config.js';
+import { MAPS, PLAYABLE_MAP_IDS, SKINS, WEAPONS, WEAPON_CATEGORIES } from './config.js';
 import { createWeaponIconDataURL, createWeaponSpriteDataURL } from './textures.js';
 
 export class UI {
@@ -74,8 +74,19 @@ export class UI {
       reloadBar: document.getElementById('hud-reload-bar'),
 
       skinSelector: document.getElementById('skin-selector'),
-      mapSelector: document.getElementById('map-selector'),
       weaponSelector: document.getElementById('weapon-selector'),
+      menuSelectedMapName: document.getElementById('menu-selected-map-name'),
+      menuSelectedMapDesc: document.getElementById('menu-selected-map-desc'),
+      btnOpenMapSelect: document.getElementById('btn-open-map-select'),
+      mapSelectOverlay: document.getElementById('map-select-overlay'),
+      mapSelectGrid: document.getElementById('map-select-grid'),
+      btnCloseMapSelect: document.getElementById('btn-close-map-select'),
+
+      mapVoteOverlay: document.getElementById('map-vote-overlay'),
+      mapVoteGrid: document.getElementById('map-vote-grid'),
+      mapVoteTimer: document.getElementById('map-vote-timer'),
+      mapVoteStatus: document.getElementById('map-vote-status'),
+      btnCloseMapVote: document.getElementById('btn-close-map-vote'),
 
       deathOverlay: document.getElementById('death-overlay'),
       deathBy: document.getElementById('death-by'),
@@ -97,6 +108,7 @@ export class UI {
       pauseRoomCode: document.getElementById('pause-room-code'),
       btnResume: document.getElementById('btn-resume'),
       btnPauseArsenal: document.getElementById('btn-pause-arsenal'),
+      btnPauseMapVote: document.getElementById('btn-pause-map-vote'),
       btnPauseSettings: document.getElementById('btn-pause-settings'),
       btnToggleMusic: document.getElementById('btn-toggle-music'),
       btnCopyLink: document.getElementById('btn-copy-link'),
@@ -156,6 +168,7 @@ export class UI {
     this._killFeedToggle = false;
 
     this._bindSelectors();
+    this._renderMapSelectGrid();
 
     const params = new URLSearchParams(window.location.search);
     const codeFromUrl = params.get('sala');
@@ -174,13 +187,19 @@ export class UI {
       }
     });
 
-    this.el.mapSelector?.addEventListener('click', (e) => {
-      const card = e.target.closest('[data-map]');
+    this.el.btnOpenMapSelect?.addEventListener('click', () => {
+      this._renderMapSelectGrid();
+      this.el.mapSelectOverlay?.classList.remove('hidden');
+    });
+    this.el.btnCloseMapSelect?.addEventListener('click', () => {
+      this.el.mapSelectOverlay?.classList.add('hidden');
+    });
+    this.el.mapSelectGrid?.addEventListener('click', (e) => {
+      const card = e.target.closest('[data-map-option]');
       if (!card) return;
-      this.selectedMap = card.dataset.map;
-      for (const btn of this.el.mapSelector.querySelectorAll('.option-card')) {
-        btn.classList.toggle('selected', btn === card);
-      }
+      this.selectedMap = card.dataset.mapOption;
+      this._updateMenuSelectedMapLabel();
+      this._renderMapSelectGrid();
       if (this._onMapPreviewChange) this._onMapPreviewChange(this.selectedMap);
     });
 
@@ -200,7 +219,22 @@ export class UI {
     this.el.btnCloseSettings?.addEventListener('click', closeSettings);
   }
 
-  bindCallbacks({ onCreateRoom, onJoinRoom, onStartTestRange, onMapPreviewChange, onResume, onLeave, onToggleMusic, onSettingsChange, onSelectArsenalWeapon, onOpenArsenal, onCloseArsenal }) {
+  bindCallbacks({
+    onCreateRoom,
+    onJoinRoom,
+    onStartTestRange,
+    onMapPreviewChange,
+    onResume,
+    onLeave,
+    onToggleMusic,
+    onSettingsChange,
+    onSelectArsenalWeapon,
+    onOpenArsenal,
+    onCloseArsenal,
+    onOpenMapVote,
+    onCloseMapVote,
+    onCastMapVote,
+  }) {
     this._onMapPreviewChange = onMapPreviewChange;
     this.el.btnCreate.addEventListener('click', () => {
       onCreateRoom({
@@ -248,6 +282,13 @@ export class UI {
     this.el.btnToggleMusic?.addEventListener('click', () => onToggleMusic && onToggleMusic());
     this.el.btnPauseArsenal?.addEventListener('click', () => onOpenArsenal && onOpenArsenal());
     this.el.btnCloseArsenal?.addEventListener('click', () => onCloseArsenal && onCloseArsenal());
+    this.el.btnPauseMapVote?.addEventListener('click', () => onOpenMapVote && onOpenMapVote());
+    this.el.btnCloseMapVote?.addEventListener('click', () => onCloseMapVote && onCloseMapVote());
+    this.el.mapVoteGrid?.addEventListener('click', (e) => {
+      const card = e.target.closest('[data-vote-map]');
+      if (!card || !onCastMapVote) return;
+      onCastMapVote(card.dataset.voteMap);
+    });
 
     this._onSelectLoadoutWeapon = onSelectArsenalWeapon;
 
@@ -488,6 +529,120 @@ export class UI {
 
   setArsenalVisible(visible) {
     this.el.arsenalOverlay?.classList.toggle('hidden', !visible);
+  }
+
+  setMapVoteVisible(visible) {
+    this.el.mapVoteOverlay?.classList.toggle('hidden', !visible);
+  }
+
+  _getMapOptions() {
+    const opts = PLAYABLE_MAP_IDS.map((id) => {
+      const m = MAPS[id];
+      return {
+        id,
+        name: m.name,
+        summary: m.summary || `${m.size}×${m.size}`,
+        accent: `#${(m.skyColor ?? 0x3b4248).toString(16).padStart(6, '0')}`,
+      };
+    });
+    opts.push({
+      id: 'random',
+      name: '🎲 Aleatório (Random)',
+      summary: 'Sorteia automaticamente entre os 5 mapas',
+      accent: '#f59e0b',
+    });
+    return opts;
+  }
+
+  _updateMenuSelectedMapLabel() {
+    if (!this.el.menuSelectedMapName || !this.el.menuSelectedMapDesc) return;
+    if (this.selectedMap === 'random') {
+      this.el.menuSelectedMapName.textContent = '🎲 Aleatório (Random)';
+      this.el.menuSelectedMapDesc.textContent = 'Sorteia automaticamente entre os 5 mapas';
+      return;
+    }
+    const m = MAPS[this.selectedMap] || MAPS.arena_01;
+    this.el.menuSelectedMapName.textContent = m.name;
+    this.el.menuSelectedMapDesc.textContent = m.summary || `${m.size}×${m.size}`;
+  }
+
+  _renderMapSelectGrid() {
+    if (!this.el.mapSelectGrid) return;
+    this._updateMenuSelectedMapLabel();
+    this.el.mapSelectGrid.innerHTML = '';
+
+    for (const opt of this._getMapOptions()) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `map-card${this.selectedMap === opt.id ? ' selected' : ''}`;
+      btn.dataset.mapOption = opt.id;
+      btn.style.borderTopColor = opt.accent;
+
+      const title = document.createElement('strong');
+      title.textContent = opt.name;
+
+      const desc = document.createElement('small');
+      desc.textContent = opt.summary;
+
+      btn.append(title, desc);
+      this.el.mapSelectGrid.appendChild(btn);
+    }
+  }
+
+  updateMapVoteTimer(remaining) {
+    if (this.el.mapVoteTimer) {
+      this.el.mapVoteTimer.textContent = `${Math.max(0, remaining).toFixed(1)}s`;
+    }
+  }
+
+  updateMapVote(counts, myVote, remaining, currentMapId, totalPlayers) {
+    this.updateMapVoteTimer(remaining);
+    if (!this.el.mapVoteGrid) return;
+
+    const totalVotes = Object.values(counts || {}).reduce((acc, v) => acc + v, 0);
+    this.el.mapVoteGrid.innerHTML = '';
+
+    for (const opt of this._getMapOptions()) {
+      const votes = counts?.[opt.id] || 0;
+      const pct = totalVotes > 0 ? Math.round((votes / totalVotes) * 100) : 0;
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'map-card map-vote-card';
+      if (myVote === opt.id) btn.classList.add('selected');
+      if (opt.id === currentMapId) btn.classList.add('current-map');
+      btn.dataset.voteMap = opt.id;
+      btn.style.borderTopColor = opt.accent;
+
+      const head = document.createElement('div');
+      head.className = 'map-card-head';
+
+      const title = document.createElement('strong');
+      title.textContent = opt.name;
+
+      const badge = document.createElement('span');
+      badge.className = 'map-vote-count';
+      badge.textContent = `${votes} ${votes === 1 ? 'voto' : 'votos'}`;
+
+      head.append(title, badge);
+
+      const desc = document.createElement('small');
+      desc.textContent = opt.id === currentMapId ? `${opt.summary} · Atual` : opt.summary;
+
+      const barBg = document.createElement('div');
+      barBg.className = 'map-vote-bar-bg';
+      const barFill = document.createElement('div');
+      barFill.className = 'map-vote-bar-fill';
+      barFill.style.width = `${pct}%`;
+      barBg.appendChild(barFill);
+
+      btn.append(head, desc, barBg);
+      this.el.mapVoteGrid.appendChild(btn);
+    }
+
+    if (this.el.mapVoteStatus) {
+      this.el.mapVoteStatus.textContent = `${totalVotes} / ${Math.max(1, totalPlayers)} jogadores votaram`;
+    }
   }
 
   _setWeaponSpriteState(weaponId, firing) {

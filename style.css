@@ -1141,3 +1141,124 @@ input[type="range"] {
   color: #fb923c;
   font-weight: 700;
 }
+
+/* Seleção e Votação de Mapas */
+.map-picker-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: rgba(15, 19, 24, 0.9);
+  border: 1px solid #475569;
+  padding: 8px 10px;
+}
+
+.map-picker-current {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.map-picker-current strong {
+  color: #fbbf24;
+  font-size: 13px;
+}
+
+.map-picker-current small {
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.btn-map-open {
+  width: auto;
+  padding: 7px 12px;
+  margin: 0;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.panel-maps {
+  max-width: 680px;
+  width: 94%;
+}
+
+.map-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0 14px;
+}
+
+.map-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  text-align: left;
+  background: rgba(24, 29, 36, 0.94);
+  border: 1px solid #475569;
+  border-top: 4px solid #64748b;
+  color: #f1f5f9;
+  padding: 10px 12px;
+  cursor: pointer;
+  transition: transform 0.08s ease, border-color 0.12s ease, background 0.12s ease;
+}
+
+.map-card:hover {
+  background: rgba(34, 42, 52, 0.96);
+  border-color: #94a3b8;
+  transform: translateY(-1px);
+}
+
+.map-card.selected {
+  border-color: #f59e0b;
+  background: rgba(66, 42, 12, 0.72);
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.3);
+}
+
+.map-card.current-map {
+  outline: 1px dashed #38bdf8;
+}
+
+.map-card strong {
+  font-size: 13px;
+  color: #f8fafc;
+}
+
+.map-card small {
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.map-card-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.map-vote-count {
+  font-size: 11px;
+  font-weight: 700;
+  color: #fbbf24;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid #64748b;
+  padding: 2px 6px;
+  white-space: nowrap;
+}
+
+.map-vote-bar-bg {
+  width: 100%;
+  height: 5px;
+  background: rgba(15, 23, 42, 0.9);
+  margin-top: 2px;
+  overflow: hidden;
+}
+
+.map-vote-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+  transition: width 0.2s ease;
+}

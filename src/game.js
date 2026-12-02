@@ -3,7 +3,7 @@
 // rede P2P a 30 Hz, proteção de respawn, validação no host, sprite 2.5D, áudio e diagnóstico F3.
 
 import * as THREE from 'three';
-import { GRAPHICS_PRESETS, GRENADES, MAPS, MATCH, PLAYER, SIMULATION, WEAPONS, WEAPON_CATEGORIES } from './config.js';
+import { GRAPHICS_PRESETS, GRENADES, MAPS, MATCH, PLAYABLE_MAP_IDS, PLAYER, SIMULATION, WEAPONS, WEAPON_CATEGORIES } from './config.js';
 import { World } from './world.js';
 import { Player } from './player.js';
 import { Weapon } from './weapon.js';
@@ -116,6 +116,10 @@ export class Game {
     this._grenadeCooldowns = { frag: 0, flash: 0, recursion: 0 };
     this._pendingExplosions = [];
     this._flashBlind = 0;
+    this._mapVoteOpen = false;
+    this._mapVoteActive = false;
+    this._mapVoteTimer = 0;
+    this._mapVotes = new Map();
 
     // Animação da arma em primeira pessoa, mira (ADS/Scope), tremor de tela e câmera de morte
     this._cameraKick = 0;
@@ -189,7 +193,9 @@ export class Game {
       onJoinRoom: (opts) => this._joinRoom(opts),
       onStartTestRange: (opts) => this._startTestRange(opts),
       onMapPreviewChange: (mapId) => {
-        if (!this.inMatch) this._loadMap(mapId);
+        if (!this.inMatch && mapId && mapId !== 'random' && MAPS[mapId]) {
+          this._loadMap(mapId);
+        }
       },
       onResume: () => {
         this.ui.setPaused(false);
@@ -209,6 +215,17 @@ export class Game {
         this._setArsenalOpen(false);
         this.input.requestPointerLock();
       },
+      onOpenMapVote: () => {
+        if (!this.inMatch || this._isTestMode) return;
+        this._openMapVote();
+      },
+      onCloseMapVote: () => {
+        this._setMapVoteOpen(false);
+        this.input.requestPointerLock();
+      },
+      onCastMapVote: (mapId) => {
+        this._castMapVote(mapId);
+      },
       onSelectArsenalWeapon: (cat, weaponId) => {
         if (!this._isTestMode && this._loadoutTimer <= 0) return;
         if (!WEAPON_CATEGORIES[cat]?.includes(weaponId)) return;
@@ -223,12 +240,14 @@ export class Game {
       if (!this.inMatch) return;
       if (!locked) {
         this._setScoped(false);
-        if (!this._arsenalOpen) {
+        if (!this._arsenalOpen && !this._mapVoteOpen) {
           this.ui.setPaused(true);
         }
       } else {
         this._arsenalOpen = false;
+        this._mapVoteOpen = false;
         this.ui.setArsenalVisible(false);
+        this.ui.setMapVoteVisible(false);
         this.ui.setPaused(false);
       }
     };
@@ -257,6 +276,16 @@ export class Game {
         this.input.requestPointerLock();
       } else if (this._isTestMode || this._loadoutTimer > 0) {
         this._setArsenalOpen(true);
+      }
+    };
+
+    this.input.onMapVoteTogglePressed = () => {
+      if (!this.inMatch || this._isTestMode) return;
+      if (this._mapVoteOpen) {
+        this._setMapVoteOpen(false);
+        this.input.requestPointerLock();
+      } else {
+        this._openMapVote();
       }
     };
 
@@ -368,7 +397,10 @@ export class Game {
 
   async _createRoom({ name, skinId, mapId, weaponId }) {
     this._isTestMode = false;
-    this._loadMap(mapId || MATCH.DEFAULT_MAP);
+    const resolvedMapId = mapId === 'random'
+      ? PLAYABLE_MAP_IDS[Math.floor(Math.random() * PLAYABLE_MAP_IDS.length)]
+      : (MAPS[mapId] ? mapId : MATCH.DEFAULT_MAP);
+    this._loadMap(resolvedMapId);
     this.ui.setMenuBusy(true, 'Criando sala P2P...');
     try {
       const { roomCode, peerId } = await this.net.createRoom();
@@ -415,6 +447,10 @@ export class Game {
     this._grenadeCooldowns = { frag: 0, flash: 0, recursion: 0 };
     this._pendingExplosions = [];
     this._flashBlind = 0;
+    this._mapVoteOpen = false;
+    this._mapVoteActive = false;
+    this._mapVoteTimer = 0;
+    this._mapVotes = new Map();
     this.ui.setFlashBlind(0);
     this.ui.updateGrenadeCooldowns(this._grenadeCooldowns);
 
@@ -480,12 +516,179 @@ export class Game {
     this._arsenalOpen = open;
     this.ui.setArsenalVisible(open);
     if (open) {
+      this._setMapVoteOpen(false);
       this._setScoped(false);
       this.ui.setPaused(false);
       if (document.pointerLockElement) {
         document.exitPointerLock();
       }
     }
+  }
+
+  _setMapVoteOpen(open) {
+    this._mapVoteOpen = open;
+    this.ui.setMapVoteVisible(open);
+    if (open) {
+      this._arsenalOpen = false;
+      this.ui.setArsenalVisible(false);
+      this._setScoped(false);
+      this.ui.setPaused(false);
+      if (document.pointerLockElement) {
+        document.exitPointerLock();
+      }
+      this._syncMapVoteUi();
+    }
+  }
+
+  _openMapVote() {
+    this._setMapVoteOpen(true);
+    if (!this._mapVoteActive) {
+      if (this.isHost) {
+        this._hostStartMapVote();
+      } else {
+        this.net.broadcastEvent({ type: MSG.MAP_VOTE_START });
+      }
+    }
+  }
+
+  _castMapVote(mapId) {
+    if (!this.inMatch || this._isTestMode) return;
+    if (mapId !== 'random' && !PLAYABLE_MAP_IDS.includes(mapId)) return;
+    if (this.isHost) {
+      if (!this._mapVoteActive) this._hostStartMapVote();
+      this._hostRecordMapVote(this.localPlayer.id, mapId);
+    } else {
+      this.net.broadcastEvent({ type: MSG.MAP_VOTE_CAST, mapId });
+    }
+  }
+
+  _hostStartMapVote() {
+    if (!this.isHost) return;
+    this._mapVoteActive = true;
+    this._mapVoteTimer = 15.0;
+    this._mapVotes.clear();
+    this._hostBroadcastMapVoteState();
+  }
+
+  _hostRecordMapVote(voterId, mapId) {
+    if (!this.isHost || !this._mapVoteActive) return;
+    if (mapId !== 'random' && !PLAYABLE_MAP_IDS.includes(mapId)) return;
+    this._mapVotes.set(voterId, mapId);
+
+    const totalVoters = [...this.players.values()].filter((p) => !p.isDummy).length;
+    if (totalVoters > 0 && this._mapVotes.size >= totalVoters && this._mapVoteTimer > 1.2) {
+      this._mapVoteTimer = 1.2;
+    }
+    this._hostBroadcastMapVoteState();
+  }
+
+  _hostBroadcastMapVoteState() {
+    const votesObj = Object.fromEntries(this._mapVotes.entries());
+    const payload = {
+      type: MSG.MAP_VOTE_STATE,
+      active: this._mapVoteActive,
+      remaining: this._mapVoteTimer,
+      votes: votesObj,
+    };
+    this._applyMapVoteState(payload);
+    this.net.broadcastEvent(payload);
+  }
+
+  _applyMapVoteState(msg) {
+    this._mapVoteActive = Boolean(msg.active);
+    this._mapVoteTimer = msg.remaining ?? 0;
+    this._mapVotes = new Map(Object.entries(msg.votes || {}));
+    this._syncMapVoteUi();
+    if (this._mapVoteActive && !this._mapVoteOpen) {
+      this.ui.setNetworkStatus('Votação de mapa aberta! Pressione [V] para votar');
+    }
+  }
+
+  _syncMapVoteUi() {
+    const counts = { random: 0 };
+    for (const id of PLAYABLE_MAP_IDS) counts[id] = 0;
+    for (const choice of this._mapVotes.values()) {
+      if (counts[choice] !== undefined) counts[choice] += 1;
+    }
+    const myVote = this.localPlayer ? this._mapVotes.get(this.localPlayer.id) || null : null;
+    const totalPlayers = [...this.players.values()].filter((p) => !p.isDummy).length;
+    this.ui.updateMapVote(counts, myVote, this._mapVoteTimer, this.mapData?.id, totalPlayers);
+  }
+
+  _hostFinishMapVote() {
+    if (!this.isHost) return;
+    this._mapVoteActive = false;
+    this._mapVoteTimer = 0;
+
+    const counts = new Map();
+    for (const choice of this._mapVotes.values()) {
+      counts.set(choice, (counts.get(choice) || 0) + 1);
+    }
+
+    let bestVotes = 0;
+    let leaders = [];
+    for (const [choice, count] of counts.entries()) {
+      if (count > bestVotes) {
+        bestVotes = count;
+        leaders = [choice];
+      } else if (count === bestVotes) {
+        leaders.push(choice);
+      }
+    }
+
+    let winnerChoice = leaders.length > 0
+      ? leaders[Math.floor(Math.random() * leaders.length)]
+      : 'random';
+
+    let wasRandom = false;
+    let targetMapId = winnerChoice;
+    if (winnerChoice === 'random' || !MAPS[winnerChoice]) {
+      wasRandom = true;
+      const others = PLAYABLE_MAP_IDS.filter((id) => id !== this.mapData?.id);
+      const pool = others.length > 0 ? others : PLAYABLE_MAP_IDS;
+      targetMapId = pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    this._mapVotes.clear();
+    const msg = { type: MSG.MAP_CHANGE, mapId: targetMapId, wasRandom };
+    this._applyMapChange(targetMapId, wasRandom);
+    this.net.broadcastEvent(msg);
+  }
+
+  _applyMapChange(mapId, wasRandom = false) {
+    this._mapVoteActive = false;
+    this._mapVoteTimer = 0;
+    this._mapVotes.clear();
+    this._setMapVoteOpen(false);
+
+    this._loadMap(mapId);
+    this._pendingExplosions = [];
+    this._flashBlind = 0;
+    this.ui.setFlashBlind(0);
+    this.interpolator.clearAll();
+
+    for (const p of this.players.values()) {
+      const spawn = this.world.getSpawnPoint(p.spawnIndex);
+      p.spawnAt(spawn);
+      p.setAlive(true);
+      if (p.id === this.localPlayer?.id) {
+        this._deathCamRise = 0;
+        this._loadoutTimer = PLAYER.LOADOUT_WINDOW_TIME;
+        this.weapon.reset();
+        this.ui.updateHealth(p.health, PLAYER.MAX_HEALTH);
+        this.ui.updateWeapon(this.weapon.ammo, false, 0);
+        this.ui.setSpawnProtection(true, p.spawnProtectionTimer);
+        this.ui.updateLoadoutWindow(this._loadoutTimer, this._isTestMode);
+        this.ui.setDeathState(false);
+      }
+    }
+    this._refreshScoreboard();
+
+    const mapName = this.mapData?.name || mapId;
+    this.ui.setNetworkStatus(
+      wasRandom ? `Aleatório sorteou: ${mapName}` : `Mapa alterado: ${mapName}`
+    );
+    this.input.requestPointerLock();
   }
 
   _switchLocalWeapon(weaponId) {
@@ -513,7 +716,11 @@ export class Game {
     this._isTestMode = false;
     this._setScoped(false);
     this._arsenalOpen = false;
+    this._mapVoteOpen = false;
+    this._mapVoteActive = false;
+    this._mapVotes.clear();
     this.ui.setArsenalVisible(false);
+    this.ui.setMapVoteVisible(false);
     this.input.setActive(false);
     this.audio.stopMusic();
     this.net.disconnect();
@@ -740,6 +947,34 @@ export class Game {
 
       case MSG.GRENADE_THROW: {
         this._handleIncomingGrenadeThrow(peerId, msg);
+        break;
+      }
+
+      case MSG.MAP_VOTE_START: {
+        if (this.isHost) {
+          this._hostStartMapVote();
+        }
+        break;
+      }
+
+      case MSG.MAP_VOTE_CAST: {
+        if (this.isHost) {
+          this._hostRecordMapVote(peerId, msg.mapId);
+        }
+        break;
+      }
+
+      case MSG.MAP_VOTE_STATE: {
+        if (!this.isHost) {
+          this._applyMapVoteState(msg);
+        }
+        break;
+      }
+
+      case MSG.MAP_CHANGE: {
+        if (!this.isHost) {
+          this._applyMapChange(msg.mapId, Boolean(msg.wasRandom));
+        }
         break;
       }
 
@@ -1376,6 +1611,14 @@ export class Game {
     } else if (!this.isHost && local.respawnTimer > 0) {
       local.respawnTimer = Math.max(0, local.respawnTimer - dt);
       this.ui.updateRespawnCountdown(local.respawnTimer);
+    }
+
+    if (this._mapVoteActive) {
+      this._mapVoteTimer = Math.max(0, this._mapVoteTimer - dt);
+      this.ui.updateMapVoteTimer(this._mapVoteTimer);
+      if (this.isHost && this._mapVoteTimer <= 0) {
+        this._hostFinishMapVote();
+      }
     }
 
     if (this.isHost) {

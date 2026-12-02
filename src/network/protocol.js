@@ -22,6 +22,10 @@ export const MSG = {
   DAMAGE: 'damage',
   DEATH: 'death',
   RESPAWN: 'respawn',
+  MAP_VOTE_START: 'map_vote_start',
+  MAP_VOTE_CAST: 'map_vote_cast',
+  MAP_VOTE_STATE: 'map_vote_state',
+  MAP_CHANGE: 'map_change',
   PING: 'ping',
   PONG: 'pong',
 };

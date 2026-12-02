@@ -374,6 +374,96 @@ function createForestPalisadeCanvas() {
   return c;
 }
 
+// Areia do deserto com ondas sutis e pedrinhas (Vila do Deserto)
+function createDesertSandCanvas() {
+  const s = 128;
+  const c = createCanvas(s, s);
+  const ctx = c.getContext('2d');
+  const rand = mulberry32(901);
+
+  ctx.fillStyle = '#c8a673';
+  ctx.fillRect(0, 0, s, s);
+
+  // Ondas suaves de areia
+  for (let y = 0; y < s; y += 16) {
+    ctx.fillStyle = y % 32 === 0 ? 'rgba(222, 194, 145, 0.35)' : 'rgba(156, 122, 74, 0.25)';
+    ctx.fillRect(0, y, s, 6);
+  }
+  for (let i = 0; i < 65; i++) {
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(130, 96, 52, 0.35)' : 'rgba(242, 222, 180, 0.32)';
+    ctx.fillRect(Math.floor(rand() * s), Math.floor(rand() * s), 3 + Math.floor(rand() * 5), 2 + Math.floor(rand() * 3));
+  }
+
+  addGrain(ctx, s, s, 902, 14);
+  return c;
+}
+
+// Muro de arenito/adobe para o deserto
+function createSandstoneWallCanvas() {
+  const s = 128;
+  const c = createCanvas(s, s);
+  const ctx = c.getContext('2d');
+  const rand = mulberry32(903);
+
+  ctx.fillStyle = '#b98952';
+  ctx.fillRect(0, 0, s, s);
+
+  for (let row = 0; row < 4; row++) {
+    const y = row * 32;
+    const offset = (row % 2) * 32;
+    for (let x = -32; x < s + 32; x += 64) {
+      const shade = Math.floor((rand() - 0.5) * 22);
+      ctx.fillStyle = `rgb(${186 + shade}, ${138 + shade}, ${84 + shade})`;
+      ctx.fillRect(x + offset + 2, y + 2, 60, 28);
+    }
+    ctx.fillStyle = '#6f4d29';
+    ctx.fillRect(0, y, s, 2);
+  }
+
+  addGrain(ctx, s, s, 904, 15);
+  return c;
+}
+
+// Chão de neve com placas geladas (Base na Neve)
+function createSnowGroundCanvas() {
+  const s = 128;
+  const c = createCanvas(s, s);
+  const ctx = c.getContext('2d');
+  const rand = mulberry32(905);
+
+  ctx.fillStyle = '#d5e1eb';
+  ctx.fillRect(0, 0, s, s);
+
+  for (let i = 0; i < 55; i++) {
+    ctx.fillStyle = rand() > 0.45 ? 'rgba(176, 198, 218, 0.42)' : 'rgba(248, 252, 255, 0.55)';
+    ctx.fillRect(Math.floor(rand() * s), Math.floor(rand() * s), 8 + Math.floor(rand() * 14), 6 + Math.floor(rand() * 10));
+  }
+
+  addGrain(ctx, s, s, 906, 10);
+  return c;
+}
+
+// Muro ártico de aço azulado e gelo no topo
+function createSnowWallCanvas() {
+  const s = 128;
+  const c = createCanvas(s, s);
+  const ctx = c.getContext('2d');
+
+  ctx.fillStyle = '#475c70';
+  ctx.fillRect(0, 0, s, s);
+  ctx.fillStyle = '#334454';
+  for (let x = 0; x < s; x += 32) {
+    ctx.fillRect(x, 0, 3, s);
+  }
+  ctx.fillStyle = '#dbe7f2';
+  ctx.fillRect(0, 0, s, 14);
+  ctx.fillStyle = '#94adc4';
+  ctx.fillRect(0, 14, s, 4);
+
+  addGrain(ctx, s, s, 908, 12);
+  return c;
+}
+
 export function createArenaTextureSet() {
   if (typeof document === 'undefined') {
     return {
@@ -386,6 +476,10 @@ export function createArenaTextureSet() {
       woodPlank: null,
       forestGrass: null,
       forestPalisade: null,
+      desertSand: null,
+      sandstoneWall: null,
+      snowGround: null,
+      snowWall: null,
     };
   }
 
@@ -399,6 +493,10 @@ export function createArenaTextureSet() {
     woodPlank: configureRetroTexture(createWoodPlankCanvas(), 1, 1),
     forestGrass: configureRetroTexture(createForestGrassCanvas(), 16, 16),
     forestPalisade: configureRetroTexture(createForestPalisadeCanvas(), 1, 1),
+    desertSand: configureRetroTexture(createDesertSandCanvas(), 16, 16),
+    sandstoneWall: configureRetroTexture(createSandstoneWallCanvas(), 1, 1),
+    snowGround: configureRetroTexture(createSnowGroundCanvas(), 16, 16),
+    snowWall: configureRetroTexture(createSnowWallCanvas(), 1, 1),
   };
 }
 

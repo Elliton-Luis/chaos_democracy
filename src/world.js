@@ -93,7 +93,11 @@ export class World {
     // Materiais compartilhados (muro perimetral e chão configuráveis por mapa)
     const perimSrc = this.mapData.perimeterMat === 'forestWall'
       ? this.textures.forestPalisade
-      : this.textures.perimeterWall;
+      : this.mapData.perimeterMat === 'sandstoneWall'
+        ? this.textures.sandstoneWall
+        : this.mapData.perimeterMat === 'snowWall'
+          ? this.textures.snowWall
+          : this.textures.perimeterWall;
     const wallTexLong = perimSrc ? perimSrc.clone() : null;
     if (wallTexLong) {
       wallTexLong.needsUpdate = true;
@@ -101,14 +105,16 @@ export class World {
     }
     this._extraTextures = wallTexLong ? [wallTexLong] : [];
 
-    if (this.textures.forestGrass) {
-      const grassTiles = Math.max(12, Math.round(size / 3.2));
-      this.textures.forestGrass.repeat.set(grassTiles, grassTiles);
-    }
+    const floorTiles = Math.max(12, Math.round(size / 3.2));
+    if (this.textures.forestGrass) this.textures.forestGrass.repeat.set(floorTiles, floorTiles);
+    if (this.textures.desertSand) this.textures.desertSand.repeat.set(floorTiles, floorTiles);
+    if (this.textures.snowGround) this.textures.snowGround.repeat.set(floorTiles, floorTiles);
 
     this.materials = {
       floor: makeMat(this.textures.floor, 0x31373d),
       grass: makeMat(this.textures.forestGrass, 0x364d2e),
+      sand: makeMat(this.textures.desertSand, 0xc8a673),
+      snow: makeMat(this.textures.snowGround, 0xd5e1eb),
       perimeter: makeMat(wallTexLong, 0xc25d38),
       concrete: makeMat(this.textures.concreteWall, 0x928878),
       crate: makeMat(this.textures.metalCrate, 0x485c45),

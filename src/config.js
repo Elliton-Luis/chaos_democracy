@@ -748,6 +748,8 @@ function makeTower({ x, z, height = 6.0, size = 6.4, stairDir = '+z', openSides 
     parts.push(...makeStairs({ x, z: z - half - stairLen / 2, yLow: 0, yHigh: height, width: 2.8, length: stairLen, steps: 20, dir: '+z', mat: 'rust' }));
   } else if (stairDir === '-x') {
     parts.push(...makeStairs({ x: x - half - stairLen / 2, z, yLow: 0, yHigh: height, width: 2.8, length: stairLen, steps: 20, dir: '+x', mat: 'rust' }));
+  } else if (stairDir === '+x') {
+    parts.push(...makeStairs({ x: x + half + stairLen / 2, z, yLow: 0, yHigh: height, width: 2.8, length: stairLen, steps: 20, dir: '-x', mat: 'rust' }));
   }
   return parts;
 }
@@ -934,7 +936,8 @@ function makeShack({
 export const MAPS = {
   arena_01: {
     id: 'arena_01',
-    name: 'Complexo Industrial (84x84)',
+    name: 'Complexo Industrial',
+    summary: '84×84 · Aqueduto, torres e barracos',
     size: 84, // Expandido de 40x40 para 84x84 m!
     wallHeight: 7.5,
     wallThickness: 1.2,
@@ -1038,7 +1041,8 @@ export const MAPS = {
 
   forest_camp: {
     id: 'forest_camp',
-    name: 'Acampamento Floresta (72x72)',
+    name: 'Acampamento Floresta',
+    summary: '72×72 · Labirinto de madeira e guaritas',
     size: 72,
     wallHeight: 5.2,
     wallThickness: 1.2,
@@ -1122,6 +1126,194 @@ export const MAPS = {
       { x: 28, y: 0, z: -10, yaw: Math.PI / 2 },
     ],
   },
+  desert_town: {
+    id: 'desert_town',
+    name: 'Vila do Deserto',
+    summary: '76×76 · Casas de adobe, vielas e terraços',
+    size: 76,
+    wallHeight: 6.2,
+    wallThickness: 1.2,
+    skyColor: 0xc9ab7c,
+    fogColor: 0xc9ab7c,
+    floorMat: 'sand',
+    perimeterMat: 'sandstoneWall',
+    obstacles: [
+      // Praça central com fonte/poço de pedra e bancas de mercado
+      { x: 0, y: 0.75, z: 0, w: 3.6, h: 1.5, d: 3.6, mat: 'brick' },
+      { x: -6.5, y: 0.6, z: -4.5, w: 2.6, h: 1.2, d: 1.6, mat: 'wood' },
+      { x: 6.5, y: 0.6, z: 4.5, w: 2.6, h: 1.2, d: 1.6, mat: 'wood' },
+      { x: -6.5, y: 0.6, z: 4.5, w: 2.2, h: 1.2, d: 2.2, mat: 'crate' },
+      { x: 6.5, y: 0.6, z: -4.5, w: 2.2, h: 1.2, d: 2.2, mat: 'crate' },
+
+      // Muretas táticas com janelas cercando a praça
+      ...makeHoledWall({ x: 0, yBase: 0, z: -13, length: 12, height: 3.0, thickness: 0.75, axis: 'x', holeWidth: 2.8, holeBottom: 1.1, holeTop: 2.1, mat: 'brick' }),
+      ...makeHoledWall({ x: 0, yBase: 0, z: 13, length: 12, height: 3.0, thickness: 0.75, axis: 'x', holeWidth: 2.8, holeBottom: 1.1, holeTop: 2.1, mat: 'brick' }),
+
+      // 2 Terraços elevados de arenito (y = 3.0m) no Oeste e Leste com parapeitos furados
+      { x: -18, y: 1.5, z: 0, w: 9, h: 3.0, d: 14, mat: 'brick' },
+      ...makeHoledWall({ x: -13.8, yBase: 3.0, z: 0, length: 11, height: 2.2, thickness: 0.6, axis: 'z', holeWidth: 3.0, holeBottom: 1.05, holeTop: 2.0, mat: 'brick' }),
+      { x: 18, y: 1.5, z: 0, w: 9, h: 3.0, d: 14, mat: 'brick' },
+      ...makeHoledWall({ x: 13.8, yBase: 3.0, z: 0, length: 11, height: 2.2, thickness: 0.6, axis: 'z', holeWidth: 3.0, holeBottom: 1.05, holeTop: 2.0, mat: 'brick' }),
+
+      // 6 Casas de adobe entráveis formando vielas do deserto
+      ...makeShack({ x: -24, z: -22, w: 10.0, d: 9.0, wallMat: 'brick', roofMat: 'concrete', doors: ['+x', '+z'], windows: ['-z'] }),
+      ...makeShack({ x: 24, z: -22, w: 10.0, d: 9.0, wallMat: 'brick', roofMat: 'concrete', doors: ['-x', '+z'], windows: ['-z'] }),
+      ...makeShack({ x: -24, z: 22, w: 10.0, d: 9.0, wallMat: 'brick', roofMat: 'wood', doors: ['+x', '-z'], windows: ['+z'] }),
+      ...makeShack({ x: 24, z: 22, w: 10.0, d: 9.0, wallMat: 'brick', roofMat: 'wood', doors: ['-x', '-z'], windows: ['+z'] }),
+      ...makeShack({ x: -12, z: -24, w: 8.0, d: 7.5, wallMat: 'concrete', roofMat: 'wood', doors: ['+z', '-x'], windows: ['+x'] }),
+      ...makeShack({ x: 12, z: 24, w: 8.0, d: 7.5, wallMat: 'concrete', roofMat: 'wood', doors: ['-z', '+x'], windows: ['-x'] }),
+
+      // Coberturas extras nos becos
+      { x: 0, y: 1.1, z: -26, w: 5.0, h: 2.2, d: 0.9, mat: 'brick' },
+      { x: 0, y: 1.1, z: 26, w: 5.0, h: 2.2, d: 0.9, mat: 'brick' },
+      { x: -29, y: 0.85, z: -6, w: 2.4, h: 1.7, d: 2.8, mat: 'wood' },
+      { x: 29, y: 0.85, z: 6, w: 2.4, h: 1.7, d: 2.8, mat: 'wood' },
+    ],
+    ramps: [
+      { minX: -20.5, maxX: -15.5, minZ: 7, maxZ: 15, yLow: 0, yHigh: 3.0, dir: '-z', mat: 'wood' },
+      { minX: -20.5, maxX: -15.5, minZ: -15, maxZ: -7, yLow: 0, yHigh: 3.0, dir: '+z', mat: 'wood' },
+      { minX: 15.5, maxX: 20.5, minZ: 7, maxZ: 15, yLow: 0, yHigh: 3.0, dir: '-z', mat: 'wood' },
+      { minX: 15.5, maxX: 20.5, minZ: -15, maxZ: -7, yLow: 0, yHigh: 3.0, dir: '+z', mat: 'wood' },
+    ],
+    spawns: [
+      { x: 0, y: 0, z: 32, yaw: 0 },
+      { x: 0, y: 0, z: -32, yaw: Math.PI },
+      { x: -32, y: 0, z: 0, yaw: -Math.PI / 2 },
+      { x: 32, y: 0, z: 0, yaw: Math.PI / 2 },
+    ],
+  },
+
+  cargo_dock: {
+    id: 'cargo_dock',
+    name: 'Porto de Contêineres',
+    summary: '78×78 · Contêineres empilhados e passarela',
+    size: 78,
+    wallHeight: 6.8,
+    wallThickness: 1.2,
+    skyColor: 0x2d4356,
+    fogColor: 0x2d4356,
+    floorMat: 'floor',
+    obstacles: [
+      // Plataforma central elevada de guindaste (y = 3.6m) com parapeitos vazados
+      { x: 0, y: 3.3, z: 0, w: 8.5, h: 0.6, d: 10.0, mat: 'rust' },
+      { x: -3.8, y: 1.65, z: -4.5, w: 0.9, h: 3.3, d: 0.9, mat: 'rust' },
+      { x: 3.8, y: 1.65, z: -4.5, w: 0.9, h: 3.3, d: 0.9, mat: 'rust' },
+      { x: -3.8, y: 1.65, z: 4.5, w: 0.9, h: 3.3, d: 0.9, mat: 'rust' },
+      { x: 3.8, y: 1.65, z: 4.5, w: 0.9, h: 3.3, d: 0.9, mat: 'rust' },
+      ...makeHoledWall({ x: -4.0, yBase: 3.6, z: 0, length: 9.2, height: 1.9, thickness: 0.4, axis: 'z', holeWidth: 3.4, holeBottom: 1.0, holeTop: 1.9, mat: 'rust' }),
+      ...makeHoledWall({ x: 4.0, yBase: 3.6, z: 0, length: 9.2, height: 1.9, thickness: 0.4, axis: 'z', holeWidth: 3.4, holeBottom: 1.0, holeTop: 1.9, mat: 'rust' }),
+
+      // Corredores de contêineres metálicos (simples e empilhados)
+      { x: -14, y: 1.4, z: -10, w: 3.4, h: 2.8, d: 9.0, mat: 'crate' },
+      { x: -14, y: 4.2, z: -10, w: 3.4, h: 2.8, d: 9.0, mat: 'rust' },
+      { x: 14, y: 1.4, z: 10, w: 3.4, h: 2.8, d: 9.0, mat: 'crate' },
+      { x: 14, y: 4.2, z: 10, w: 3.4, h: 2.8, d: 9.0, mat: 'rust' },
+
+      { x: -14, y: 1.4, z: 11, w: 3.4, h: 2.8, d: 9.0, mat: 'rust' },
+      { x: 14, y: 1.4, z: -11, w: 3.4, h: 2.8, d: 9.0, mat: 'rust' },
+
+      { x: -24, y: 1.4, z: 0, w: 9.0, h: 2.8, d: 3.4, mat: 'brick' },
+      { x: 24, y: 1.4, z: 0, w: 9.0, h: 2.8, d: 3.4, mat: 'brick' },
+
+      { x: -25, y: 1.4, z: -18, w: 3.4, h: 2.8, d: 9.5, mat: 'crate' },
+      { x: -25, y: 1.4, z: 18, w: 3.4, h: 2.8, d: 9.5, mat: 'rust' },
+      { x: 25, y: 1.4, z: -18, w: 3.4, h: 2.8, d: 9.5, mat: 'rust' },
+      { x: 25, y: 1.4, z: 18, w: 3.4, h: 2.8, d: 9.5, mat: 'crate' },
+
+      { x: -9, y: 1.4, z: -24, w: 8.5, h: 2.8, d: 3.2, mat: 'crate' },
+      { x: 9, y: 1.4, z: 24, w: 8.5, h: 2.8, d: 3.2, mat: 'crate' },
+      { x: 11, y: 1.4, z: -24, w: 8.5, h: 2.8, d: 3.2, mat: 'brick' },
+      { x: -11, y: 1.4, z: 24, w: 8.5, h: 2.8, d: 3.2, mat: 'brick' },
+
+      // 2 Galpões / escritórios portuários entráveis nos cantos
+      ...makeShack({ x: -32, z: -30, w: 9.5, d: 8.0, wallMat: 'concrete', roofMat: 'rust', doors: ['+x', '+z'], windows: ['-z'] }),
+      ...makeShack({ x: 32, z: 30, w: 9.5, d: 8.0, wallMat: 'concrete', roofMat: 'rust', doors: ['-x', '-z'], windows: ['+z'] }),
+
+      // 2 Torres de controle nos cantos opostos
+      ...makeTower({ x: 28, z: -28, height: 5.4, size: 5.8, stairDir: '-x' }),
+      ...makeTower({ x: -28, z: 28, height: 5.4, size: 5.8, stairDir: '+x' }),
+
+      // Pilhas de caixotes portuários
+      { x: 0, y: 0.75, z: -27, w: 4.5, h: 1.5, d: 1.6, mat: 'wood' },
+      { x: 0, y: 0.75, z: 27, w: 4.5, h: 1.5, d: 1.6, mat: 'wood' },
+      { x: -7, y: 0.7, z: 0, w: 2.2, h: 1.4, d: 2.2, mat: 'wood' },
+      { x: 7, y: 0.7, z: 0, w: 2.2, h: 1.4, d: 2.2, mat: 'wood' },
+    ],
+    ramps: [
+      { minX: -2.4, maxX: 2.4, minZ: 5.0, maxZ: 14.5, yLow: 0, yHigh: 3.6, dir: '-z', mat: 'rust' },
+      { minX: -2.4, maxX: 2.4, minZ: -14.5, maxZ: -5.0, yLow: 0, yHigh: 3.6, dir: '+z', mat: 'rust' },
+    ],
+    spawns: [
+      { x: 0, y: 0, z: 33, yaw: 0 },
+      { x: 0, y: 0, z: -33, yaw: Math.PI },
+      { x: -33, y: 0, z: 6, yaw: -Math.PI / 2 },
+      { x: 33, y: 0, z: -6, yaw: Math.PI / 2 },
+    ],
+  },
+
+  snow_fort: {
+    id: 'snow_fort',
+    name: 'Base na Neve',
+    summary: '74×74 · Forte central, trincheiras e cabanas',
+    size: 74,
+    wallHeight: 5.8,
+    wallThickness: 1.2,
+    skyColor: 0x8ea7bf,
+    fogColor: 0x9eb5ca,
+    floorMat: 'snow',
+    perimeterMat: 'snowWall',
+    obstacles: [
+      // Torre / radar central fortificado (acesso pelo Sul, visão 360°)
+      ...makeTower({ x: 0, z: 0, height: 4.8, size: 6.2, stairDir: '+z' }),
+
+      // Anel de trincheiras / bunkers com janelas de tiro ao redor do forte
+      ...makeHoledWall({ x: 0, yBase: 0, z: -15, length: 14, height: 2.6, thickness: 0.85, axis: 'x', holeWidth: 3.2, holeBottom: 1.05, holeTop: 2.05, mat: 'concrete' }),
+      ...makeHoledWall({ x: -15, yBase: 0, z: 0, length: 13, height: 2.6, thickness: 0.85, axis: 'z', holeWidth: 3.0, holeBottom: 1.05, holeTop: 2.05, mat: 'concrete' }),
+      ...makeHoledWall({ x: 15, yBase: 0, z: 0, length: 13, height: 2.6, thickness: 0.85, axis: 'z', holeWidth: 3.0, holeBottom: 1.05, holeTop: 2.05, mat: 'concrete' }),
+      ...makeHoledWall({ x: 0, yBase: 0, z: 18, length: 12, height: 2.6, thickness: 0.85, axis: 'x', holeWidth: 3.0, holeBottom: 1.05, holeTop: 2.05, mat: 'concrete' }),
+
+      // 2 Platôs nevados nos flancos Norte-Oeste e Norte-Leste (y = 2.6m)
+      { x: -22, y: 1.3, z: -12, w: 9, h: 2.6, d: 10, mat: 'concrete' },
+      { x: 22, y: 1.3, z: -12, w: 9, h: 2.6, d: 10, mat: 'concrete' },
+      { x: -20, y: 3.2, z: -12, w: 2.0, h: 1.2, d: 2.4, mat: 'crate' },
+      { x: 20, y: 3.2, z: -12, w: 2.0, h: 1.2, d: 2.4, mat: 'crate' },
+
+      // 4 Cabanas árticas entráveis nos quadrantes externos
+      ...makeShack({ x: -24, z: 22, w: 9.0, d: 8.0, wallMat: 'wood', roofMat: 'rust', doors: ['+x', '-z'], windows: ['+z'] }),
+      ...makeShack({ x: 24, z: 22, w: 9.0, d: 8.0, wallMat: 'wood', roofMat: 'rust', doors: ['-x', '-z'], windows: ['+z'] }),
+      ...makeShack({ x: -24, z: -26, w: 9.0, d: 7.5, wallMat: 'concrete', roofMat: 'rust', doors: ['+x', '+z'], windows: ['-x'] }),
+      ...makeShack({ x: 24, z: -26, w: 9.0, d: 7.5, wallMat: 'concrete', roofMat: 'rust', doors: ['-x', '+z'], windows: ['+x'] }),
+
+      // Caixotes de suprimento ártico
+      { x: -9, y: 0.8, z: -8, w: 2.2, h: 1.6, d: 2.2, mat: 'crate' },
+      { x: 9, y: 0.8, z: -8, w: 2.2, h: 1.6, d: 2.2, mat: 'crate' },
+      { x: -10, y: 0.8, z: 12, w: 2.4, h: 1.6, d: 2.0, mat: 'wood' },
+      { x: 10, y: 0.8, z: 12, w: 2.4, h: 1.6, d: 2.0, mat: 'wood' },
+    ],
+    ramps: [
+      { minX: -24.5, maxX: -19.5, minZ: -7, maxZ: 0, yLow: 0, yHigh: 2.6, dir: '-z', mat: 'wood' },
+      { minX: 19.5, maxX: 24.5, minZ: -7, maxZ: 0, yLow: 0, yHigh: 2.6, dir: '-z', mat: 'wood' },
+    ],
+    trees: [
+      { x: -32, z: -12, scale: 1.1 },
+      { x: 32, z: -12, scale: 1.15 },
+      { x: -32, z: 10, scale: 1.05 },
+      { x: 32, z: 10, scale: 1.05 },
+      { x: -12, z: -28, scale: 1.1 },
+      { x: 12, z: -28, scale: 1.1 },
+      { x: -12, z: 29, scale: 1.0 },
+      { x: 12, z: 29, scale: 1.0 },
+      { x: -31, z: -31, scale: 1.2 },
+      { x: 31, z: -31, scale: 1.2 },
+    ],
+    spawns: [
+      { x: 0, y: 0, z: 31, yaw: 0 },
+      { x: 0, y: 0, z: -31, yaw: Math.PI },
+      { x: -31, y: 0, z: 0, yaw: -Math.PI / 2 },
+      { x: 31, y: 0, z: 0, yaw: Math.PI / 2 },
+    ],
+  },
+
   shooting_range: {
     id: 'shooting_range',
     name: 'Estande de Tiro (Teste)',
@@ -1152,6 +1344,8 @@ export const MAPS = {
     ],
   },
 };
+
+export const PLAYABLE_MAP_IDS = ['arena_01', 'forest_camp', 'desert_town', 'cargo_dock', 'snow_fort'];
 
 export const MATCH = {
   DEFAULT_MAP: 'arena_01',

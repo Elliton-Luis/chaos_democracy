@@ -19,6 +19,7 @@ export class InputManager {
     this.onDebugTogglePressed = null;
     this.onScopeToggle = null;
     this.onArsenalTogglePressed = null;
+    this.onMapVoteTogglePressed = null;
     this.onGrenadePressed = null;
     this._lastWheelTime = 0;
     this.crouchToggled = false;
@@ -53,6 +54,10 @@ export class InputManager {
 
       if ((e.code === 'KeyM' || e.code === 'KeyB') && !e.repeat && this.onArsenalTogglePressed) {
         this.onArsenalTogglePressed();
+      }
+
+      if (e.code === 'KeyV' && !e.repeat && this.onMapVoteTogglePressed) {
+        this.onMapVoteTogglePressed();
       }
 
       // Z alterna agachamento (toggle); correr com Shift desativa o agachamento
