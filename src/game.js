@@ -116,6 +116,7 @@ export class Game {
     this._grenadeCooldowns = { frag: 0, flash: 0, recursion: 0 };
     this._pendingExplosions = [];
     this._flashBlind = 0;
+    this._secretPortalCooldown = 0;
     this._mapVoteOpen = false;
     this._mapVoteActive = false;
     this._mapVoteTimer = 0;
@@ -711,6 +712,7 @@ export class Game {
     this._grenadeCooldowns = { frag: 0, flash: 0, recursion: 0 };
     this._pendingExplosions = [];
     this._flashBlind = 0;
+    this._secretPortalCooldown = 0;
     this._mapVoteOpen = false;
     this._mapVoteActive = false;
     this._mapVoteTimer = 0;
@@ -968,6 +970,7 @@ export class Game {
     this._loadMap(mapId);
     this._pendingExplosions = [];
     this._flashBlind = 0;
+    this._secretPortalCooldown = 0;
     this.ui.setFlashBlind(0);
     this.interpolator.clearAll();
 
@@ -2037,6 +2040,34 @@ export class Game {
       const targetEye = local.crouching ? PLAYER.CROUCH_EYE_HEIGHT : PLAYER.EYE_HEIGHT;
       local.currentEyeHeight += (targetEye - local.currentEyeHeight) * Math.min(1, dt * 14);
       stepPlayerPhysics(local, moveInput, this.world.getColliders(), dt, PLAYER, this.world.getRamps());
+
+      // Passagens subterrâneas / alçapões secretos no chão
+      if (this._secretPortalCooldown > 0) {
+        this._secretPortalCooldown = Math.max(0, this._secretPortalCooldown - dt);
+      } else if (this.mapData?.secretPortals?.length) {
+        for (const sp of this.mapData.secretPortals) {
+          const rad = sp.radius || 0.95;
+          const dA = Math.hypot(local.x - sp.ax, local.z - sp.az);
+          const dB = Math.hypot(local.x - sp.bx, local.z - sp.bz);
+          if (dA <= rad && Math.abs(local.y - (sp.ay || 0)) < 1.1) {
+            local.x = sp.bx;
+            local.y = (sp.by || 0) + 0.15;
+            local.z = sp.bz;
+            local.vy = 1.5;
+            this._secretPortalCooldown = 2.0;
+            this.audio.playWeaponSwitch();
+            break;
+          } else if (dB <= rad && Math.abs(local.y - (sp.by || 0)) < 1.1) {
+            local.x = sp.ax;
+            local.y = (sp.ay || 0) + 0.15;
+            local.z = sp.az;
+            local.vy = 1.5;
+            this._secretPortalCooldown = 2.0;
+            this.audio.playWeaponSwitch();
+            break;
+          }
+        }
+      }
 
       const { reloadFinished } = this.weapon.update(dt);
       if (reloadFinished) {

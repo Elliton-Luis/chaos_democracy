@@ -15,6 +15,7 @@ export function buildCollidersFromMap(mapData) {
   ];
 
   for (const obs of mapData.obstacles || []) {
+    if (obs.noCollision) continue;
     colliders.push({
       minX: obs.x - obs.w / 2,
       maxX: obs.x + obs.w / 2,

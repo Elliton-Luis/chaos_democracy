@@ -1341,6 +1341,17 @@ export const MAPS = {
       // Flanco Norte (Leste e Oeste)
       ...makeShack({ x: 15, z: -35, w: 9.0, d: 7.5, wallMat: 'wood', roofMat: 'rust', doors: ['-x', '+z'], windows: ['+x'] }),
       ...makeShack({ x: -14, z: -35, w: 8.5, d: 7.5, wallMat: 'wood', roofMat: 'rust', doors: ['+x', '+z'], windows: ['-x'] }),
+
+      // Estruturas ocultas (paredes falsas / acessos discretos)
+      { x: -37.2, y: 1.7, z: -37.2, w: 5.5, h: 3.4, d: 0.55, mat: 'brick', noCollision: true },
+      { x: -39.5, y: 1.7, z: -34.5, w: 0.55, h: 3.4, d: 5.5, mat: 'brick' },
+      { x: -37.2, y: 3.55, z: -34.5, w: 5.8, h: 0.35, d: 5.8, mat: 'rust' },
+      { x: 38.2, y: 0.6, z: -13.2, w: 1.8, h: 1.2, d: 1.8, mat: 'crate' },
+      { x: 38.2, y: 1.35, z: -11.4, w: 1.8, h: 2.7, d: 1.8, mat: 'crate' },
+    ],
+    secretPortals: [
+      { ax: -36.5, ay: 0, az: 5.5, bx: 36.0, by: 0, bz: 24.5, radius: 0.95 },
+      { ax: -37.2, ay: 0, az: -35.2, bx: 24.0, by: 5.2, bz: -26.0, radius: 0.95 },
     ],
     // Rampas inclinadas suaves SEM sobreposição: todas as áreas são acessíveis andando!
     ramps: [
@@ -1402,6 +1413,12 @@ export const MAPS = {
       { x: -18, y: 1.5, z: 10, w: 0.8, h: 3.0, d: 10, mat: 'wood' },
       { x: -12, y: 1.5, z: 19, w: 9, h: 3.0, d: 0.8, mat: 'wood' },
       { x: -26, y: 1.5, z: 14, w: 7, h: 3.0, d: 0.8, mat: 'wood' },
+      // Plataformas camufladas dentro da copa das árvores + painel falso na paliçada
+      { x: -31.8, y: 3.1, z: 6.0, w: 2.6, h: 0.3, d: 2.6, mat: 'wood' },
+      { x: 31.8, y: 3.1, z: 6.0, w: 2.6, h: 0.3, d: 2.6, mat: 'wood' },
+      { x: 0, y: 1.5, z: -28.5, w: 5.0, h: 3.0, d: 0.65, mat: 'wood', noCollision: true },
+      { x: -2.8, y: 1.5, z: -31.5, w: 0.65, h: 3.0, d: 6.0, mat: 'wood' },
+      { x: 2.8, y: 1.5, z: -31.5, w: 0.65, h: 3.0, d: 6.0, mat: 'wood' },
 
       // Quadrante Sudeste
       { x: 18, y: 1.5, z: 10, w: 0.8, h: 3.0, d: 10, mat: 'wood' },
@@ -1443,6 +1460,11 @@ export const MAPS = {
       { x: 7, z: 26, scale: 0.95 },
       { x: -29, z: 31, scale: 1.2 },
       { x: 29, z: 31, scale: 1.2 },
+    ],
+    secretPortals: [
+      { ax: -26.5, ay: 0, az: -26.5, bx: 26.5, by: 0, bz: 26.5, radius: 0.95 },
+      { ax: -30.5, ay: 0, az: 4.5, bx: -31.8, by: 3.25, bz: 6.0, radius: 0.9 },
+      { ax: 30.5, ay: 0, az: 4.5, bx: 31.8, by: 3.25, bz: 6.0, radius: 0.9 },
     ],
     spawns: [
       { x: -28, y: 0, z: 28, yaw: -Math.PI * 0.75 },
@@ -1493,6 +1515,15 @@ export const MAPS = {
       { x: 0, y: 1.1, z: 26, w: 5.0, h: 2.2, d: 0.9, mat: 'brick' },
       { x: -29, y: 0.85, z: -6, w: 2.4, h: 1.7, d: 2.8, mat: 'wood' },
       { x: 29, y: 0.85, z: 6, w: 2.4, h: 1.7, d: 2.8, mat: 'wood' },
+      // Passagens falsas nas casas de adobe e degraus discretos para telhado
+      { x: -29.2, y: 1.7, z: -22, w: 0.55, h: 3.4, d: 3.0, mat: 'brick', noCollision: true },
+      { x: 29.2, y: 1.7, z: 22, w: 0.55, h: 3.4, d: 3.0, mat: 'brick', noCollision: true },
+      { x: -30.5, y: 0.65, z: 18.2, w: 1.8, h: 1.3, d: 1.8, mat: 'wood' },
+      { x: -30.5, y: 1.45, z: 20.2, w: 1.8, h: 2.9, d: 1.8, mat: 'crate' },
+    ],
+    secretPortals: [
+      { ax: -24.0, ay: 0, az: -23.5, bx: 24.0, by: 0, bz: 23.5, radius: 0.95 },
+      { ax: -12.0, ay: 0, az: -25.2, bx: 18.0, by: 3.0, bz: 0, radius: 0.9 },
     ],
     ramps: [
       { minX: -20.5, maxX: -15.5, minZ: 7, maxZ: 15, yLow: 0, yHigh: 3.0, dir: '-z', mat: 'wood' },
@@ -1563,6 +1594,16 @@ export const MAPS = {
       { x: 0, y: 0.75, z: 27, w: 4.5, h: 1.5, d: 1.6, mat: 'wood' },
       { x: -7, y: 0.7, z: 0, w: 2.2, h: 1.4, d: 2.2, mat: 'wood' },
       { x: 7, y: 0.7, z: 0, w: 2.2, h: 1.4, d: 2.2, mat: 'wood' },
+      // Contêiner oco com parede falsa + acesso escondido ao topo
+      { x: -34.5, y: 1.4, z: -12, w: 3.4, h: 2.8, d: 0.4, mat: 'crate', noCollision: true },
+      { x: -34.5, y: 1.4, z: -18, w: 3.4, h: 2.8, d: 0.4, mat: 'crate', noCollision: true },
+      { x: -36.1, y: 1.4, z: -15, w: 0.4, h: 2.8, d: 6.0, mat: 'crate' },
+      { x: -32.9, y: 1.4, z: -15, w: 0.4, h: 2.8, d: 6.0, mat: 'crate' },
+      { x: -34.5, y: 2.8, z: -15, w: 3.6, h: 0.3, d: 6.2, mat: 'rust' },
+    ],
+    secretPortals: [
+      { ax: -32.0, ay: 0, az: -31.5, bx: 32.0, by: 0, bz: 31.5, radius: 0.95 },
+      { ax: -34.5, ay: 0, az: -15.0, bx: 0, by: 3.6, bz: 0, radius: 0.9 },
     ],
     ramps: [
       { minX: -2.4, maxX: 2.4, minZ: 5.0, maxZ: 14.5, yLow: 0, yHigh: 3.6, dir: '-z', mat: 'rust' },
@@ -1614,6 +1655,17 @@ export const MAPS = {
       { x: 9, y: 0.8, z: -8, w: 2.2, h: 1.6, d: 2.2, mat: 'crate' },
       { x: -10, y: 0.8, z: 12, w: 2.4, h: 1.6, d: 2.0, mat: 'wood' },
       { x: 10, y: 0.8, z: 12, w: 2.4, h: 1.6, d: 2.0, mat: 'wood' },
+      // Poleiro camuflado na copa dos pinheiros nevados + abrigo falso na cabana
+      { x: -32.0, y: 3.1, z: -12.0, w: 2.5, h: 0.3, d: 2.5, mat: 'wood' },
+      { x: 32.0, y: 3.1, z: -12.0, w: 2.5, h: 0.3, d: 2.5, mat: 'wood' },
+      { x: -31.2, y: 1.7, z: 26.5, w: 5.5, h: 3.4, d: 0.5, mat: 'concrete', noCollision: true },
+      { x: -34.0, y: 1.7, z: 29.2, w: 0.5, h: 3.4, d: 5.5, mat: 'concrete' },
+      { x: -31.2, y: 3.55, z: 29.2, w: 5.8, h: 0.35, d: 5.8, mat: 'rust' },
+    ],
+    secretPortals: [
+      { ax: -24.0, ay: 0, az: -27.2, bx: 24.0, by: 0, bz: 23.2, radius: 0.95 },
+      { ax: -30.5, ay: 0, az: -10.5, bx: -32.0, by: 3.25, bz: -12.0, radius: 0.9 },
+      { ax: 30.5, ay: 0, az: -10.5, bx: 32.0, by: 3.25, bz: -12.0, radius: 0.9 },
     ],
     ramps: [
       { minX: -24.5, maxX: -19.5, minZ: -7, maxZ: 0, yLow: 0, yHigh: 2.6, dir: '-z', mat: 'wood' },

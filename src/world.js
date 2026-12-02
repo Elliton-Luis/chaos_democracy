@@ -217,7 +217,31 @@ export class World {
       mesh.position.set(obs.x, obs.y, obs.z);
       this._freezeStatic(mesh);
       this.group.add(mesh);
-      this.solidMeshes.push(mesh);
+      if (!obs.noCollision) {
+        this.solidMeshes.push(mesh);
+      }
+    }
+
+    // Alçapões / bueiros discretos no chão para passagens subterrâneas secretas
+    if (this.mapData.secretPortals && this.mapData.secretPortals.length > 0) {
+      const hatchGeo = new THREE.BoxGeometry(1.5, 0.08, 1.5);
+      const frameGeo = new THREE.BoxGeometry(1.72, 0.05, 1.72);
+      const hatchMat = new THREE.MeshLambertMaterial({ color: 0x262b30, flatShading: true });
+      const frameMat = new THREE.MeshLambertMaterial({ color: 0x4b5563, flatShading: true });
+      for (const sp of this.mapData.secretPortals) {
+        for (const pt of [
+          { x: sp.ax, y: sp.ay || 0, z: sp.az },
+          { x: sp.bx, y: sp.by || 0, z: sp.bz },
+        ]) {
+          const frame = new THREE.Mesh(frameGeo, frameMat);
+          frame.position.set(pt.x, pt.y + 0.025, pt.z);
+          this._freezeStatic(frame);
+          const hatch = new THREE.Mesh(hatchGeo, hatchMat);
+          hatch.position.set(pt.x, pt.y + 0.04, pt.z);
+          this._freezeStatic(hatch);
+          this.group.add(frame, hatch);
+        }
+      }
     }
 
     // Rampas inclinadas (cunhas prismáticas reais com colisão de tiros e marcas de bala)
