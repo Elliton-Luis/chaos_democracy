@@ -1118,13 +1118,17 @@ export class Game {
 
     this.audio.playShoot(true, cfg.soundProfile);
     local.triggerRecoil(cfg.recoilKick);
-    this._cameraKick = Math.min(0.11, this._cameraKick + (cfg.cameraKick ?? 0.012));
 
+    // Calcula a mira ANTES de aplicar o cameraKick para o tiro ir exatamente no centro da mira!
     this._syncCamera();
+    this.camera.updateMatrixWorld();
     const origin = local.getEyePosition();
-    _shotDir.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
+    _shotDir.set(0, 0, -1).applyQuaternion(this.camera.quaternion).normalize();
     _muzzleOffset.set(0.2, -0.14, -0.55).applyQuaternion(this.camera.quaternion);
     _tracerStart.copy(origin).add(_muzzleOffset);
+
+    // Aplica kick visual na câmera somente após o disparo sair
+    this._cameraKick = Math.min(0.11, this._cameraKick + (cfg.cameraKick ?? 0.012));
 
     // Bazuca e RPG lançam míssil físico voando com fumaça na cauda!
     if (cfg.explosive) {

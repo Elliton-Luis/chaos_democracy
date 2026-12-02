@@ -30,6 +30,8 @@ export class UI {
       dbgPing: document.getElementById('dbg-ping'),
 
       hud: document.getElementById('hud'),
+      canvasContainer: document.getElementById('canvas-container'),
+      lowHealthOverlay: document.getElementById('low-health-overlay'),
       sniperScope: document.getElementById('sniper-scope'),
       crosshair: document.getElementById('crosshair'),
       weaponSprite: document.getElementById('weapon-sprite'),
@@ -272,6 +274,7 @@ export class UI {
     this.el.pauseOverlay.classList.add('hidden');
     this.el.deathOverlay.classList.add('hidden');
     this.el.scoreboard.classList.add('hidden');
+    this._applyLowHealthVisuals(100, 100);
   }
 
   showGame(roomCode, weaponConfig) {
@@ -364,6 +367,23 @@ export class UI {
       this.el.healthBar.style.background = '#f59e0b';
     } else {
       this.el.healthBar.style.background = '#ef4444';
+    }
+
+    this._applyLowHealthVisuals(clamped, maxHealth);
+  }
+
+  _applyLowHealthVisuals(health, maxHealth) {
+    const ratio = Math.max(0, Math.min(1, health / maxHealth));
+    // Começa a ficar cinza e vermelho abaixo de 75% de vida, ficando mais intenso até 0 HP
+    const severity = ratio >= 0.75 ? 0 : (0.75 - ratio) / 0.75;
+
+    if (this.el.lowHealthOverlay) {
+      this.el.lowHealthOverlay.style.opacity = (severity * 0.85).toFixed(2);
+    }
+    if (this.el.canvasContainer) {
+      this.el.canvasContainer.style.filter = severity > 0.01
+        ? `grayscale(${(severity * 95).toFixed(0)}%)`
+        : '';
     }
   }
 

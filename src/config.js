@@ -137,7 +137,7 @@ export const WEAPONS = {
     reloadTime: 2.2,
     maxRange: 160,
     automatic: false,
-    spread: 0.0005,
+    spread: 0, // 100% de precisão quando mirando
     hipSpread: 0.028, // Sem mira tem leve imprecisão; mirando é cirúrgica
     tracerDuration: 0.12,
     tracerSpeed: 280,
