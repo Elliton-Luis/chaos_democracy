@@ -1036,3 +1036,302 @@ export function createWeaponSpriteDataURL() {
   return '';
 }
 
+// ---- Miniaturas procedurais de Mapas (160x80) para os Menus ----
+const _mapPreviewCache = new Map();
+
+export function createMapPreviewDataURL(mapId) {
+  if (_mapPreviewCache.has(mapId)) return _mapPreviewCache.get(mapId);
+  if (typeof document === 'undefined') return '';
+
+  const w = 160;
+  const h = 80;
+  const c = createCanvas(w, h);
+  const ctx = c.getContext('2d');
+
+  if (mapId === 'random') {
+    const grad = ctx.createLinearGradient(0, 0, w, h);
+    grad.addColorStop(0, '#1e3a8a');
+    grad.addColorStop(0.5, '#7c2d12');
+    grad.addColorStop(1, '#14532d');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#fbbf24';
+    ctx.font = '900 42px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('?', w / 2, h / 2 + 2);
+  } else if (mapId === 'arena_01') {
+    // Céu azul claro + aqueduto com arcos + torres + barracos
+    const grad = ctx.createLinearGradient(0, 0, 0, 52);
+    grad.addColorStop(0, '#6ba0cc');
+    grad.addColorStop(1, '#c8ddf0');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, 52);
+    ctx.fillStyle = '#5a626a';
+    ctx.fillRect(0, 52, w, 28);
+    // Aqueduto ao fundo
+    ctx.fillStyle = '#8b7b6c';
+    ctx.fillRect(24, 24, 112, 10);
+    for (let x = 28; x <= 126; x += 22) {
+      ctx.fillRect(x, 34, 8, 22);
+    }
+    // Torres laterais
+    ctx.fillStyle = '#8c4e32';
+    ctx.fillRect(10, 14, 18, 42);
+    ctx.fillRect(132, 18, 18, 38);
+    // Barracos nas laterais
+    ctx.fillStyle = '#8a5a34';
+    ctx.fillRect(36, 44, 22, 16);
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(34, 42, 26, 4);
+    ctx.fillStyle = '#a34832';
+    ctx.fillRect(102, 46, 22, 14);
+  } else if (mapId === 'forest_camp') {
+    const grad = ctx.createLinearGradient(0, 0, 0, 50);
+    grad.addColorStop(0, '#6faed1');
+    grad.addColorStop(1, '#bfe0d6');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, 50);
+    ctx.fillStyle = '#3b5c2e';
+    ctx.fillRect(0, 50, w, 30);
+    // Pinheiros
+    for (const [tx, ty] of [[18, 46], [42, 44], [116, 44], [142, 46], [80, 42]]) {
+      ctx.fillStyle = '#4a2f1a';
+      ctx.fillRect(tx - 2, ty, 4, 12);
+      ctx.fillStyle = '#1f4520';
+      ctx.beginPath();
+      ctx.moveTo(tx, ty - 24);
+      ctx.lineTo(tx - 11, ty + 2);
+      ctx.lineTo(tx + 11, ty + 2);
+      ctx.fill();
+    }
+    // Guarita central de madeira
+    ctx.fillStyle = '#7c4d28';
+    ctx.fillRect(62, 34, 36, 22);
+    ctx.fillStyle = '#9a3412';
+    ctx.fillRect(58, 30, 44, 5);
+  } else if (mapId === 'desert_town') {
+    const grad = ctx.createLinearGradient(0, 0, 0, 52);
+    grad.addColorStop(0, '#78b4e3');
+    grad.addColorStop(1, '#f3d9a8');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, 52);
+    ctx.fillStyle = '#fde68a';
+    ctx.beginPath();
+    ctx.arc(132, 18, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#cfa96e';
+    ctx.fillRect(0, 52, w, 28);
+    // Casas de adobe
+    ctx.fillStyle = '#b9834c';
+    ctx.fillRect(14, 32, 34, 24);
+    ctx.fillRect(110, 30, 36, 26);
+    ctx.fillStyle = '#9c6838';
+    ctx.fillRect(58, 38, 44, 18);
+    ctx.fillStyle = '#3f2814';
+    ctx.fillRect(26, 44, 10, 12);
+    ctx.fillRect(122, 44, 10, 12);
+    ctx.fillRect(74, 46, 12, 10);
+  } else if (mapId === 'cargo_dock') {
+    const grad = ctx.createLinearGradient(0, 0, 0, 50);
+    grad.addColorStop(0, '#5f92bd');
+    grad.addColorStop(1, '#b6cde0');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, 50);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(0, 50, w, 30);
+    // Contêineres empilhados coloridos
+    ctx.fillStyle = '#3f6212';
+    ctx.fillRect(14, 38, 36, 18);
+    ctx.fillStyle = '#9a3412';
+    ctx.fillRect(16, 22, 32, 16);
+    ctx.fillStyle = '#1e40af';
+    ctx.fillRect(108, 38, 38, 18);
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(112, 22, 32, 16);
+    // Passarela central
+    ctx.fillStyle = '#7c2d12';
+    ctx.fillRect(58, 30, 44, 8);
+    ctx.fillRect(62, 38, 5, 18);
+    ctx.fillRect(93, 38, 5, 18);
+  } else {
+    // snow_fort
+    const grad = ctx.createLinearGradient(0, 0, 0, 50);
+    grad.addColorStop(0, '#8dbbe6');
+    grad.addColorStop(1, '#e2effa');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, 50);
+    ctx.fillStyle = '#dde9f3';
+    ctx.fillRect(0, 50, w, 30);
+    // Forte nevado central + pinheiros
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(64, 24, 32, 30);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(62, 22, 36, 4);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(22, 42, 30, 14);
+    ctx.fillRect(108, 42, 30, 14);
+    for (const tx of [14, 146]) {
+      ctx.fillStyle = '#1e3a2f';
+      ctx.beginPath();
+      ctx.moveTo(tx, 26);
+      ctx.lineTo(tx - 9, 52);
+      ctx.lineTo(tx + 9, 52);
+      ctx.fill();
+    }
+  }
+
+  const url = c.toDataURL('image/png');
+  _mapPreviewCache.set(mapId, url);
+  return url;
+}
+
+// ---- Ícones procedurais de Cosméticos (56x56) para a aba de Customização ----
+const _cosmeticIconCache = new Map();
+
+export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b') {
+  const key = `${category}:${itemId}`;
+  if (_cosmeticIconCache.has(key)) return _cosmeticIconCache.get(key);
+  if (typeof document === 'undefined') return '';
+
+  const s = 56;
+  const c = createCanvas(s, s);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#11161d';
+  ctx.fillRect(0, 0, s, s);
+
+  if (category === 'outfit') {
+    // Silhueta de torso + mangas + calça
+    ctx.fillStyle = colorHex;
+    ctx.fillRect(16, 12, 24, 24);
+    ctx.fillRect(8, 14, 8, 18);
+    ctx.fillRect(40, 14, 8, 18);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(18, 36, 9, 14);
+    ctx.fillRect(29, 36, 9, 14);
+    if (itemId === 'terno') {
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(24, 12, 8, 16);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(26, 14, 4, 14);
+    } else if (itemId === 'policia') {
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(19, 17, 5, 5);
+    } else if (itemId === 'frango') {
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(21, 16, 14, 16);
+      ctx.fillStyle = '#f97316';
+      ctx.fillRect(18, 44, 9, 6);
+      ctx.fillRect(29, 44, 9, 6);
+    } else if (itemId === 'casaco_inverno') {
+      ctx.fillStyle = '#e7e5e4';
+      ctx.fillRect(15, 10, 26, 6);
+    } else if (itemId === 'exercito') {
+      ctx.fillStyle = '#29361a';
+      ctx.fillRect(18, 16, 7, 7);
+      ctx.fillRect(30, 24, 8, 7);
+    }
+  } else if (category === 'headgear') {
+    // Cabeça base + acessório
+    ctx.fillStyle = itemId === 'chicken_head' ? '#facc15' : '#d9a982';
+    ctx.fillRect(16, 18, 24, 24);
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(21, 27, 4, 4);
+    ctx.fillRect(31, 27, 4, 4);
+
+    if (itemId === 'cap') {
+      ctx.fillStyle = '#1c1917';
+      ctx.fillRect(14, 14, 28, 8);
+      ctx.fillRect(14, 19, 34, 4);
+    } else if (itemId === 'police_hat') {
+      ctx.fillStyle = '#172554';
+      ctx.fillRect(13, 12, 30, 10);
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(14, 20, 28, 3);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(25, 14, 6, 5);
+    } else if (itemId === 'army_helmet') {
+      ctx.fillStyle = '#3f5327';
+      ctx.fillRect(13, 12, 30, 14);
+    } else if (itemId === 'ski_mask' || itemId === 'skull_mask') {
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(15, 17, 26, 26);
+      ctx.fillStyle = '#d9a982';
+      ctx.fillRect(19, 25, 18, 6);
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(22, 26, 3, 3);
+      ctx.fillRect(31, 26, 3, 3);
+      if (itemId === 'skull_mask') {
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(25, 32, 6, 4);
+        ctx.fillRect(21, 37, 14, 5);
+      }
+    } else if (itemId === 'gas_mask') {
+      ctx.fillStyle = '#1f2937';
+      ctx.fillRect(15, 17, 26, 26);
+      ctx.fillStyle = '#0ea5e9';
+      ctx.fillRect(19, 23, 18, 7);
+      ctx.fillStyle = '#4b5563';
+      ctx.fillRect(12, 33, 8, 7);
+      ctx.fillRect(36, 33, 8, 7);
+      ctx.fillRect(23, 33, 10, 9);
+    } else if (itemId === 'chicken_head') {
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(23, 8, 10, 11);
+      ctx.fillStyle = '#f97316';
+      ctx.fillRect(23, 31, 10, 7);
+    } else if (itemId === 'top_hat') {
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(10, 18, 36, 4);
+      ctx.fillRect(17, 4, 22, 15);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(17, 15, 22, 3);
+    }
+  } else if (category === 'vest') {
+    if (itemId === 'none') {
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(28, 28, 14, 0, Math.PI * 2);
+      ctx.moveTo(18, 38);
+      ctx.lineTo(38, 18);
+      ctx.stroke();
+    } else if (itemId === 'trench_coat') {
+      ctx.fillStyle = '#292524';
+      ctx.fillRect(14, 10, 28, 38);
+      ctx.fillStyle = '#44403c';
+      ctx.fillRect(25, 12, 6, 36);
+    } else {
+      ctx.fillStyle =
+        itemId === 'police_vest' ? '#1e3a8a' :
+        itemId === 'army_vest' ? '#365314' :
+        itemId === 'gold_vest' ? '#eab308' : '#18181b';
+      ctx.fillRect(14, 14, 28, 28);
+      ctx.fillRect(16, 8, 7, 8);
+      ctx.fillRect(33, 8, 7, 8);
+      if (itemId === 'police_vest') {
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(14, 20, 28, 5);
+      } else if (itemId === 'army_vest') {
+        ctx.fillStyle = '#273b10';
+        ctx.fillRect(17, 30, 6, 8);
+        ctx.fillRect(25, 30, 6, 8);
+        ctx.fillRect(33, 30, 6, 8);
+      }
+    }
+  } else {
+    // skinTone
+    ctx.fillStyle = colorHex;
+    ctx.fillRect(12, 12, 32, 32);
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(19, 24, 5, 5);
+    ctx.fillRect(32, 24, 5, 5);
+  }
+
+  const url = c.toDataURL('image/png');
+  _cosmeticIconCache.set(key, url);
+  return url;
+}
+

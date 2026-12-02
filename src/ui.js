@@ -2,7 +2,7 @@
 // Inclui cache de valores para evitar atualizações redundantes de DOM.
 
 import { COSMETICS, DEFAULT_APPEARANCE, MAPS, PLAYABLE_MAP_IDS, SKINS, WEAPONS, WEAPON_CATEGORIES } from './config.js';
-import { createWeaponIconDataURL, createWeaponSpriteDataURL } from './textures.js';
+import { createCosmeticIconDataURL, createMapPreviewDataURL, createWeaponIconDataURL, createWeaponSpriteDataURL } from './textures.js';
 
 const PROFILE_KEY = 'arena97_profile_v1';
 
@@ -76,6 +76,7 @@ export class UI {
       reloadBar: document.getElementById('hud-reload-bar'),
 
       weaponSelector: document.getElementById('weapon-selector'),
+      menuSelectedOutfitImg: document.getElementById('menu-selected-outfit-img'),
       menuSelectedOutfitName: document.getElementById('menu-selected-outfit-name'),
       menuSelectedOutfitDesc: document.getElementById('menu-selected-outfit-desc'),
       btnOpenCustomize: document.getElementById('btn-open-customize'),
@@ -83,6 +84,7 @@ export class UI {
       custTabs: document.getElementById('cust-tabs'),
       custGrid: document.getElementById('cust-grid'),
       btnCloseCustomize: document.getElementById('btn-close-customize'),
+      menuSelectedMapImg: document.getElementById('menu-selected-map-img'),
       menuSelectedMapName: document.getElementById('menu-selected-map-name'),
       menuSelectedMapDesc: document.getElementById('menu-selected-map-desc'),
       btnOpenMapSelect: document.getElementById('btn-open-map-select'),
@@ -189,6 +191,7 @@ export class UI {
     this._bindSelectors();
     this._renderMapSelectGrid();
     this._updateMenuAppearanceLabel();
+    this._injectMenuWeaponIcons();
     this._syncSelectedWeaponCard();
 
     const params = new URLSearchParams(window.location.search);
@@ -222,6 +225,21 @@ export class UI {
     }
   }
 
+  _injectMenuWeaponIcons() {
+    if (!this.el.weaponSelector) return;
+    for (const btn of this.el.weaponSelector.querySelectorAll('.option-card[data-weapon]')) {
+      if (btn.querySelector('.menu-weapon-icon')) continue;
+      const wid = btn.dataset.weapon;
+      const url = createWeaponIconDataURL(wid);
+      if (!url) continue;
+      const img = document.createElement('img');
+      img.className = 'menu-weapon-icon';
+      img.src = url;
+      img.alt = wid;
+      btn.prepend(img);
+    }
+  }
+
   _syncSelectedWeaponCard() {
     if (!this.el.weaponSelector) return;
     for (const btn of this.el.weaponSelector.querySelectorAll('.option-card')) {
@@ -236,6 +254,9 @@ export class UI {
     const vest = COSMETICS.vests[this.selectedAppearance.vest] || COSMETICS.vests.none;
     this.el.menuSelectedOutfitName.textContent = outfit.name;
     this.el.menuSelectedOutfitDesc.textContent = `${head.name} · ${vest.name}`;
+    if (this.el.menuSelectedOutfitImg) {
+      this.el.menuSelectedOutfitImg.src = createCosmeticIconDataURL('outfit', outfit.id, outfit.previewColor);
+    }
   }
 
   _renderCustomizeGrid() {
@@ -252,23 +273,29 @@ export class UI {
       btn.className = `cust-card${active ? ' selected' : ''}`;
       btn.dataset.custValue = item.id;
 
-      if (item.previewColor || item.hex) {
-        const sw = document.createElement('span');
-        sw.className = 'swatch';
-        sw.style.background = item.previewColor || item.hex;
-        btn.appendChild(sw);
+      const iconUrl = createCosmeticIconDataURL(tab, item.id, item.previewColor || item.hex || '#64748b');
+      if (iconUrl) {
+        const img = document.createElement('img');
+        img.className = 'cust-icon';
+        img.src = iconUrl;
+        img.alt = item.name;
+        btn.appendChild(img);
       }
+
+      const info = document.createElement('div');
+      info.className = 'cust-info';
 
       const title = document.createElement('strong');
       title.textContent = item.name;
-      btn.appendChild(title);
+      info.appendChild(title);
 
       if (item.desc) {
         const desc = document.createElement('small');
         desc.textContent = item.desc;
-        btn.appendChild(desc);
+        info.appendChild(desc);
       }
 
+      btn.appendChild(info);
       this.el.custGrid.appendChild(btn);
     }
   }
@@ -694,6 +721,9 @@ export class UI {
 
   _updateMenuSelectedMapLabel() {
     if (!this.el.menuSelectedMapName || !this.el.menuSelectedMapDesc) return;
+    if (this.el.menuSelectedMapImg) {
+      this.el.menuSelectedMapImg.src = createMapPreviewDataURL(this.selectedMap);
+    }
     if (this.selectedMap === 'random') {
       this.el.menuSelectedMapName.textContent = '🎲 Aleatório (Random)';
       this.el.menuSelectedMapDesc.textContent = 'Sorteia automaticamente entre os 5 mapas';
@@ -716,13 +746,18 @@ export class UI {
       btn.dataset.mapOption = opt.id;
       btn.style.borderTopColor = opt.accent;
 
+      const thumb = document.createElement('img');
+      thumb.className = 'map-card-thumb';
+      thumb.src = createMapPreviewDataURL(opt.id);
+      thumb.alt = opt.name;
+
       const title = document.createElement('strong');
       title.textContent = opt.name;
 
       const desc = document.createElement('small');
       desc.textContent = opt.summary;
 
-      btn.append(title, desc);
+      btn.append(thumb, title, desc);
       this.el.mapSelectGrid.appendChild(btn);
     }
   }
@@ -752,6 +787,11 @@ export class UI {
       btn.dataset.voteMap = opt.id;
       btn.style.borderTopColor = opt.accent;
 
+      const thumb = document.createElement('img');
+      thumb.className = 'map-card-thumb';
+      thumb.src = createMapPreviewDataURL(opt.id);
+      thumb.alt = opt.name;
+
       const head = document.createElement('div');
       head.className = 'map-card-head';
 
@@ -774,7 +814,7 @@ export class UI {
       barFill.style.width = `${pct}%`;
       barBg.appendChild(barFill);
 
-      btn.append(head, desc, barBg);
+      btn.append(thumb, head, desc, barBg);
       this.el.mapVoteGrid.appendChild(btn);
     }
 
