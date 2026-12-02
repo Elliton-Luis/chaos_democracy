@@ -2271,11 +2271,12 @@ export class Game {
       return;
     }
 
-    // Granada Frag padrão
+    // Granada Frag padrão ou Lança-Granadas MGL
+    const isMgl = cfg.id === 'mgl';
     const ev = {
       type: MSG.GRENADE_EXPLODE,
       id: grenade.id,
-      grenadeType: 'frag',
+      grenadeType: cfg.id,
       point,
       radius: cfg.radius,
       color: cfg.explosionColor,
@@ -2287,10 +2288,32 @@ export class Game {
       if (!victim.alive) continue;
       const dist = Math.hypot(victim.x - point.x, victim.y + 0.9 - point.y, victim.z - point.z);
       if (dist <= cfg.radius) {
-        const falloff = Math.max(0.2, 1 - (dist / cfg.radius) * 0.8);
         const selfFactor = victim.id === grenade.shooterId ? 0.55 : 1;
-        const dmg = Math.round(cfg.damage * falloff * selfFactor);
-        if (dmg > 0) this._hostProcessHit(grenade.shooterId, victim.id, dmg, false, true, null, 'Granada');
+        let dmg = 0;
+        if (isMgl) {
+          // MGL: só mata hitkill (100 HP) se a explosão pegar 100% no epicentro!
+          if (dist <= cfg.directRadius) {
+            dmg = Math.round(cfg.damage * selfFactor);
+          } else {
+            const t = (dist - cfg.directRadius) / Math.max(0.1, cfg.radius - cfg.directRadius);
+            const splash = Math.max(18, cfg.maxSplashDamage * (1 - t * 0.78));
+            dmg = Math.round(splash * selfFactor);
+          }
+        } else {
+          const falloff = Math.max(0.2, 1 - (dist / cfg.radius) * 0.8);
+          dmg = Math.round(cfg.damage * falloff * selfFactor);
+        }
+        if (dmg > 0) {
+          this._hostProcessHit(
+            grenade.shooterId,
+            victim.id,
+            dmg,
+            false,
+            true,
+            isMgl ? 'grenade_launcher' : null,
+            isMgl ? 'Lança-Granadas MGL' : 'Granada'
+          );
+        }
       }
     }
   }
@@ -2679,6 +2702,42 @@ export class Game {
     this._cameraKick = Math.min(0.14, this._cameraKick + (cfg.cameraKick ?? 0.012));
     if (cfg.fireShake) {
       this._addScreenShake(cfg.fireShake);
+    }
+
+    // Lança-Granadas MGL: lança granada física parabólica forte (quica e explode por pavio)
+    if (cfg.isGrenadeLauncher) {
+      const gCfg = GRENADES[cfg.grenadeType || 'mgl'];
+      if (gCfg) {
+        const gId = `${local.id}-mgl-${++this._grenadeSeq}`;
+        const gOrigin = {
+          x: _tracerStart.x + _shotDir.x * 0.35,
+          y: _tracerStart.y + _shotDir.y * 0.35,
+          z: _tracerStart.z + _shotDir.z * 0.35,
+        };
+        const gVel = {
+          x: _shotDir.x * gCfg.throwSpeed,
+          y: _shotDir.y * gCfg.throwSpeed + 4.2, // Parábola bem marcada
+          z: _shotDir.z * gCfg.throwSpeed,
+        };
+        this.world.spawnGrenade({
+          id: gId,
+          shooterId: local.id,
+          grenadeType: gCfg.id,
+          origin: gOrigin,
+          velocity: gVel,
+          fuse: gCfg.fuse,
+          color: gCfg.color,
+        });
+        this.net.broadcastEvent({
+          type: MSG.GRENADE_THROW,
+          id: gId,
+          shooterId: local.id,
+          grenadeType: gCfg.id,
+          origin: gOrigin,
+          velocity: gVel,
+        });
+      }
+      return;
     }
 
     // Bazuca e RPG lançam míssil físico voando com fumaça na cauda!
