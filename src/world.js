@@ -170,12 +170,14 @@ export class World {
     if (this.textures.forestGrass) this.textures.forestGrass.repeat.set(floorTiles, floorTiles);
     if (this.textures.desertSand) this.textures.desertSand.repeat.set(floorTiles, floorTiles);
     if (this.textures.snowGround) this.textures.snowGround.repeat.set(floorTiles, floorTiles);
+    if (this.textures.iceFloor) this.textures.iceFloor.repeat.set(floorTiles, floorTiles);
 
     this.materials = {
       floor: makeMat(this.textures.floor, 0x31373d, false),
       grass: makeMat(this.textures.forestGrass, 0x364d2e, false),
       sand: makeMat(this.textures.desertSand, 0xc8a673, false),
       snow: makeMat(this.textures.snowGround, 0xd5e1eb, false),
+      ice: makeMat(this.textures.iceFloor, 0x9fd3f0, false),
       perimeter: makeMat(wallTexLong, 0xc25d38, true),
       concrete: makeMat(this.textures.concreteWall, 0x928878, true),
       crate: makeMat(this.textures.metalCrate, 0x485c45, true),
@@ -1178,8 +1180,9 @@ export class World {
         g.y = floorY;
         if (Math.abs(g.vy) > 1.2) bounced = true;
         g.vy = Math.abs(g.vy) > 0.8 ? -g.vy * 0.42 : 0;
-        g.vx *= 0.78;
-        g.vz *= 0.78;
+        const slideDrag = this.mapData.icePhysics ? 0.982 : 0.78;
+        g.vx *= slideDrag;
+        g.vz *= slideDrag;
       } else {
         g.y = nextY;
       }

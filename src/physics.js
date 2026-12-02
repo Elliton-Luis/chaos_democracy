@@ -57,7 +57,7 @@ export function getRampHeightAt(ramp, x, z) {
   return ramp.yLow + (ramp.yHigh - ramp.yLow) * t;
 }
 
-export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = []) {
+export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], surfaceOpts = null) {
   const radius = cfg.RADIUS;
   const height = cfg.HEIGHT;
 
@@ -85,15 +85,27 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = []) 
   const targetVx = wishX * maxSpeed;
   const targetVz = wishZ * maxSpeed;
 
-  const accel = state.grounded ? cfg.GROUND_ACCEL : cfg.AIR_ACCEL;
+  const friction = surfaceOpts?.friction ?? 1.0;
+  const accel = state.grounded ? cfg.GROUND_ACCEL * friction : cfg.AIR_ACCEL;
   const blend = Math.min(1, accel * dt);
   state.vx += (targetVx - state.vx) * blend;
   state.vz += (targetVz - state.vz) * blend;
 
-  // Pulo
+  // Pulo com ganho de velocidade (mini-bunnyhop fluido!)
   if (input.jump && state.grounded) {
     state.vy = cfg.JUMP_SPEED;
     state.grounded = false;
+    const boost = cfg.JUMP_SPEED_BOOST ?? 1.18;
+    const curSpd = Math.hypot(state.vx, state.vz);
+    if (wishLen > 0) {
+      const boosted = Math.min(maxSpeed * 1.42, Math.max(curSpd * boost, maxSpeed * boost));
+      state.vx = wishX * boosted;
+      state.vz = wishZ * boosted;
+    } else if (curSpd > 0.5) {
+      const boosted = Math.min(maxSpeed * 1.42, curSpd * boost);
+      state.vx = (state.vx / curSpd) * boosted;
+      state.vz = (state.vz / curSpd) * boosted;
+    }
   }
 
   // Gravidade

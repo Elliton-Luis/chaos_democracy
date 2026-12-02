@@ -464,6 +464,42 @@ function createSnowWallCanvas() {
   return c;
 }
 
+// Chão de gelo brilhante azulado com rachaduras sutis (Lago Congelado)
+function createIceFloorCanvas() {
+  const s = 128;
+  const c = createCanvas(s, s);
+  const ctx = c.getContext('2d');
+  const rand = mulberry32(911);
+
+  ctx.fillStyle = '#9fd3f0';
+  ctx.fillRect(0, 0, s, s);
+
+  // Faixas brilhantes de reflexo no gelo
+  ctx.fillStyle = 'rgba(235, 248, 255, 0.42)';
+  for (let i = 0; i < 6; i++) {
+    const x = Math.floor(rand() * s);
+    ctx.fillRect(x, 0, 10 + Math.floor(rand() * 14), s);
+  }
+  // Rachaduras sutis e manchas azul-profundo
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 8; i++) {
+    const x1 = Math.floor(rand() * s);
+    const y1 = Math.floor(rand() * s);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x1 + (rand() - 0.5) * 40, y1 + (rand() - 0.5) * 40);
+    ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(92, 162, 209, 0.25)';
+  for (let i = 0; i < 20; i++) {
+    ctx.fillRect(Math.floor(rand() * s), Math.floor(rand() * s), 12, 8);
+  }
+
+  addGrain(ctx, s, s, 912, 8);
+  return c;
+}
+
 export function createArenaTextureSet() {
   if (typeof document === 'undefined') {
     return {
@@ -480,6 +516,7 @@ export function createArenaTextureSet() {
       sandstoneWall: null,
       snowGround: null,
       snowWall: null,
+      iceFloor: null,
     };
   }
 
@@ -497,6 +534,7 @@ export function createArenaTextureSet() {
     sandstoneWall: configureRetroTexture(createSandstoneWallCanvas(), 1, 1),
     snowGround: configureRetroTexture(createSnowGroundCanvas(), 16, 16),
     snowWall: configureRetroTexture(createSnowWallCanvas(), 1, 1),
+    iceFloor: configureRetroTexture(createIceFloorCanvas(), 16, 16),
   };
 }
 
@@ -1255,6 +1293,27 @@ export function createMapPreviewDataURL(mapId) {
     ctx.fillRect(58, 30, 44, 8);
     ctx.fillRect(62, 38, 5, 18);
     ctx.fillRect(93, 38, 5, 18);
+  } else if (mapId === 'ice_rink') {
+    const grad = ctx.createLinearGradient(0, 0, 0, 50);
+    grad.addColorStop(0, '#78bce8');
+    grad.addColorStop(1, '#dcf0fc');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, 50);
+    // Lago congelado brilhante
+    ctx.fillStyle = '#92cdf0';
+    ctx.fillRect(0, 50, w, 30);
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.fillRect(20, 54, 42, 4);
+    ctx.fillRect(92, 64, 52, 4);
+    // Pavilhão central e cabanas de madeira
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(62, 34, 36, 18);
+    ctx.fillStyle = '#854d27';
+    ctx.fillRect(14, 38, 26, 16);
+    ctx.fillRect(120, 38, 26, 16);
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(12, 35, 30, 4);
+    ctx.fillRect(118, 35, 30, 4);
   } else {
     // snow_fort
     const grad = ctx.createLinearGradient(0, 0, 0, 50);

@@ -22,10 +22,11 @@ export const NETWORK = {
 
 export const PLAYER = {
   MAX_HEALTH: 100,
-  MOVE_SPEED: 6, // m/s
+  MOVE_SPEED: 7.4, // m/s (mais rápido e ágil!)
   SPRINT_MULTIPLIER: 1.42, // correr (Shift)
   CROUCH_MULTIPLIER: 0.55, // agachar (Z toggle)
-  JUMP_SPEED: 7.5, // m/s
+  JUMP_SPEED: 7.9, // m/s
+  JUMP_SPEED_BOOST: 1.18, // ganho de velocidade ao pular!
   GRAVITY: 20, // m/s²
   HEIGHT: 1.8, // m
   DIAMETER: 0.6, // m
@@ -38,7 +39,7 @@ export const PLAYER = {
   LOADOUT_WINDOW_TIME: 10.0, // tempo para escolher armas no menu (M)
   MOUSE_SENSITIVITY: 0.0022,
   GROUND_ACCEL: 16,
-  AIR_ACCEL: 4,
+  AIR_ACCEL: 5.5,
 };
 
 export const GRAPHICS_PRESETS = {
@@ -1691,6 +1692,75 @@ export const MAPS = {
     ],
   },
 
+  ice_rink: {
+    id: 'ice_rink',
+    name: 'Lago Congelado',
+    summary: '76×76 · Chão de gelo escorregadio (tudo desliza!)',
+    size: 76,
+    wallHeight: 5.8,
+    wallThickness: 1.2,
+    skyColor: 0xaad4f5,
+    fogColor: 0xcce8fa,
+    floorMat: 'ice',
+    perimeterMat: 'snowWall',
+    icePhysics: true,
+    groundFriction: 0.17,
+    obstacles: [
+      // Ilha/pavilhão central elevado de concreto/gelo (y = 2.6m) com parapeitos vazados
+      { x: 0, y: 1.3, z: 0, w: 10, h: 2.6, d: 10, mat: 'concrete' },
+      ...makeHoledWall({ x: 0, yBase: 2.6, z: -4.7, length: 9.4, height: 1.9, thickness: 0.45, axis: 'x', holeWidth: 3.0, holeBottom: 1.0, holeTop: 1.9, mat: 'concrete' }),
+      ...makeHoledWall({ x: 0, yBase: 2.6, z: 4.7, length: 9.4, height: 1.9, thickness: 0.45, axis: 'x', holeWidth: 3.0, holeBottom: 1.0, holeTop: 1.9, mat: 'concrete' }),
+
+      // Barreiras de gelo/madeira nas pistas de patinação
+      ...makeHoledWall({ x: -16, yBase: 0, z: 0, length: 12, height: 2.5, thickness: 0.75, axis: 'z', holeWidth: 3.2, holeBottom: 1.0, holeTop: 2.0, mat: 'concrete' }),
+      ...makeHoledWall({ x: 16, yBase: 0, z: 0, length: 12, height: 2.5, thickness: 0.75, axis: 'z', holeWidth: 3.2, holeBottom: 1.0, holeTop: 2.0, mat: 'concrete' }),
+      ...makeHoledWall({ x: 0, yBase: 0, z: -17, length: 13, height: 2.5, thickness: 0.75, axis: 'x', holeWidth: 3.2, holeBottom: 1.0, holeTop: 2.0, mat: 'wood' }),
+      ...makeHoledWall({ x: 0, yBase: 0, z: 17, length: 13, height: 2.5, thickness: 0.75, axis: 'x', holeWidth: 3.2, holeBottom: 1.0, holeTop: 2.0, mat: 'wood' }),
+
+      // 4 Cabanas de madeira ao redor do lago congelado (entráveis)
+      ...makeShack({ x: -26, z: -24, w: 9.0, d: 8.0, wallMat: 'wood', roofMat: 'rust', doors: ['+x', '+z'], windows: ['-z'] }),
+      ...makeShack({ x: 26, z: -24, w: 9.0, d: 8.0, wallMat: 'wood', roofMat: 'rust', doors: ['-x', '+z'], windows: ['-z'] }),
+      ...makeShack({ x: -26, z: 24, w: 9.0, d: 8.0, wallMat: 'wood', roofMat: 'rust', doors: ['+x', '-z'], windows: ['+z'] }),
+      ...makeShack({ x: 26, z: 24, w: 9.0, d: 8.0, wallMat: 'wood', roofMat: 'rust', doors: ['-x', '-z'], windows: ['+z'] }),
+
+      // Blocos de cobertura deslizando ao redor da pista
+      { x: -10, y: 0.85, z: -10, w: 2.4, h: 1.7, d: 2.4, mat: 'crate' },
+      { x: 10, y: 0.85, z: -10, w: 2.4, h: 1.7, d: 2.4, mat: 'crate' },
+      { x: -10, y: 0.85, z: 10, w: 2.4, h: 1.7, d: 2.4, mat: 'crate' },
+      { x: 10, y: 0.85, z: 10, w: 2.4, h: 1.7, d: 2.4, mat: 'crate' },
+      { x: -27, y: 0.8, z: 0, w: 2.4, h: 1.6, d: 4.0, mat: 'wood' },
+      { x: 27, y: 0.8, z: 0, w: 2.4, h: 1.6, d: 4.0, mat: 'wood' },
+
+      // Passagem discreta
+      { x: 0, y: 1.6, z: -34.2, w: 5.4, h: 3.2, d: 0.55, mat: 'concrete', noCollision: true },
+      { x: -2.9, y: 1.6, z: -36.2, w: 0.55, h: 3.2, d: 4.0, mat: 'concrete' },
+      { x: 2.9, y: 1.6, z: -36.2, w: 0.55, h: 3.2, d: 4.0, mat: 'concrete' },
+    ],
+    ramps: [
+      { minX: -12.5, maxX: -5.0, minZ: -2.4, maxZ: 2.4, yLow: 0, yHigh: 2.6, dir: '+x', mat: 'wood' },
+      { minX: 5.0, maxX: 12.5, minZ: -2.4, maxZ: 2.4, yLow: 0, yHigh: 2.6, dir: '-x', mat: 'wood' },
+    ],
+    trees: [
+      { x: -34, z: -10, scale: 1.15 },
+      { x: 34, z: -10, scale: 1.15 },
+      { x: -34, z: 10, scale: 1.1 },
+      { x: 34, z: 10, scale: 1.1 },
+      { x: -14, z: -32, scale: 1.05 },
+      { x: 14, z: -32, scale: 1.05 },
+      { x: -14, z: 32, scale: 1.05 },
+      { x: 14, z: 32, scale: 1.05 },
+    ],
+    secretPortals: [
+      { ax: -26.0, ay: 0, az: -25.2, bx: 26.0, by: 0, bz: 25.2, radius: 0.95 },
+    ],
+    spawns: [
+      { x: 0, y: 0, z: 31, yaw: 0 },
+      { x: 0, y: 0, z: -29, yaw: Math.PI },
+      { x: -32, y: 0, z: 0, yaw: -Math.PI / 2 },
+      { x: 32, y: 0, z: 0, yaw: Math.PI / 2 },
+    ],
+  },
+
   shooting_range: {
     id: 'shooting_range',
     name: 'Estande de Tiro (Teste)',
@@ -1722,7 +1792,7 @@ export const MAPS = {
   },
 };
 
-export const PLAYABLE_MAP_IDS = ['arena_01', 'forest_camp', 'desert_town', 'cargo_dock', 'snow_fort'];
+export const PLAYABLE_MAP_IDS = ['arena_01', 'forest_camp', 'desert_town', 'cargo_dock', 'snow_fort', 'ice_rink'];
 
 export const MATCH = {
   DEFAULT_MAP: 'arena_01',

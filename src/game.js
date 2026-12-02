@@ -1778,10 +1778,11 @@ export class Game {
       ragdollPower = 1.5;
     }
 
+    const isIce = Boolean(this.mapData?.icePhysics);
     if (victim.id !== this.localPlayer?.id) {
-      victim.startRagdoll(pushDir, ragdollPower);
+      victim.startRagdoll(pushDir, ragdollPower, isIce);
     } else {
-      this._spawnLocalDeathRagdoll(victim, pushDir, ragdollPower);
+      this._spawnLocalDeathRagdoll(victim, pushDir, ragdollPower, isIce);
     }
 
     if (
@@ -2039,7 +2040,15 @@ export class Game {
       local.crouching = Boolean(moveInput.crouch);
       const targetEye = local.crouching ? PLAYER.CROUCH_EYE_HEIGHT : PLAYER.EYE_HEIGHT;
       local.currentEyeHeight += (targetEye - local.currentEyeHeight) * Math.min(1, dt * 14);
-      stepPlayerPhysics(local, moveInput, this.world.getColliders(), dt, PLAYER, this.world.getRamps());
+      stepPlayerPhysics(
+        local,
+        moveInput,
+        this.world.getColliders(),
+        dt,
+        PLAYER,
+        this.world.getRamps(),
+        { friction: this.mapData?.groundFriction ?? 1.0 }
+      );
 
       // Passagens subterrâneas / alçapões secretos no chão
       if (this._secretPortalCooldown > 0) {
@@ -2840,7 +2849,7 @@ export class Game {
     }
   }
 
-  _spawnLocalDeathRagdoll(local, pushDir, power) {
+  _spawnLocalDeathRagdoll(local, pushDir, power, isIce = false) {
     this._clearLocalDeathRagdoll();
     const clone = new Player({
       id: 'local-ragdoll',
@@ -2854,7 +2863,7 @@ export class Game {
     clone.y = local.y;
     clone.z = local.z;
     clone.yaw = local.yaw;
-    clone.startRagdoll(pushDir, power);
+    clone.startRagdoll(pushDir, power, isIce);
     this.scene.add(clone.meshGroup);
     this._localDeathRagdoll = clone;
   }

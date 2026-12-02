@@ -652,7 +652,7 @@ export class Player {
     }
   }
 
-  startRagdoll(dir = { x: 0, z: 1 }, power = 1.0) {
+  startRagdoll(dir = { x: 0, z: 1 }, power = 1.0, isIce = false) {
     if (!this.meshGroup) return;
     const len = Math.hypot(dir.x || 0, dir.z || 0) || 1;
     const nx = (dir.x || 0) / len;
@@ -687,6 +687,7 @@ export class Player {
       vrz: (Math.random() - 0.5) * 8.5,
       targetRx: fallBack * (Math.PI / 2 - 0.06),
       bounces: 0,
+      isIce: Boolean(isIce),
       limbs: {
         head: makeLimb(0.95),
         leftArm: makeLimb(1.85),
@@ -728,7 +729,8 @@ export class Player {
         r.vrz *= 0.65;
       } else {
         r.vy = 0;
-        const groundDrag = Math.max(0, 1 - dt * 6.5);
+        const dragRate = r.isIce ? 1.05 : 6.5;
+        const groundDrag = Math.max(0, 1 - dt * dragRate);
         r.vx *= groundDrag;
         r.vz *= groundDrag;
         r.vry *= groundDrag;
