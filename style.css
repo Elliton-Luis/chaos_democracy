@@ -759,6 +759,86 @@ input[type="range"] {
   width: fit-content;
 }
 
+.hud-top-center {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(16, 20, 25, 0.82);
+  border: 1px solid #475569;
+  padding: 5px 10px;
+  pointer-events: none;
+}
+
+.online-heads {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.online-head {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  border: 2px solid #64748b;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+  overflow: hidden;
+  image-rendering: pixelated;
+}
+
+.online-head.is-local {
+  box-shadow: 0 0 6px rgba(245, 158, 11, 0.75);
+}
+
+.online-head .head-hair {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 6px;
+}
+
+.online-head .head-eyes {
+  position: absolute;
+  top: 9px;
+  left: 4px;
+  width: 3px;
+  height: 3px;
+  background: #111827;
+  box-shadow: 7px 0 0 #111827;
+}
+
+.online-head.is-dead {
+  filter: grayscale(0.9) brightness(0.55);
+  opacity: 0.75;
+}
+
+.online-head.is-dead::after {
+  content: '✕';
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 900;
+  color: #ef4444;
+  text-shadow: 0 1px 2px #000;
+}
+
+.online-count {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  color: #e2e8f0;
+  border-left: 1px solid #475569;
+  padding-left: 8px;
+  white-space: nowrap;
+}
+
 .hud-top-right {
   position: absolute;
   top: 14px;
@@ -1020,7 +1100,7 @@ input[type="range"] {
 
 .scoreboard-box {
   width: 100%;
-  max-width: 440px;
+  max-width: 520px;
   background: rgba(20, 23, 26, 0.94);
   border: 2px solid #596066;
   padding: 18px;

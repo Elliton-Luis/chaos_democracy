@@ -1,7 +1,7 @@
 // Controle de Menu, HUD retrô, sprite 2.5D da arma em 1ª pessoa, Configurações e Diagnóstico F3.
 // Inclui cache de valores para evitar atualizações redundantes de DOM.
 
-import { WEAPONS, WEAPON_CATEGORIES } from './config.js';
+import { SKINS, WEAPONS, WEAPON_CATEGORIES } from './config.js';
 import { createWeaponIconDataURL, createWeaponSpriteDataURL } from './textures.js';
 
 export class UI {
@@ -54,6 +54,8 @@ export class UI {
       hudNetStatus: document.getElementById('hud-net-status'),
       hudSpawnShield: document.getElementById('hud-spawn-shield'),
       hudLoadoutHint: document.getElementById('hud-loadout-hint'),
+      onlineHeads: document.getElementById('hud-online-heads'),
+      onlineCount: document.getElementById('hud-online-count'),
       killFeed: document.getElementById('kill-feed'),
       hitmarker: document.getElementById('hitmarker'),
       critIndicator: document.getElementById('crit-indicator'),
@@ -712,7 +714,15 @@ export class UI {
   }
 
   updateScoreboard(players, localId) {
-    const sorted = [...players].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
+    const list = [...players];
+    this.updateOnlinePlayers(list, localId);
+
+    const sorted = list.sort(
+      (a, b) =>
+        b.kills - a.kills ||
+        (b.damageDealt || 0) - (a.damageDealt || 0) ||
+        a.deaths - b.deaths
+    );
     this.el.scoreboardBody.innerHTML = '';
 
     for (const p of sorted) {
@@ -725,12 +735,49 @@ export class UI {
       const tdKills = document.createElement('td');
       tdKills.textContent = p.kills;
 
+      const tdDamage = document.createElement('td');
+      tdDamage.textContent = Math.round(p.damageDealt || 0);
+
       const tdDeaths = document.createElement('td');
       tdDeaths.textContent = p.deaths;
 
-      tr.append(tdName, tdKills, tdDeaths);
+      tr.append(tdName, tdKills, tdDamage, tdDeaths);
       this.el.scoreboardBody.appendChild(tr);
     }
+  }
+
+  updateOnlinePlayers(players, localId) {
+    if (!this.el.onlineHeads || !this.el.onlineCount) return;
+    const list = [...players];
+    this.el.onlineHeads.innerHTML = '';
+
+    for (const p of list) {
+      const skin = SKINS[p.skinId] || SKINS.urbano;
+      const toHex = (c) => `#${(c >>> 0).toString(16).padStart(6, '0')}`;
+      const skinHex = toHex(skin.skinTone);
+      const topHex = toHex(skin.hasCap ? skin.capColor : skin.hairColor);
+      const accentHex = skin.previewColor || '#64748b';
+
+      const head = document.createElement('div');
+      head.className = 'online-head';
+      if (p.id === localId) head.classList.add('is-local');
+      if (!p.alive) head.classList.add('is-dead');
+      head.title = p.id === localId ? `${p.name} (você)` : p.name;
+      head.style.backgroundColor = skinHex;
+      head.style.borderColor = p.id === localId ? '#f59e0b' : accentHex;
+
+      const hair = document.createElement('span');
+      hair.className = 'head-hair';
+      hair.style.backgroundColor = topHex;
+
+      const eyes = document.createElement('span');
+      eyes.className = 'head-eyes';
+
+      head.append(hair, eyes);
+      this.el.onlineHeads.appendChild(head);
+    }
+
+    this.el.onlineCount.textContent = `${list.length} ONLINE`;
   }
 
   _copyText(text, targetEl, feedback) {

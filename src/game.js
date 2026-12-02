@@ -542,6 +542,7 @@ export class Game {
     spawnIndex,
     kills = 0,
     deaths = 0,
+    damageDealt = 0,
     health = PLAYER.MAX_HEALTH,
     alive = true,
   }) {
@@ -559,6 +560,7 @@ export class Game {
     remote.health = health;
     remote.kills = kills;
     remote.deaths = deaths;
+    remote.damageDealt = damageDealt;
     remote.setAlive(alive);
 
     this.scene.add(remote.meshGroup);
@@ -634,6 +636,7 @@ export class Game {
           spawnIndex: p.spawnIndex,
           kills: p.kills,
           deaths: p.deaths,
+          damageDealt: p.damageDealt || 0,
           health: p.health,
           alive: p.alive,
           ...p.getStateSnapshot(),
@@ -657,6 +660,7 @@ export class Game {
               spawnIndex: remote.spawnIndex,
               kills: 0,
               deaths: 0,
+              damageDealt: 0,
               health: remote.health,
               alive: true,
             },
@@ -1012,7 +1016,12 @@ export class Game {
       return;
     }
 
+    const prevHealth = victim.health;
     victim.health = Math.max(0, victim.health - damage);
+    const actualDamage = Math.round(prevHealth - victim.health);
+    if (attackerId !== victimId && actualDamage > 0) {
+      attacker.damageDealt = (attacker.damageDealt || 0) + actualDamage;
+    }
 
     const resolvedWeaponId = weaponId || attacker.weaponId || '';
     const resolvedWeaponName = weaponNameOverride || WEAPONS[resolvedWeaponId]?.name || 'Arma';
@@ -1023,6 +1032,7 @@ export class Game {
       victimId,
       damage,
       health: victim.health,
+      attackerDamageDealt: attacker.damageDealt || 0,
       isHead,
       weaponId: resolvedWeaponId,
       weaponName: resolvedWeaponName,
@@ -1059,6 +1069,12 @@ export class Game {
     const victim = this.players.get(msg.victimId);
     if (!victim) return;
     victim.health = msg.health;
+
+    const attacker = this.players.get(msg.attackerId);
+    if (attacker && msg.attackerDamageDealt !== undefined) {
+      attacker.damageDealt = msg.attackerDamageDealt;
+    }
+    this._refreshScoreboard();
 
     if (msg.attackerId === this.localPlayer?.id && msg.victimId !== this.localPlayer?.id) {
       this.ui.showHitmarker(Boolean(msg.isHead));
@@ -1130,6 +1146,7 @@ export class Game {
     player.spawnAt(msg.spawn);
     player.setAlive(true);
     this.interpolator.clearPlayer(player.id);
+    this._refreshScoreboard();
 
     if (player.id === this.localPlayer?.id) {
       this._deathCamRise = 0;
