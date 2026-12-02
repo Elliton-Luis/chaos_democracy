@@ -1740,6 +1740,33 @@ export class Game {
       });
     }
 
+    // Detecção de corte ou amasso em paredes / obstáculos / chão
+    let wallImpact = null;
+    const markType = cfg.id === 'sledgehammer' ? 'dent' : cfg.id === 'spear' ? 'pierce' : 'slash';
+    if (isSkill && skill.type === 'ground_slam') {
+      wallImpact = {
+        point: { x: local.x, y: local.y + 0.02, z: local.z },
+        normal: { x: 0, y: 1, z: 0 },
+        markType: 'dent',
+      };
+      this.world.addMeleeMark(wallImpact.point, wallImpact.normal, 'dent');
+    } else if (hits.length === 0) {
+      const wallRay = new THREE.Raycaster(origin, _shotDir, 0.05, maxRange);
+      const wallHits = wallRay.intersectObjects(this.world.getSolidMeshes(), false);
+      if (wallHits.length > 0 && wallHits[0].face) {
+        const normalMat = new THREE.Matrix3().getNormalMatrix(wallHits[0].object.matrixWorld);
+        const wNorm = wallHits[0].face.normal.clone().applyMatrix3(normalMat).normalize();
+        wallImpact = {
+          point: { x: wallHits[0].point.x, y: wallHits[0].point.y, z: wallHits[0].point.z },
+          normal: { x: wNorm.x, y: wNorm.y, z: wNorm.z },
+          markType,
+        };
+        this.world.addMeleeMark(wallImpact.point, wallImpact.normal, markType);
+        this.world.addImpactSparks(wallImpact.point, wallImpact.normal, 0xfde047, markType === 'dent' ? 8 : 4);
+        this.audio.playMeleeHit(isHeavy || isSkill);
+      }
+    }
+
     if (hits.length > 0) {
       this.audio.playMeleeHit(isHeavy || isSkill);
       for (const h of hits) {
@@ -1755,6 +1782,7 @@ export class Game {
       origin: { x: origin.x, y: origin.y, z: origin.z },
       dir: { x: _shotDir.x, y: _shotDir.y, z: _shotDir.z },
       hits,
+      wallImpact,
     };
     this.net.broadcastEvent(meleeMsg);
 
@@ -1822,6 +1850,11 @@ export class Game {
       this._spawnMeleeSkillVfx(attacker, cfg, msg.origin, msg.dir);
     } else {
       this.audio.playMeleeSwing(cfg.swingType === 'heavy');
+    }
+
+    if (msg.wallImpact) {
+      this.world.addMeleeMark(msg.wallImpact.point, msg.wallImpact.normal, msg.wallImpact.markType);
+      this.world.addImpactSparks(msg.wallImpact.point, msg.wallImpact.normal, 0xfde047, 4);
     }
 
     if (this.isHost) {

@@ -247,6 +247,59 @@ export class World {
     this.holeMesh.instanceMatrix.needsUpdate = true;
     this.scene.add(this.holeMesh);
 
+    // 2b. Pool de Marcas de Armas Brancas: Cortes (lâminas) e Amassos (marreta) — somem em 10s
+    const slashCount = 48;
+    const slashGeo = new THREE.PlaneGeometry(0.68, 0.048);
+    const slashMat = new THREE.MeshBasicMaterial({
+      color: 0x0b0d10,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    });
+    this.slashMesh = new THREE.InstancedMesh(slashGeo, slashMat, slashCount);
+    this.slashMesh.frustumCulled = false;
+    this.slashMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.slashSlots = [];
+    for (let i = 0; i < slashCount; i++) {
+      this.slashMesh.setMatrixAt(i, _hiddenMat);
+      this.slashSlots.push({
+        active: false,
+        age: 0,
+        lifetime: EFFECTS.BULLET_HOLE_LIFETIME,
+        px: 0, py: 0, pz: 0,
+        quat: new THREE.Quaternion(),
+        sx: 1, sy: 1,
+      });
+    }
+    this.slashCursor = 0;
+    this.slashMesh.instanceMatrix.needsUpdate = true;
+    this.scene.add(this.slashMesh);
+
+    const dentCount = 32;
+    const dentGeo = new THREE.CircleGeometry(0.24, 7);
+    const dentMat = new THREE.MeshBasicMaterial({
+      color: 0x16191d,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    });
+    this.dentMesh = new THREE.InstancedMesh(dentGeo, dentMat, dentCount);
+    this.dentMesh.frustumCulled = false;
+    this.dentMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.dentSlots = [];
+    for (let i = 0; i < dentCount; i++) {
+      this.dentMesh.setMatrixAt(i, _hiddenMat);
+      this.dentSlots.push({
+        active: false,
+        age: 0,
+        lifetime: EFFECTS.BULLET_HOLE_LIFETIME,
+        px: 0, py: 0, pz: 0,
+        quat: new THREE.Quaternion(),
+        baseScale: 1,
+      });
+    }
+    this.dentCursor = 0;
+    this.dentMesh.instanceMatrix.needsUpdate = true;
+    this.scene.add(this.dentMesh);
+
     // 3. Pool de Faíscas de Impacto (InstancedMesh — 1 draw call)
     const sparkCount = EFFECTS.SPARK_POOL_SIZE;
     const sparkGeo = new THREE.BoxGeometry(0.045, 0.045, 0.045);
@@ -409,6 +462,57 @@ export class World {
     _mat.compose(_pos, slot.quat, _scale);
     this.holeMesh.setMatrixAt(idx, _mat);
     this.holeMesh.instanceMatrix.needsUpdate = true;
+  }
+
+  addMeleeMark(point, normal, markType = 'slash', lifetime = EFFECTS.BULLET_HOLE_LIFETIME) {
+    if (!point || !normal) return;
+    _normal.set(normal.x, normal.y, normal.z).normalize();
+
+    if (markType === 'dent') {
+      const idx = this.dentCursor;
+      this.dentCursor = (this.dentCursor + 1) % this.dentSlots.length;
+      const slot = this.dentSlots[idx];
+      slot.active = true;
+      slot.age = 0;
+      slot.lifetime = lifetime;
+      slot.baseScale = 0.85 + Math.random() * 0.45;
+      slot.px = point.x + _normal.x * 0.01;
+      slot.py = point.y + _normal.y * 0.01;
+      slot.pz = point.z + _normal.z * 0.01;
+      slot.quat.setFromUnitVectors(_zAxis, _normal);
+
+      _pos.set(slot.px, slot.py, slot.pz);
+      _scale.setScalar(slot.baseScale);
+      _mat.compose(_pos, slot.quat, _scale);
+      this.dentMesh.setMatrixAt(idx, _mat);
+      this.dentMesh.instanceMatrix.needsUpdate = true;
+      return;
+    }
+
+    // Corte de lâmina (slash) ou perfuração de lança (pierce)
+    const idx = this.slashCursor;
+    this.slashCursor = (this.slashCursor + 1) % this.slashSlots.length;
+    const slot = this.slashSlots[idx];
+    slot.active = true;
+    slot.age = 0;
+    slot.lifetime = lifetime;
+    slot.sx = markType === 'pierce' ? 0.28 : 0.75 + Math.random() * 0.45;
+    slot.sy = markType === 'pierce' ? 1.8 : 0.9 + Math.random() * 0.35;
+    slot.px = point.x + _normal.x * 0.01;
+    slot.py = point.y + _normal.y * 0.01;
+    slot.pz = point.z + _normal.z * 0.01;
+
+    slot.quat.setFromUnitVectors(_zAxis, _normal);
+    // Inclinação diagonal natural para cortes de espada/faca/machado/foice
+    const rollAngle = markType === 'pierce' ? 0 : (Math.random() > 0.5 ? 0.55 : -0.55) + (Math.random() - 0.5) * 0.35;
+    _quat.setFromAxisAngle(_zAxis, rollAngle);
+    slot.quat.multiply(_quat);
+
+    _pos.set(slot.px, slot.py, slot.pz);
+    _scale.set(slot.sx, slot.sy, 1);
+    _mat.compose(_pos, slot.quat, _scale);
+    this.slashMesh.setMatrixAt(idx, _mat);
+    this.slashMesh.instanceMatrix.needsUpdate = true;
   }
 
   addImpactSparks(point, normal = null, colorHex = 0xfde047, count = 3) {
@@ -933,6 +1037,52 @@ export class World {
       this.holeMesh.instanceMatrix.needsUpdate = true;
     }
 
+    // Atualiza marcas de cortes de armas brancas (somem em 10s)
+    let slashDirty = false;
+    for (let i = 0; i < this.slashSlots.length; i++) {
+      const s = this.slashSlots[i];
+      if (!s.active) continue;
+      s.age += dt;
+      if (s.age >= s.lifetime) {
+        s.active = false;
+        this.slashMesh.setMatrixAt(i, _hiddenMat);
+        slashDirty = true;
+      } else if (s.age > s.lifetime - 1.5) {
+        const fade = Math.max(0, (s.lifetime - s.age) / 1.5);
+        _pos.set(s.px, s.py, s.pz);
+        _scale.set(s.sx * fade, s.sy * fade, 1);
+        _mat.compose(_pos, s.quat, _scale);
+        this.slashMesh.setMatrixAt(i, _mat);
+        slashDirty = true;
+      }
+    }
+    if (slashDirty) {
+      this.slashMesh.instanceMatrix.needsUpdate = true;
+    }
+
+    // Atualiza marcas de amassos da marreta (somem em 10s)
+    let dentDirty = false;
+    for (let i = 0; i < this.dentSlots.length; i++) {
+      const d = this.dentSlots[i];
+      if (!d.active) continue;
+      d.age += dt;
+      if (d.age >= d.lifetime) {
+        d.active = false;
+        this.dentMesh.setMatrixAt(i, _hiddenMat);
+        dentDirty = true;
+      } else if (d.age > d.lifetime - 1.5) {
+        const fade = Math.max(0, (d.lifetime - d.age) / 1.5);
+        _pos.set(d.px, d.py, d.pz);
+        _scale.setScalar(d.baseScale * fade);
+        _mat.compose(_pos, d.quat, _scale);
+        this.dentMesh.setMatrixAt(i, _mat);
+        dentDirty = true;
+      }
+    }
+    if (dentDirty) {
+      this.dentMesh.instanceMatrix.needsUpdate = true;
+    }
+
     // Atualiza faíscas de impacto
     let sparksDirty = false;
     for (let i = 0; i < this.sparkSlots.length; i++) {
@@ -1026,6 +1176,8 @@ export class World {
     }
     this.scene.remove(this.tracerMesh);
     this.scene.remove(this.holeMesh);
+    this.scene.remove(this.slashMesh);
+    this.scene.remove(this.dentMesh);
     this.scene.remove(this.sparkMesh);
     for (const s of this.smokeSlots) {
       this.scene.remove(s.sprite);
@@ -1047,6 +1199,10 @@ export class World {
     this.tracerMesh.material.dispose();
     this.holeMesh.geometry.dispose();
     this.holeMesh.material.dispose();
+    this.slashMesh.geometry.dispose();
+    this.slashMesh.material.dispose();
+    this.dentMesh.geometry.dispose();
+    this.dentMesh.material.dispose();
     this.sparkMesh.geometry.dispose();
     this.sparkMesh.material.dispose();
   }
