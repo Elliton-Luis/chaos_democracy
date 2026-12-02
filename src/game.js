@@ -135,6 +135,7 @@ export class Game {
     this._previewPitch = 0.08;
     this._previewDist = 3.2;
     this._previewAutoSpin = false;
+    this._localDeathRagdoll = null;
 
     // Animação da arma em primeira pessoa, mira (ADS/Scope), tremor de tela e câmera de morte
     this._cameraKick = 0;
@@ -219,6 +220,7 @@ export class Game {
       onPreviewRotate: (dYaw, dPitch) => {
         if (!this._previewPlayer) return;
         this._previewAutoSpin = false;
+    this._localDeathRagdoll = null;
         this._previewYaw += dYaw;
         this._previewPitch = Math.max(-0.35, Math.min(0.45, this._previewPitch + dPitch));
         this._previewPlayer.meshGroup.rotation.y = this._previewYaw;
@@ -463,6 +465,7 @@ export class Game {
     this._previewPitch = 0.08;
     this._previewDist = 3.2;
     this._previewAutoSpin = false;
+    this._localDeathRagdoll = null;
 
     this._updatePreviewMannequin(appearance);
     this._resizePreviewRenderer();
@@ -727,6 +730,7 @@ export class Game {
     this._previewPitch = 0.08;
     this._previewDist = 3.2;
     this._previewAutoSpin = false;
+    this._localDeathRagdoll = null;
     this.ui.setFlashBlind(0);
     this.ui.updateGrenadeCooldowns(this._grenadeCooldowns);
 
@@ -967,6 +971,7 @@ export class Game {
     this.ui.setFlashBlind(0);
     this.interpolator.clearAll();
 
+    this._clearLocalDeathRagdoll();
     for (const p of this.players.values()) {
       const spawn = this.world.getSpawnPoint(p.spawnIndex);
       p.spawnAt(spawn);
@@ -1036,6 +1041,7 @@ export class Game {
   }
 
   _clearPlayers() {
+    this._clearLocalDeathRagdoll();
     for (const p of this.players.values()) {
       if (p.meshGroup) this.scene.remove(p.meshGroup);
       if (p.viewmodel) this.camera.remove(p.viewmodel);
@@ -1756,6 +1762,25 @@ export class Game {
     victim.setAlive(false);
     victim.respawnTimer = msg.respawnTime ?? PLAYER.RESPAWN_TIME;
 
+    // Direção e força do empurrão para o ragdoll mole e zuado!
+    const pushDir = attacker && attacker.id !== victim.id
+      ? { x: victim.x - attacker.x, z: victim.z - attacker.z }
+      : { x: Math.sin(victim.yaw), z: Math.cos(victim.yaw) };
+    const wepCfg = WEAPONS[msg.weaponId];
+    let ragdollPower = 1.0;
+    if (msg.isHead) ragdollPower = 1.35;
+    if (wepCfg?.isRocket || msg.weaponName === 'Granada' || msg.weaponName === 'Bomba de Recursão') {
+      ragdollPower = 1.85;
+    } else if (msg.weaponId === 'shotgun' || msg.weaponId === 'sledgehammer' || msg.weaponId === 'railgun') {
+      ragdollPower = 1.5;
+    }
+
+    if (victim.id !== this.localPlayer?.id) {
+      victim.startRagdoll(pushDir, ragdollPower);
+    } else {
+      this._spawnLocalDeathRagdoll(victim, pushDir, ragdollPower);
+    }
+
     if (
       attacker &&
       attacker.id === this.localPlayer?.id &&
@@ -1797,6 +1822,7 @@ export class Game {
     this._refreshScoreboard();
 
     if (player.id === this.localPlayer?.id) {
+      this._clearLocalDeathRagdoll();
       this._deathCamRise = 0;
       this._loadoutTimer = PLAYER.LOADOUT_WINDOW_TIME;
       this.weapon.reset();
@@ -2724,7 +2750,36 @@ export class Game {
     }
   }
 
+  _spawnLocalDeathRagdoll(local, pushDir, power) {
+    this._clearLocalDeathRagdoll();
+    const clone = new Player({
+      id: 'local-ragdoll',
+      name: local.name,
+      isLocal: false,
+      skinId: local.skinId,
+      appearance: local.appearance,
+      weaponId: local.weaponId,
+    });
+    clone.x = local.x;
+    clone.y = local.y;
+    clone.z = local.z;
+    clone.yaw = local.yaw;
+    clone.startRagdoll(pushDir, power);
+    this.scene.add(clone.meshGroup);
+    this._localDeathRagdoll = clone;
+  }
+
+  _clearLocalDeathRagdoll() {
+    if (this._localDeathRagdoll?.meshGroup) {
+      this.scene.remove(this._localDeathRagdoll.meshGroup);
+    }
+    this._localDeathRagdoll = null;
+  }
+
   _updateRemotePlayers(nowMs, dt) {
+    if (this._localDeathRagdoll) {
+      this._localDeathRagdoll.updateVisuals(dt, false);
+    }
     const camPos = this.camera.position;
     const colliders = this.world.getColliders();
 

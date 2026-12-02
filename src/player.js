@@ -147,6 +147,8 @@ export class Player {
     this.leftLegPivot = null;
     this.rightLegPivot = null;
     this.leftArmPivot = null;
+    this.headGroup = null;
+    this.ragdoll = null;
     this.viewmodel = null;
     this.viewmodelWeapon = null;
 
@@ -534,6 +536,7 @@ export class Player {
       }
     }
 
+    this.headGroup = headGroup;
     this.meshGroup.add(headGroup);
 
     // Círculo / domo de proteção transparente (visível durante invulnerabilidade de spawn)
@@ -631,12 +634,138 @@ export class Player {
 
   setAlive(alive) {
     this.alive = alive;
-    if (this.meshGroup) {
-      this.meshGroup.visible = alive;
+    if (alive) {
+      this.ragdoll = null;
+      if (this.meshGroup) {
+        this.meshGroup.visible = true;
+        this.meshGroup.rotation.set(0, this.yaw, 0);
+        this.meshGroup.scale.set(1, 1, 1);
+      }
+      for (const limb of [this.headGroup, this.leftArmPivot, this.remoteWeaponPivot, this.leftLegPivot, this.rightLegPivot]) {
+        if (limb) limb.rotation.set(0, 0, 0);
+      }
+    } else if (this.meshGroup && !this.ragdoll) {
+      this.meshGroup.visible = false;
     }
     if (this.viewmodel) {
       this.viewmodel.visible = alive;
     }
+  }
+
+  startRagdoll(dir = { x: 0, z: 1 }, power = 1.0) {
+    if (!this.meshGroup) return;
+    const len = Math.hypot(dir.x || 0, dir.z || 0) || 1;
+    const nx = (dir.x || 0) / len;
+    const nz = (dir.z || 1) / len;
+    const kick = (4.6 + Math.random() * 2.8) * Math.min(2.2, Math.max(0.7, power));
+    const fallBack = Math.random() > 0.35 ? 1 : -1;
+
+    const makeLimb = (maxAng) => ({
+      rx: (Math.random() - 0.5) * 0.6,
+      rz: (Math.random() - 0.5) * 0.6,
+      vx: (Math.random() - 0.5) * 18 * power,
+      vz: (Math.random() - 0.5) * 18 * power,
+      tx: (Math.random() - 0.5) * maxAng * 2,
+      tz: (Math.random() - 0.5) * maxAng * 2,
+    });
+
+    this.ragdoll = {
+      active: true,
+      age: 0,
+      x: this.x,
+      y: this.y + 0.12,
+      z: this.z,
+      floorY: Math.max(0, this.y) + 0.18,
+      vx: nx * kick + (Math.random() - 0.5) * 2.6,
+      vy: (3.2 + Math.random() * 2.4) * Math.min(1.9, power),
+      vz: nz * kick + (Math.random() - 0.5) * 2.6,
+      rx: 0,
+      ry: this.yaw,
+      rz: 0,
+      vrx: fallBack * (6.5 + Math.random() * 5.5),
+      vry: (Math.random() - 0.5) * 9.5,
+      vrz: (Math.random() - 0.5) * 8.5,
+      targetRx: fallBack * (Math.PI / 2 - 0.06),
+      bounces: 0,
+      limbs: {
+        head: makeLimb(0.95),
+        leftArm: makeLimb(1.85),
+        rightArm: makeLimb(1.85),
+        leftLeg: makeLimb(1.45),
+        rightLeg: makeLimb(1.45),
+      },
+    };
+
+    this.meshGroup.visible = true;
+    if (this.nameTag) this.nameTag.visible = false;
+    if (this.shieldMesh) this.shieldMesh.visible = false;
+  }
+
+  _stepRagdoll(dt) {
+    const r = this.ragdoll;
+    if (!r || !r.active || !this.meshGroup) return;
+    r.age += dt;
+
+    // Gravidade e movimento balístico
+    r.vy -= 18.5 * dt;
+    r.x += r.vx * dt;
+    r.y += r.vy * dt;
+    r.z += r.vz * dt;
+
+    // Quique mole e arrasto no chão
+    if (r.y <= r.floorY) {
+      r.y = r.floorY;
+      if (Math.abs(r.vy) > 1.2 && r.bounces < 3) {
+        r.vy = -r.vy * 0.42;
+        r.bounces += 1;
+        // Choque no chão faz os membros chacoalharem igual gelatina!
+        for (const l of Object.values(r.limbs)) {
+          l.vx += (Math.random() - 0.5) * 14;
+          l.vz += (Math.random() - 0.5) * 14;
+        }
+        r.vrx *= 0.65;
+        r.vry += (Math.random() - 0.5) * 5;
+        r.vrz *= 0.65;
+      } else {
+        r.vy = 0;
+        const groundDrag = Math.max(0, 1 - dt * 6.5);
+        r.vx *= groundDrag;
+        r.vz *= groundDrag;
+        r.vry *= groundDrag;
+        r.vrz *= groundDrag;
+        // Acomoda deitado torto no chão
+        r.rx += (r.targetRx - r.rx) * Math.min(1, dt * 8);
+        r.vrx *= 0.7;
+      }
+    } else {
+      r.rx += r.vrx * dt;
+    }
+
+    r.ry += r.vry * dt;
+    r.rz += r.vrz * dt;
+
+    this.meshGroup.position.set(r.x, r.y, r.z);
+    this.meshGroup.rotation.set(r.rx, r.ry, r.rz);
+    this.meshGroup.scale.set(1, 1, 1);
+
+    // Física mole/elástica dos membros (molas bem frouxas para efeito zuado)
+    const stepLimb = (pivot, l, stiffness = 26, damping = 4.2) => {
+      if (!pivot || !l) return;
+      l.vx += (l.tx - l.rx) * stiffness * dt;
+      l.vz += (l.tz - l.rz) * stiffness * dt;
+      const damp = Math.max(0, 1 - damping * dt);
+      l.vx *= damp;
+      l.vz *= damp;
+      l.rx += l.vx * dt;
+      l.rz += l.vz * dt;
+      pivot.rotation.set(l.rx, 0, l.rz);
+    };
+
+    stepLimb(this.headGroup, r.limbs.head, 22, 3.6);
+    stepLimb(this.leftArmPivot, r.limbs.leftArm, 18, 3.2);
+    stepLimb(this.remoteWeaponPivot, r.limbs.rightArm, 18, 3.2);
+    stepLimb(this.leftLegPivot, r.limbs.leftLeg, 20, 3.4);
+    stepLimb(this.rightLegPivot, r.limbs.rightLeg, 20, 3.4);
   }
 
   triggerHitFlash() {
@@ -666,6 +795,10 @@ export class Player {
   }
 
   updateVisuals(dt, isReloading = false, fpAnim = null) {
+    if (this.ragdoll?.active) {
+      this._stepRagdoll(dt);
+      return;
+    }
     if (this.muzzleFlashTimer > 0) {
       this.muzzleFlashTimer -= dt;
       if (this.muzzleFlashTimer <= 0) {
@@ -785,6 +918,7 @@ export class Player {
 
   syncVisuals() {
     if (!this.meshGroup) return;
+    if (this.ragdoll?.active) return;
     this.meshGroup.visible = this.alive;
     this.meshGroup.position.set(this.x, this.y, this.z);
     this.meshGroup.rotation.y = this.yaw;
