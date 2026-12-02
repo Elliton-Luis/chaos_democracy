@@ -914,7 +914,7 @@ export class Game {
 
       // Impacto direto no jogador: HITKILL garantido (120 HP Bazuca / 130 HP RPG)
       if (directHitPlayerId && victim.id === directHitPlayerId) {
-        this._hostProcessHit(attackerId, victim.id, rocket.damage, false, true);
+        this._hostProcessHit(attackerId, victim.id, rocket.damage, false, true, rocket.weaponId);
         continue;
       }
 
@@ -928,7 +928,7 @@ export class Game {
         const selfFactor = victim.id === attackerId ? 0.5 : 1;
         const dmg = Math.round(rocket.damage * falloff * selfFactor);
         if (dmg > 0) {
-          this._hostProcessHit(attackerId, victim.id, dmg, false, true);
+          this._hostProcessHit(attackerId, victim.id, dmg, false, true, rocket.weaponId);
         }
       }
     }
@@ -986,11 +986,11 @@ export class Game {
       }
     }
     for (const [victimId, totalDamage] of damageByVictim.entries()) {
-      this._hostProcessHit(shooterId, victimId, totalDamage, Boolean(headByVictim.get(victimId)));
+      this._hostProcessHit(shooterId, victimId, totalDamage, Boolean(headByVictim.get(victimId)), false, weaponCfg.id);
     }
   }
 
-  _hostProcessHit(attackerId, victimId, damage, isHead = false, allowSelf = false) {
+  _hostProcessHit(attackerId, victimId, damage, isHead = false, allowSelf = false, weaponId = null, weaponNameOverride = null) {
     if (!this.isHost) return;
     if (!allowSelf && attackerId === victimId) return;
     const victim = this.players.get(victimId);
@@ -1014,6 +1014,9 @@ export class Game {
 
     victim.health = Math.max(0, victim.health - damage);
 
+    const resolvedWeaponId = weaponId || attacker.weaponId || '';
+    const resolvedWeaponName = weaponNameOverride || WEAPONS[resolvedWeaponId]?.name || 'Arma';
+
     const damageEvent = {
       type: MSG.DAMAGE,
       attackerId,
@@ -1021,6 +1024,8 @@ export class Game {
       damage,
       health: victim.health,
       isHead,
+      weaponId: resolvedWeaponId,
+      weaponName: resolvedWeaponName,
     };
     this._applyDamageEvent(damageEvent);
     this.net.broadcastEvent(damageEvent);
@@ -1042,6 +1047,8 @@ export class Game {
         victimDeaths: victim.deaths,
         respawnTime: PLAYER.RESPAWN_TIME,
         isHead,
+        weaponId: resolvedWeaponId,
+        weaponName: resolvedWeaponName,
       };
       this._applyDeathEvent(deathEvent);
       this.net.broadcastEvent(deathEvent);
@@ -1067,6 +1074,13 @@ export class Game {
       this.audio.playDamage();
     } else {
       victim.triggerHitFlash();
+      // Faíscas vermelhas visíveis no adversário para deixar claro que o hit acertou!
+      this.world.addImpactSparks(
+        { x: victim.x, y: victim.y + (msg.isHead ? 1.6 : 1.1), z: victim.z },
+        null,
+        0xff2a2a,
+        msg.isHead ? 10 : 5
+      );
     }
   }
 
@@ -1087,7 +1101,8 @@ export class Game {
     victim.setAlive(false);
     victim.respawnTimer = msg.respawnTime ?? PLAYER.RESPAWN_TIME;
 
-    this.ui.addKillFeed(attacker?.name || 'Jogador', victim.name, Boolean(msg.isHead));
+    const weaponName = msg.weaponName || WEAPONS[msg.weaponId]?.name || 'Arma';
+    this.ui.addKillFeed(attacker?.name || 'Jogador', victim.name, Boolean(msg.isHead), weaponName);
     this._refreshScoreboard();
 
     if (victim.id === this.localPlayer?.id) {
@@ -1096,7 +1111,14 @@ export class Game {
       this._deathCamRise = 0;
       this.ui.updateHealth(0, PLAYER.MAX_HEALTH);
       this.ui.setSpawnProtection(false);
-      this.ui.setDeathState(true, attacker?.name || '', victim.respawnTimer);
+      this.ui.setDeathState(
+        true,
+        attacker?.name || '',
+        victim.respawnTimer,
+        weaponName,
+        msg.weaponId || '',
+        Boolean(msg.isHead)
+      );
       this.audio.playDeath();
     }
   }
@@ -1553,7 +1575,7 @@ export class Game {
         const falloff = Math.max(0.2, 1 - (dist / cfg.radius) * 0.8);
         const selfFactor = victim.id === grenade.shooterId ? 0.55 : 1;
         const dmg = Math.round(cfg.damage * falloff * selfFactor);
-        if (dmg > 0) this._hostProcessHit(grenade.shooterId, victim.id, dmg, false, true);
+        if (dmg > 0) this._hostProcessHit(grenade.shooterId, victim.id, dmg, false, true, null, 'Granada');
       }
     }
   }
@@ -1598,7 +1620,7 @@ export class Game {
         const selfFactor = victim.id === shooterId ? 0.5 : 1;
         const finalDmg = Math.round(dmg * selfFactor);
         if (finalDmg > 0) {
-          this._hostProcessHit(shooterId, victim.id, finalDmg, stage.name === 'large' && dist <= cfg.directRadius, true);
+          this._hostProcessHit(shooterId, victim.id, finalDmg, stage.name === 'large' && dist <= cfg.directRadius, true, null, 'Bomba de Recursão');
         }
       }
     }
@@ -1900,7 +1922,7 @@ export class Game {
         isSpecial = true;
       }
 
-      this._hostProcessHit(attackerId, victim.id, dmg, isSpecial);
+      this._hostProcessHit(attackerId, victim.id, dmg, isSpecial, false, cfg.id);
 
       // Foice: Roubo de vida (Lifesteal)
       const healAmount = isSkill ? (skill.lifesteal || 0) : (cfg.lifesteal || 0);

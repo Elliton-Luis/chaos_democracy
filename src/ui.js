@@ -77,6 +77,9 @@ export class UI {
 
       deathOverlay: document.getElementById('death-overlay'),
       deathBy: document.getElementById('death-by'),
+      deathWeaponRow: document.getElementById('death-weapon-row'),
+      deathWeaponImg: document.getElementById('death-weapon-img'),
+      deathWeaponName: document.getElementById('death-weapon-name'),
       respawnCountdown: document.getElementById('respawn-countdown'),
 
       arsenalOverlay: document.getElementById('arsenal-overlay'),
@@ -148,6 +151,7 @@ export class UI {
     this._lastReloadPct = -1;
     this._lastShield = null;
     this._lastUtilText = {};
+    this._killFeedToggle = false;
 
     this._bindSelectors();
 
@@ -634,10 +638,22 @@ export class UI {
     }, 150);
   }
 
-  setDeathState(dead, killerName = '', countdown = 0) {
+  setDeathState(dead, killerName = '', countdown = 0, weaponName = '', weaponId = '', isHead = false) {
     this.el.deathOverlay.classList.toggle('hidden', !dead);
     if (dead) {
-      this.el.deathBy.textContent = killerName ? `Eliminado por ${killerName}` : '';
+      this.el.deathBy.textContent = killerName ? `Eliminado por ${killerName}` : 'Você foi eliminado';
+      if (this.el.deathWeaponRow) {
+        const showWep = Boolean(weaponName);
+        this.el.deathWeaponRow.classList.toggle('hidden', !showWep);
+        if (showWep) {
+          this.el.deathWeaponName.textContent = isHead ? `${weaponName} [HEADSHOT]` : weaponName;
+          const icon = weaponId && WEAPONS[weaponId] ? createWeaponIconDataURL(weaponId) : '';
+          if (this.el.deathWeaponImg) {
+            this.el.deathWeaponImg.style.display = icon ? 'block' : 'none';
+            if (icon) this.el.deathWeaponImg.src = icon;
+          }
+        }
+      }
       this.el.respawnCountdown.textContent = Math.max(0, countdown).toFixed(1);
       this._applyLowHealthVisuals(0, 100, true);
     } else {
@@ -661,17 +677,34 @@ export class UI {
     }, 2800);
   }
 
-  addKillFeed(killerName, victimName, isHead = false) {
+  addKillFeed(killerName, victimName, isHead = false, weaponName = '') {
+    this._killFeedToggle = !this._killFeedToggle;
     const item = document.createElement('div');
-    item.className = 'kill-item';
-    item.textContent = isHead
-      ? `${killerName} [HS] eliminou ${victimName}`
-      : `${killerName} eliminou ${victimName}`;
+    item.className = `kill-item ${this._killFeedToggle ? 'kill-blue' : 'kill-red'}`;
+
+    const killerSpan = document.createElement('strong');
+    killerSpan.textContent = killerName;
+
+    const wepSpan = document.createElement('span');
+    wepSpan.className = 'kill-weapon-tag';
+    wepSpan.textContent = weaponName || 'Arma';
+
+    const victimSpan = document.createElement('span');
+    victimSpan.textContent = victimName;
+
+    item.append(killerSpan, wepSpan);
+    if (isHead) {
+      const hsSpan = document.createElement('span');
+      hsSpan.className = 'kill-hs-tag';
+      hsSpan.textContent = '[HS]';
+      item.append(hsSpan);
+    }
+    item.append(victimSpan);
     this.el.killFeed.prepend(item);
 
     setTimeout(() => {
       item.remove();
-    }, 4500);
+    }, 5500);
   }
 
   setScoreboardVisible(visible) {

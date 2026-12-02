@@ -428,23 +428,40 @@ export class AudioEngine {
   }
 
   playHitmarker(isHead = false) {
+    if (!this.sfxEnabled) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
 
+    // 1. Tick/Dink agudo de confirmação de acerto (metálico forte em headshot!)
     const osc = ctx.createOscillator();
     osc.type = isHead ? 'triangle' : 'sine';
-    osc.frequency.setValueAtTime(isHead ? 2600 : 1800, now);
-    osc.frequency.exponentialRampToValueAtTime(isHead ? 1400 : 900, now + (isHead ? 0.08 : 0.045));
+    osc.frequency.setValueAtTime(isHead ? 2800 : 1900, now);
+    osc.frequency.exponentialRampToValueAtTime(isHead ? 1300 : 950, now + (isHead ? 0.1 : 0.055));
 
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime((isHead ? 0.22 : 0.14) * this.masterVolume, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + (isHead ? 0.09 : 0.05));
+    gain.gain.setValueAtTime((isHead ? 0.32 : 0.22) * this.masterVolume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + (isHead ? 0.11 : 0.06));
 
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(now);
-    osc.stop(now + (isHead ? 0.095 : 0.055));
+    osc.stop(now + (isHead ? 0.12 : 0.065));
+
+    // 2. Impacto seco corporal ("thwack") confirmando que o adversário tomou dano
+    const bodyOsc = ctx.createOscillator();
+    bodyOsc.type = 'sawtooth';
+    bodyOsc.frequency.setValueAtTime(isHead ? 420 : 210, now);
+    bodyOsc.frequency.exponentialRampToValueAtTime(75, now + 0.075);
+
+    const bodyGain = ctx.createGain();
+    bodyGain.gain.setValueAtTime((isHead ? 0.24 : 0.18) * this.masterVolume, now);
+    bodyGain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+
+    bodyOsc.connect(bodyGain);
+    bodyGain.connect(ctx.destination);
+    bodyOsc.start(now);
+    bodyOsc.stop(now + 0.09);
   }
 
   playDamage() {

@@ -9,6 +9,33 @@ function flatMat(color) {
   return new THREE.MeshLambertMaterial({ color, flatShading: true });
 }
 
+function createNameTagSprite(text) {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 48;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = 'rgba(15, 18, 22, 0.72)';
+  ctx.fillRect(12, 6, 232, 36);
+  ctx.strokeStyle = 'rgba(245, 158, 11, 0.85)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(12, 6, 232, 36);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'bold 22px monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(text || 'Jogador').slice(0, 16), 128, 25);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(1.5, 0.28, 1);
+  sprite.position.set(0, 2.15, 0);
+  sprite.renderOrder = 5;
+  return sprite;
+}
+
 const extrudedWeaponMat = new THREE.MeshLambertMaterial({
   vertexColors: true,
   flatShading: true,
@@ -297,6 +324,12 @@ export class Player {
     shieldGroup.visible = false;
     this.shieldMesh = shieldGroup;
     this.meshGroup.add(shieldGroup);
+
+    // Nome do jogador flutuando acima da cabeça (billboard)
+    this.nameTag = createNameTagSprite(this.name);
+    if (this.nameTag) {
+      this.meshGroup.add(this.nameTag);
+    }
   }
 
   _attachRemoteWeapon(weaponId) {
@@ -368,7 +401,7 @@ export class Player {
   }
 
   triggerHitFlash() {
-    this.hitFlashTimer = 0.12;
+    this.hitFlashTimer = 0.2;
   }
 
   triggerRecoil(amount) {
@@ -467,16 +500,21 @@ export class Player {
     if (this.hitFlashTimer > 0) {
       this.hitFlashTimer -= dt;
       const flash = this.hitFlashTimer > 0;
+      // Flash vermelho-vivo bem claro de que o hit acertou o adversário!
       for (const item of this.flashMaterials) {
-        item.mat.color.setHex(flash ? 0xffffff : item.base);
+        item.mat.color.setHex(flash ? 0xff2a2a : item.base);
+      }
+      if (this.meshGroup) {
+        this.meshGroup.rotation.z = flash ? Math.sin(this.hitFlashTimer * 60) * 0.14 : 0;
       }
     } else if (this.spawnProtectionTimer > 0) {
-      // Leve piscar ciano/claro indicando proteção temporária de respawn
+      if (this.meshGroup) this.meshGroup.rotation.z = 0;
       const pulse = Math.floor(performance.now() / 110) % 2 === 0;
       for (const item of this.flashMaterials) {
         item.mat.color.setHex(pulse ? 0x93c5fd : item.base);
       }
     } else if (this.flashMaterials.length > 0 && this.flashMaterials[0].mat.color.getHex() !== this.flashMaterials[0].base) {
+      if (this.meshGroup) this.meshGroup.rotation.z = 0;
       for (const item of this.flashMaterials) {
         item.mat.color.setHex(item.base);
       }
