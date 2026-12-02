@@ -667,50 +667,152 @@ export const GRENADES = {
   },
 };
 
+// Helpers modulares para construir estruturas táticas (paredes com janelas de tiro, escadas e torres)
+function makeHoledWall({ x, yBase = 0, z, length, height = 3.2, thickness = 0.8, axis = 'x', holeWidth = 2.2, holeBottom = 1.15, holeTop = 2.25, mat = 'concrete' }) {
+  const parts = [];
+  const sideLen = Math.max(0.5, (length - holeWidth) / 2);
+  const topH = Math.max(0.3, height - holeTop);
+
+  if (axis === 'x') {
+    // Muro inferior abaixo do buraco
+    parts.push({ x, y: yBase + holeBottom / 2, z, w: holeWidth, h: holeBottom, d: thickness, mat });
+    // Viga superior acima do buraco
+    parts.push({ x, y: yBase + holeTop + topH / 2, z, w: holeWidth, h: topH, d: thickness, mat });
+    // Pilares esquerdo e direito
+    const offset = holeWidth / 2 + sideLen / 2;
+    parts.push({ x: x - offset, y: yBase + height / 2, z, w: sideLen, h: height, d: thickness, mat });
+    parts.push({ x: x + offset, y: yBase + height / 2, z, w: sideLen, h: height, d: thickness, mat });
+  } else {
+    parts.push({ x, y: yBase + holeBottom / 2, z, w: thickness, h: holeBottom, d: holeWidth, mat });
+    parts.push({ x, y: yBase + holeTop + topH / 2, z, w: thickness, h: topH, d: holeWidth, mat });
+    const offset = holeWidth / 2 + sideLen / 2;
+    parts.push({ x, y: yBase + height / 2, z: z - offset, w: thickness, h: height, d: sideLen, mat });
+    parts.push({ x, y: yBase + height / 2, z: z + offset, w: thickness, h: height, d: sideLen, mat });
+  }
+  return parts;
+}
+
+function makeStairs({ x, z, yLow = 0, yHigh = 3.0, width = 2.4, length = 6.0, steps = 10, dir = '+z', mat = 'rust' }) {
+  const parts = [];
+  const stepH = (yHigh - yLow) / steps;
+  const stepRun = length / steps;
+
+  for (let i = 0; i < steps; i++) {
+    const h = (i + 1) * stepH;
+    const cy = yLow + h / 2;
+    if (dir === '+z') {
+      parts.push({ x, y: cy, z: z - length / 2 + (i + 0.5) * stepRun, w: width, h, d: stepRun + 0.04, mat });
+    } else if (dir === '-z') {
+      parts.push({ x, y: cy, z: z + length / 2 - (i + 0.5) * stepRun, w: width, h, d: stepRun + 0.04, mat });
+    } else if (dir === '+x') {
+      parts.push({ x: x - length / 2 + (i + 0.5) * stepRun, y: cy, z, w: stepRun + 0.04, h, d: width, mat });
+    } else {
+      parts.push({ x: x + length / 2 - (i + 0.5) * stepRun, y: cy, z, w: stepRun + 0.04, h, d: width, mat });
+    }
+  }
+  return parts;
+}
+
+function makeTower({ x, z, height = 6.0, size = 6.4, stairDir = '+z' }) {
+  const half = size / 2;
+  const parts = [
+    // 4 pilares de sustentação
+    { x: x - half + 0.45, y: height / 2, z: z - half + 0.45, w: 0.9, h: height, d: 0.9, mat: 'rust' },
+    { x: x + half - 0.45, y: height / 2, z: z - half + 0.45, w: 0.9, h: height, d: 0.9, mat: 'rust' },
+    { x: x - half + 0.45, y: height / 2, z: z + half - 0.45, w: 0.9, h: height, d: 0.9, mat: 'rust' },
+    { x: x + half - 0.45, y: height / 2, z: z + half - 0.45, w: 0.9, h: height, d: 0.9, mat: 'rust' },
+    // Plataforma superior
+    { x, y: height - 0.25, z, w: size, h: 0.5, d: size, mat: 'concrete' },
+  ];
+
+  // Parapeitos com aberturas de tiro nos 3 lados (deixando o lado da escada aberto!)
+  if (stairDir !== '-z') {
+    parts.push(...makeHoledWall({ x, yBase: height, z: z - half + 0.25, length: size, height: 1.9, thickness: 0.4, axis: 'x', holeWidth: 2.6, holeBottom: 1.05, holeTop: 1.9, mat: 'rust' }));
+  }
+  if (stairDir !== '+z') {
+    parts.push(...makeHoledWall({ x, yBase: height, z: z + half - 0.25, length: size, height: 1.9, thickness: 0.4, axis: 'x', holeWidth: 2.6, holeBottom: 1.05, holeTop: 1.9, mat: 'rust' }));
+  }
+  if (stairDir !== '-x') {
+    parts.push(...makeHoledWall({ x: x - half + 0.25, yBase: height, z, length: size, height: 1.9, thickness: 0.4, axis: 'z', holeWidth: 2.6, holeBottom: 1.05, holeTop: 1.9, mat: 'rust' }));
+  }
+  if (stairDir !== '+x') {
+    parts.push(...makeHoledWall({ x: x + half - 0.25, yBase: height, z, length: size, height: 1.9, thickness: 0.4, axis: 'z', holeWidth: 2.6, holeBottom: 1.05, holeTop: 1.9, mat: 'rust' }));
+  }
+
+  // Escada de 20 degraus suaves (0.30m cada) conectada ao lado aberto da torre
+  const stairLen = 11.0;
+  if (stairDir === '+z') {
+    parts.push(...makeStairs({ x, z: z + half + stairLen / 2, yLow: 0, yHigh: height, width: 2.6, length: stairLen, steps: 20, dir: '-z', mat: 'rust' }));
+  } else if (stairDir === '-z') {
+    parts.push(...makeStairs({ x, z: z - half - stairLen / 2, yLow: 0, yHigh: height, width: 2.6, length: stairLen, steps: 20, dir: '+z', mat: 'rust' }));
+  }
+  return parts;
+}
+
 export const MAPS = {
   arena_01: {
     id: 'arena_01',
-    name: 'Galpão Industrial',
-    size: 40, // 40 x 40 m
-    wallHeight: 4.4,
-    wallThickness: 1,
+    name: 'Complexo Industrial (84x84)',
+    size: 84, // Expandido de 40x40 para 84x84 m!
+    wallHeight: 7.5,
+    wallThickness: 1.2,
     skyColor: 0x3b4248,
     fogColor: 0x3b4248,
     floorColor: 0xffffff,
     wallColor: 0xffffff,
-    // Arena industrial modular: corredores laterais, pátio central, coberturas de várias alturas e proteção de spawn
     obstacles: [
-      // Pilar industrial central (quebra linha de visão direta entre os spawns)
-      { x: 0, y: 1.8, z: 0, w: 3.6, h: 3.6, d: 3.6, mat: 'rust' },
+      // Quadrado central ABAIXADO (antes 3.6m, agora 1.8m!) + caixas laterais
+      { x: 0, y: 0.9, z: 0, w: 4.4, h: 1.8, d: 4.4, mat: 'rust' },
+      { x: -5.5, y: 0.6, z: 0, w: 2.0, h: 1.2, d: 2.4, mat: 'crate' },
+      { x: 5.5, y: 0.6, z: 0, w: 2.0, h: 1.2, d: 2.4, mat: 'crate' },
 
-      // Corredor Oeste (paredes criando passagem lateral e emboscadas)
-      { x: -13.5, y: 1.6, z: -6, w: 1.2, h: 3.2, d: 7.5, mat: 'concrete' },
-      { x: -13.5, y: 1.6, z: 6, w: 1.2, h: 3.2, d: 7.5, mat: 'concrete' },
+      // Terreno elevado Oeste (Platô y = 3.0m) + coberturas no topo
+      { x: -25, y: 1.5, z: 0, w: 12, h: 3.0, d: 22, mat: 'concrete' },
+      { x: -23, y: 3.6, z: -5, w: 2.2, h: 1.2, d: 2.2, mat: 'crate' },
+      { x: -23, y: 3.6, z: 5, w: 2.2, h: 1.2, d: 2.2, mat: 'crate' },
 
-      // Corredor Leste (simétrico)
-      { x: 13.5, y: 1.6, z: -6, w: 1.2, h: 3.2, d: 7.5, mat: 'concrete' },
-      { x: 13.5, y: 1.6, z: 6, w: 1.2, h: 3.2, d: 7.5, mat: 'concrete' },
+      // Terreno elevado Leste (Platô y = 3.0m) + coberturas no topo
+      { x: 25, y: 1.5, z: 0, w: 12, h: 3.0, d: 22, mat: 'concrete' },
+      { x: 23, y: 3.6, z: -5, w: 2.2, h: 1.2, d: 2.2, mat: 'crate' },
+      { x: 23, y: 3.6, z: 5, w: 2.2, h: 1.2, d: 2.2, mat: 'crate' },
 
-      // Caixas metálicas médias no pátio central (cobertura de trocação)
-      { x: -6.5, y: 1.0, z: -5.5, w: 2.6, h: 2.0, d: 2.2, mat: 'crate' },
-      { x: 6.5, y: 1.0, z: -5.5, w: 2.6, h: 2.0, d: 2.2, mat: 'crate' },
-      { x: -6.5, y: 1.0, z: 5.5, w: 2.6, h: 2.0, d: 2.2, mat: 'crate' },
-      { x: 6.5, y: 1.0, z: 5.5, w: 2.6, h: 2.0, d: 2.2, mat: 'crate' },
+      // Paredes com buracos para atirar (janelas) na borda dos platôs elevados!
+      ...makeHoledWall({ x: -19.4, yBase: 3.0, z: 0, length: 12, height: 2.6, thickness: 0.7, axis: 'z', holeWidth: 3.2, holeBottom: 1.1, holeTop: 2.1, mat: 'concrete' }),
+      ...makeHoledWall({ x: 19.4, yBase: 3.0, z: 0, length: 12, height: 2.6, thickness: 0.7, axis: 'z', holeWidth: 3.2, holeBottom: 1.1, holeTop: 2.1, mat: 'concrete' }),
 
-      // Coberturas baixas (altura 1.2 m — permite pular por cima ou usar como apoio)
-      { x: -7.5, y: 0.6, z: 0, w: 2.2, h: 1.2, d: 3.2, mat: 'crate' },
-      { x: 7.5, y: 0.6, z: 0, w: 2.2, h: 1.2, d: 3.2, mat: 'crate' },
+      // Bunkers táticos com janelas de tiro no Norte e Sul do pátio central
+      ...makeHoledWall({ x: 0, yBase: 0, z: -14, length: 14, height: 3.4, thickness: 0.9, axis: 'x', holeWidth: 3.0, holeBottom: 1.15, holeTop: 2.25, mat: 'concrete' }),
+      ...makeHoledWall({ x: 0, yBase: 0, z: 14, length: 14, height: 3.4, thickness: 0.9, axis: 'x', holeWidth: 3.0, holeBottom: 1.15, holeTop: 2.25, mat: 'concrete' }),
 
-      // Muretas de proteção perto dos pontos de nascimento (evita spawn kill imediato)
-      { x: 0, y: 1.15, z: 12.5, w: 4.8, h: 2.3, d: 1.0, mat: 'concrete' },
-      { x: 0, y: 1.15, z: -12.5, w: 4.8, h: 2.3, d: 1.0, mat: 'concrete' },
+      // 2 Torres de Vigia / Sniper (altura 6.0m) com escadas e aberturas de tiro
+      ...makeTower({ x: -24, z: -26, height: 6.0, size: 6.4, stairDir: '+z' }),
+      ...makeTower({ x: 24, z: 26, height: 6.0, size: 6.4, stairDir: '-z' }),
+
+      // Caixas metálicas e coberturas intermediárias pelo pátio
+      { x: -10, y: 1.0, z: -8, w: 2.8, h: 2.0, d: 2.4, mat: 'crate' },
+      { x: 10, y: 1.0, z: -8, w: 2.8, h: 2.0, d: 2.4, mat: 'crate' },
+      { x: -10, y: 1.0, z: 8, w: 2.8, h: 2.0, d: 2.4, mat: 'crate' },
+      { x: 10, y: 1.0, z: 8, w: 2.8, h: 2.0, d: 2.4, mat: 'crate' },
+
+      // Muretas de proteção perto dos pontos de nascimento
+      { x: 0, y: 1.25, z: 29, w: 6.5, h: 2.5, d: 1.0, mat: 'concrete' },
+      { x: 0, y: 1.25, z: -29, w: 6.5, h: 2.5, d: 1.0, mat: 'concrete' },
     ],
-    // Pontos de nascimento separados e protegidos (pronto para >2 jogadores)
+    // Rampas inclinadas suaves ligando o chão (y=0) aos terrenos elevados (y=3.0m)
+    ramps: [
+      // Platô Oeste (acesso Sul e acesso Leste voltado ao centro)
+      { minX: -28, maxX: -22, minZ: 11, maxZ: 21, yLow: 0, yHigh: 3.0, dir: '-z', mat: 'concrete' },
+      { minX: -19, maxX: -11, minZ: -10, maxZ: -6, yLow: 0, yHigh: 3.0, dir: '-x', mat: 'rust' },
+      // Platô Leste (acesso Norte e acesso Oeste voltado ao centro)
+      { minX: 22, maxX: 28, minZ: -21, maxZ: -11, yLow: 0, yHigh: 3.0, dir: '+z', mat: 'concrete' },
+      { minX: 11, maxX: 19, minZ: 6, maxZ: 10, yLow: 0, yHigh: 3.0, dir: '+x', mat: 'rust' },
+    ],
+    // Pontos de nascimento separados e protegidos
     spawns: [
-      { x: 0, y: 0, z: 16.5, yaw: 0 },
-      { x: 0, y: 0, z: -16.5, yaw: Math.PI },
-      { x: -16.8, y: 0, z: 0, yaw: -Math.PI / 2 },
-      { x: 16.8, y: 0, z: 0, yaw: Math.PI / 2 },
+      { x: 0, y: 0, z: 35, yaw: 0 },
+      { x: 0, y: 0, z: -35, yaw: Math.PI },
+      { x: -35, y: 0, z: 18, yaw: -Math.PI / 2 },
+      { x: 35, y: 0, z: -18, yaw: Math.PI / 2 },
     ],
   },
   shooting_range: {

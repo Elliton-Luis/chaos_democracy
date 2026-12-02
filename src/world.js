@@ -28,6 +28,7 @@ export class World {
     this.group = new THREE.Group();
     this.solidMeshes = [];
     this.colliders = buildCollidersFromMap(mapData);
+    this.ramps = mapData.ramps || [];
 
     this._setupLighting();
     this._buildGeometry();
@@ -40,8 +41,9 @@ export class World {
     const fogColor = this.mapData.fogColor ?? skyColor;
 
     this.scene.background = new THREE.Color(skyColor);
-    // Névoa discreta para profundidade atmosférica retrô (PS1 / Quake)
-    this.scene.fog = new THREE.Fog(fogColor, 22, 62);
+    // Névoa proporcional ao tamanho do mapa (enxerga torres e platôs com clima retrô)
+    const size = this.mapData.size || 40;
+    this.scene.fog = new THREE.Fog(fogColor, size * 0.48, size * 1.55);
 
     // Iluminação simples sem sombras dinâmicas (alto FPS + contraste claro de faces)
     const hemiLight = new THREE.HemisphereLight(0xd8e0e8, 0x262420, 0.85);
@@ -76,6 +78,10 @@ export class World {
 
     // Texturas procedurais retrô 128x128 reutilizadas em toda a arena
     this.textures = createArenaTextureSet();
+    if (this.textures.floor) {
+      const tileCount = Math.max(12, Math.round(size / 2.8));
+      this.textures.floor.repeat.set(tileCount, tileCount);
+    }
 
     const makeMat = (tex, fallbackColor) =>
       new THREE.MeshLambertMaterial({
@@ -88,7 +94,7 @@ export class World {
     const wallTexLong = this.textures.concreteWall ? this.textures.concreteWall.clone() : null;
     if (wallTexLong) {
       wallTexLong.needsUpdate = true;
-      wallTexLong.repeat.set(12, 1.4);
+      wallTexLong.repeat.set(Math.max(12, Math.round(size / 3.4)), Math.max(1.4, wallHeight / 3));
     }
     this._extraTextures = wallTexLong ? [wallTexLong] : [];
 
@@ -130,6 +136,60 @@ export class World {
       this.group.add(mesh);
       this.solidMeshes.push(mesh);
     }
+
+    // Rampas inclinadas (cunhas prismáticas reais com colisão de tiros e marcas de bala)
+    for (const ramp of this.ramps) {
+      const mat = this.materials[ramp.mat] || this.materials.concrete;
+      const geo = this._createRampGeometry(ramp);
+      const mesh = new THREE.Mesh(geo, mat);
+      this._freezeStatic(mesh);
+      this.group.add(mesh);
+      this.solidMeshes.push(mesh);
+    }
+  }
+
+  _createRampGeometry(r) {
+    const { minX, maxX, minZ, maxZ, yLow, yHigh, dir } = r;
+    // Alturas nos 4 cantos (NW, NE, SW, SE)
+    const hNW = (dir === '-z' || dir === '-x') ? yHigh : yLow;
+    const hNE = (dir === '-z' || dir === '+x') ? yHigh : yLow;
+    const hSW = (dir === '+z' || dir === '-x') ? yHigh : yLow;
+    const hSE = (dir === '+z' || dir === '+x') ? yHigh : yLow;
+
+    const positions = [];
+    const uvs = [];
+    const addTri = (a, b, c) => {
+      positions.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+      uvs.push(0, 0, 1, 0, 1, 1);
+    };
+    const addQuad = (a, b, c, d) => {
+      addTri(a, b, c);
+      addTri(a, c, d);
+    };
+
+    const nwTop = [minX, hNW, minZ];
+    const neTop = [maxX, hNE, minZ];
+    const swTop = [minX, hSW, maxZ];
+    const seTop = [maxX, hSE, maxZ];
+
+    const nwBot = [minX, yLow, minZ];
+    const neBot = [maxX, yLow, minZ];
+    const swBot = [minX, yLow, maxZ];
+    const seBot = [maxX, yLow, maxZ];
+
+    // Superfície inclinada superior (winding CCW visto de cima)
+    addQuad(nwTop, swTop, seTop, neTop);
+    // Lados verticais fechados
+    addQuad(nwBot, nwTop, neTop, neBot); // Norte (-Z)
+    addQuad(seBot, seTop, swTop, swBot); // Sul (+Z)
+    addQuad(swBot, swTop, nwTop, nwBot); // Oeste (-X)
+    addQuad(neBot, neTop, seTop, seBot); // Leste (+X)
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.computeVertexNormals();
+    return geo;
   }
 
   _initEffectPools() {
@@ -281,6 +341,10 @@ export class World {
 
   getColliders() {
     return this.colliders;
+  }
+
+  getRamps() {
+    return this.ramps;
   }
 
   getSolidMeshes() {

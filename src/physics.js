@@ -1,4 +1,5 @@
-// Física e colisões leves (cilindro vs AABB), sem dependência de Three.js.
+// Física e colisões leves (cilindro vs AABB + rampas inclinadas + step-up automático em escadas).
+// Sem dependência de Three.js.
 
 export function buildCollidersFromMap(mapData) {
   const half = mapData.size / 2;
@@ -13,7 +14,7 @@ export function buildCollidersFromMap(mapData) {
     { minX: half, maxX: half + wallT, minY: 0, maxY: wallH, minZ: -half, maxZ: half },
   ];
 
-  for (const obs of mapData.obstacles) {
+  for (const obs of mapData.obstacles || []) {
     colliders.push({
       minX: obs.x - obs.w / 2,
       maxX: obs.x + obs.w / 2,
@@ -27,7 +28,22 @@ export function buildCollidersFromMap(mapData) {
   return colliders;
 }
 
-export function stepPlayerPhysics(state, input, colliders, dt, cfg) {
+export function getRampHeightAt(ramp, x, z) {
+  let t = 0;
+  if (ramp.dir === '+z') {
+    t = (z - ramp.minZ) / Math.max(0.001, ramp.maxZ - ramp.minZ);
+  } else if (ramp.dir === '-z') {
+    t = (ramp.maxZ - z) / Math.max(0.001, ramp.maxZ - ramp.minZ);
+  } else if (ramp.dir === '+x') {
+    t = (x - ramp.minX) / Math.max(0.001, ramp.maxX - ramp.minX);
+  } else if (ramp.dir === '-x') {
+    t = (ramp.maxX - x) / Math.max(0.001, ramp.maxX - ramp.minX);
+  }
+  t = clamp(t, 0, 1);
+  return ramp.yLow + (ramp.yHigh - ramp.yLow) * t;
+}
+
+export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = []) {
   const radius = cfg.RADIUS;
   const height = cfg.HEIGHT;
 
@@ -69,23 +85,25 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg) {
   // Gravidade
   state.vy -= cfg.GRAVITY * dt;
 
-  // Integração horizontal + colisão cilindro vs AABB
+  // Integração horizontal + colisão cilindro vs AABB (com step-up automático em degraus <= 0.42m)
   state.x += state.vx * dt;
   state.z += state.vz * dt;
   resolveHorizontalCollisions(state, radius, height, colliders);
 
-  // Integração vertical + colisão chão/topo de blocos
+  // Integração vertical + colisão chão, topo de blocos e rampas inclinadas
   const prevY = state.y;
   state.y += state.vy * dt;
-  resolveVerticalCollisions(state, prevY, radius, height, colliders);
+  resolveVerticalCollisions(state, prevY, radius, height, colliders, ramps);
 }
+
+const MAX_STEP_HEIGHT = 0.42;
 
 function resolveHorizontalCollisions(state, radius, height, colliders) {
   const playerBottom = state.y;
   const playerTop = state.y + height;
 
   for (const box of colliders) {
-    // Ignora se não há sobreposição vertical (com pequena margem para subir no topo)
+    // Ignora se não há sobreposição vertical
     if (playerTop <= box.minY + 0.01 || playerBottom >= box.maxY - 0.05) {
       continue;
     }
@@ -97,6 +115,15 @@ function resolveHorizontalCollisions(state, radius, height, colliders) {
     const distSq = dx * dx + dz * dz;
 
     if (distSq < radius * radius) {
+      // Step-up automático para escadas e degraus baixos (<= 0.42m)
+      const stepDelta = box.maxY - state.y;
+      if (stepDelta > 0 && stepDelta <= MAX_STEP_HEIGHT && state.vy <= 2.5) {
+        state.y = box.maxY;
+        if (state.vy < 0) state.vy = 0;
+        state.grounded = true;
+        continue;
+      }
+
       if (distSq > 1e-8) {
         const dist = Math.sqrt(distSq);
         const overlap = radius - dist;
@@ -105,14 +132,12 @@ function resolveHorizontalCollisions(state, radius, height, colliders) {
         state.x += nx * overlap;
         state.z += nz * overlap;
 
-        // Zera componente da velocidade na direção da parede
         const vn = state.vx * nx + state.vz * nz;
         if (vn < 0) {
           state.vx -= vn * nx;
           state.vz -= vn * nz;
         }
       } else {
-        // Centro dentro da AABB: empurra pelo eixo de menor penetração
         const penLeft = Math.abs(state.x - box.minX);
         const penRight = Math.abs(box.maxX - state.x);
         const penBack = Math.abs(state.z - box.minZ);
@@ -137,7 +162,7 @@ function resolveHorizontalCollisions(state, radius, height, colliders) {
   }
 }
 
-function resolveVerticalCollisions(state, prevY, radius, height, colliders) {
+function resolveVerticalCollisions(state, prevY, radius, height, colliders, ramps) {
   state.grounded = false;
 
   // Chão da arena (y = 0)
@@ -147,8 +172,28 @@ function resolveVerticalCollisions(state, prevY, radius, height, colliders) {
     state.grounded = true;
   }
 
+  // Rampas inclinadas
+  for (const ramp of ramps) {
+    if (
+      state.x + radius < ramp.minX ||
+      state.x - radius > ramp.maxX ||
+      state.z + radius < ramp.minZ ||
+      state.z - radius > ramp.maxZ
+    ) {
+      continue;
+    }
+
+    const rampY = getRampHeightAt(ramp, state.x, state.z);
+    // Cola suavemente na superfície da rampa ao subir ou descer
+    if (state.vy <= 0.5 && prevY >= rampY - 0.55 && state.y <= rampY + 0.18) {
+      state.y = rampY;
+      state.vy = 0;
+      state.grounded = true;
+    }
+  }
+
+  // Blocos AABB (plataformas, degraus, caixas)
   for (const box of colliders) {
-    // Verifica sobreposição horizontal (círculo vs retângulo)
     const closestX = clamp(state.x, box.minX, box.maxX);
     const closestZ = clamp(state.z, box.minZ, box.maxZ);
     const dx = state.x - closestX;
@@ -157,14 +202,14 @@ function resolveVerticalCollisions(state, prevY, radius, height, colliders) {
       continue;
     }
 
-    // Aterrissando em cima de um obstáculo
-    if (state.vy <= 0 && prevY >= box.maxY - 0.08 && state.y <= box.maxY) {
+    // Aterrissando em cima de um obstáculo/plataforma
+    if (state.vy <= 0 && prevY >= box.maxY - 0.12 && state.y <= box.maxY) {
       state.y = box.maxY;
       state.vy = 0;
       state.grounded = true;
     }
-    // Batendo a cabeça embaixo de um obstáculo
-    else if (state.vy > 0 && prevY + height <= box.minY + 0.08 && state.y + height >= box.minY) {
+    // Batendo a cabeça embaixo de um obstáculo/passarela
+    else if (state.vy > 0 && prevY + height <= box.minY + 0.12 && state.y + height >= box.minY) {
       state.y = box.minY - height;
       state.vy = 0;
     }

@@ -78,7 +78,7 @@ export class Game {
 
     // Three.js (sem sombras dinâmicas nem pós-processamento pesado — máximo FPS)
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, 140);
+    this.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, 220);
     this.camera.rotation.order = 'YXZ';
     this.scene.add(this.camera);
 
@@ -1300,7 +1300,7 @@ export class Game {
       local.crouching = Boolean(moveInput.crouch);
       const targetEye = local.crouching ? PLAYER.CROUCH_EYE_HEIGHT : PLAYER.EYE_HEIGHT;
       local.currentEyeHeight += (targetEye - local.currentEyeHeight) * Math.min(1, dt * 14);
-      stepPlayerPhysics(local, moveInput, this.world.getColliders(), dt, PLAYER);
+      stepPlayerPhysics(local, moveInput, this.world.getColliders(), dt, PLAYER, this.world.getRamps());
 
       const { reloadFinished } = this.weapon.update(dt);
       if (reloadFinished) {
