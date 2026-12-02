@@ -15,12 +15,19 @@ export class InputManager {
     this.onScoreboardToggle = null;
     this.onWeaponSlotPressed = null;
     this.onMusicTogglePressed = null;
+    this.onDebugTogglePressed = null;
 
     this._bindEvents();
   }
 
   _bindEvents() {
     window.addEventListener('keydown', (e) => {
+      if (e.code === 'F3' && !e.repeat) {
+        e.preventDefault();
+        if (this.onDebugTogglePressed) this.onDebugTogglePressed();
+        return;
+      }
+
       if (!this.active) return;
 
       if (e.code === 'Tab') {

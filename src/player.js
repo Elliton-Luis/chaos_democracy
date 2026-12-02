@@ -130,6 +130,7 @@ export class Player {
     this.health = PLAYER.MAX_HEALTH;
     this.alive = true;
     this.respawnTimer = 0;
+    this.spawnProtectionTimer = 0;
     this.kills = 0;
     this.deaths = 0;
 
@@ -337,6 +338,7 @@ export class Player {
     this.health = PLAYER.MAX_HEALTH;
     this.alive = true;
     this.respawnTimer = 0;
+    this.spawnProtectionTimer = PLAYER.RESPAWN_PROTECTION_TIME;
     this.syncVisuals();
   }
 
@@ -396,6 +398,16 @@ export class Player {
       const flash = this.hitFlashTimer > 0;
       for (const item of this.flashMaterials) {
         item.mat.color.setHex(flash ? 0xffffff : item.base);
+      }
+    } else if (this.spawnProtectionTimer > 0) {
+      // Leve piscar ciano/claro indicando proteção temporária de respawn
+      const pulse = Math.floor(performance.now() / 110) % 2 === 0;
+      for (const item of this.flashMaterials) {
+        item.mat.color.setHex(pulse ? 0x93c5fd : item.base);
+      }
+    } else if (this.flashMaterials.length > 0 && this.flashMaterials[0].mat.color.getHex() !== this.flashMaterials[0].base) {
+      for (const item of this.flashMaterials) {
+        item.mat.color.setHex(item.base);
       }
     }
 

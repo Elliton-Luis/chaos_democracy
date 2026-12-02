@@ -1,4 +1,7 @@
-// Controle de Menu, HUD, placar, avisos de eliminação e overlays.
+// Controle de Menu, HUD retrô, sprite 2.5D da arma em 1ª pessoa, Configurações e Diagnóstico F3.
+// Inclui cache de valores para evitar atualizações redundantes de DOM.
+
+import { createWeaponSpriteDataURL } from './textures.js';
 
 export class UI {
   constructor() {
@@ -8,13 +11,31 @@ export class UI {
       roomCodeInput: document.getElementById('room-code-input'),
       btnCreate: document.getElementById('btn-create'),
       btnJoin: document.getElementById('btn-join'),
+      btnOpenSettings: document.getElementById('btn-open-settings'),
       menuStatus: document.getElementById('menu-status'),
 
+      settingsOverlay: document.getElementById('settings-overlay'),
+      setSensitivity: document.getElementById('set-sensitivity'),
+      valSensitivity: document.getElementById('val-sensitivity'),
+      setVolume: document.getElementById('set-volume'),
+      valVolume: document.getElementById('val-volume'),
+      setGraphics: document.getElementById('set-graphics'),
+      setDebug: document.getElementById('set-debug'),
+      btnCloseSettings: document.getElementById('btn-close-settings'),
+
+      debugPanel: document.getElementById('debug-panel'),
+      dbgFps: document.getElementById('dbg-fps'),
+      dbgCalls: document.getElementById('dbg-calls'),
+      dbgTris: document.getElementById('dbg-tris'),
+      dbgPing: document.getElementById('dbg-ping'),
+
       hud: document.getElementById('hud'),
+      weaponSprite: document.getElementById('weapon-sprite'),
       damageFlash: document.getElementById('damage-flash'),
       hudRoomCode: document.getElementById('hud-room-code'),
       btnCopyCode: document.getElementById('btn-copy-code'),
       hudNetStatus: document.getElementById('hud-net-status'),
+      hudSpawnShield: document.getElementById('hud-spawn-shield'),
       killFeed: document.getElementById('kill-feed'),
       hitmarker: document.getElementById('hitmarker'),
 
@@ -36,6 +57,7 @@ export class UI {
       pauseOverlay: document.getElementById('pause-overlay'),
       pauseRoomCode: document.getElementById('pause-room-code'),
       btnResume: document.getElementById('btn-resume'),
+      btnPauseSettings: document.getElementById('btn-pause-settings'),
       btnToggleMusic: document.getElementById('btn-toggle-music'),
       btnCopyLink: document.getElementById('btn-copy-link'),
       btnLeave: document.getElementById('btn-leave'),
@@ -51,9 +73,32 @@ export class UI {
     this.selectedSkin = 'urbano';
     this.selectedWeapon = 'smg';
 
+    // Cache de sprites 2.5D (idle e firing) por arma
+    this._weaponSprites = {
+      smg: {
+        idle: createWeaponSpriteDataURL('smg', false),
+        fire: createWeaponSpriteDataURL('smg', true),
+      },
+      shotgun: {
+        idle: createWeaponSpriteDataURL('shotgun', false),
+        fire: createWeaponSpriteDataURL('shotgun', true),
+      },
+      rifle: {
+        idle: createWeaponSpriteDataURL('rifle', false),
+        fire: createWeaponSpriteDataURL('rifle', true),
+      },
+    };
+    this._currentSpriteKey = '';
+
+    // Cache para evitar mutações redundantes no DOM
+    this._lastHealth = null;
+    this._lastAmmo = null;
+    this._lastReloading = null;
+    this._lastReloadPct = -1;
+    this._lastShield = null;
+
     this._bindSelectors();
 
-    // Preenche código automaticamente se veio na URL (?sala=XXXXXX)
     const params = new URLSearchParams(window.location.search);
     const codeFromUrl = params.get('sala');
     if (codeFromUrl) {
@@ -79,9 +124,15 @@ export class UI {
         btn.classList.toggle('selected', btn === card);
       }
     });
+
+    const openSettings = () => this.el.settingsOverlay.classList.remove('hidden');
+    const closeSettings = () => this.el.settingsOverlay.classList.add('hidden');
+    this.el.btnOpenSettings?.addEventListener('click', openSettings);
+    this.el.btnPauseSettings?.addEventListener('click', openSettings);
+    this.el.btnCloseSettings?.addEventListener('click', closeSettings);
   }
 
-  bindCallbacks({ onCreateRoom, onJoinRoom, onResume, onLeave, onToggleMusic }) {
+  bindCallbacks({ onCreateRoom, onJoinRoom, onResume, onLeave, onToggleMusic, onSettingsChange }) {
     this.el.btnCreate.addEventListener('click', () => {
       onCreateRoom({
         name: this.getPlayerName(),
@@ -117,13 +168,63 @@ export class UI {
     this.el.btnToggleMusic?.addEventListener('click', () => onToggleMusic && onToggleMusic());
 
     this.el.btnCopyCode.addEventListener('click', () => {
-      this._copyText(this._currentRoomCode, this.el.btnCopyCode, 'Copiado!');
+      this._copyText(this._currentRoomCode, this.el.btnCopyCode, 'COPIADO');
     });
 
     this.el.btnCopyLink.addEventListener('click', () => {
       const url = `${window.location.origin}${window.location.pathname}?sala=${this._currentRoomCode}`;
       this._copyText(url, this.el.pauseFeedback, 'Link copiado!');
     });
+
+    // Configurações em tempo real
+    const emitSettings = () => {
+      const sens = parseFloat(this.el.setSensitivity.value);
+      const vol = parseInt(this.el.setVolume.value, 10) / 100;
+      const graphics = this.el.setGraphics.value;
+      const debug = this.el.setDebug.checked;
+      this.el.valSensitivity.textContent = `${sens.toFixed(1)}x`;
+      this.el.valVolume.textContent = `${Math.round(vol * 100)}%`;
+      if (onSettingsChange) {
+        onSettingsChange({ sensitivity: sens, volume: vol, graphics, debug });
+      }
+    };
+
+    this.el.setSensitivity?.addEventListener('input', emitSettings);
+    this.el.setVolume?.addEventListener('input', emitSettings);
+    this.el.setGraphics?.addEventListener('change', emitSettings);
+    this.el.setDebug?.addEventListener('change', emitSettings);
+  }
+
+  applySettingsToInputs({ sensitivity, volume, graphics, debug }) {
+    if (this.el.setSensitivity) {
+      this.el.setSensitivity.value = sensitivity;
+      this.el.valSensitivity.textContent = `${Number(sensitivity).toFixed(1)}x`;
+    }
+    if (this.el.setVolume) {
+      this.el.setVolume.value = Math.round(volume * 100);
+      this.el.valVolume.textContent = `${Math.round(volume * 100)}%`;
+    }
+    if (this.el.setGraphics) {
+      this.el.setGraphics.value = graphics;
+    }
+    if (this.el.setDebug) {
+      this.el.setDebug.checked = Boolean(debug);
+    }
+    this.setDebugVisible(Boolean(debug));
+  }
+
+  setDebugVisible(visible) {
+    this.el.debugPanel?.classList.toggle('hidden', !visible);
+    if (this.el.setDebug) {
+      this.el.setDebug.checked = visible;
+    }
+  }
+
+  updateDiagnostics({ fps, calls, triangles, pingMs }) {
+    this.el.dbgFps.textContent = fps;
+    this.el.dbgCalls.textContent = calls;
+    this.el.dbgTris.textContent = triangles;
+    this.el.dbgPing.textContent = pingMs !== null ? `${pingMs} ms` : '--';
   }
 
   getPlayerName() {
@@ -163,6 +264,30 @@ export class UI {
         el.classList.toggle('active', Number(el.dataset.slot) === weaponConfig.slot);
       }
     }
+    this._setWeaponSpriteState(weaponConfig.id, false);
+  }
+
+  _setWeaponSpriteState(weaponId, firing) {
+    const key = `${weaponId}:${firing ? '1' : '0'}`;
+    if (key === this._currentSpriteKey) return;
+    this._currentSpriteKey = key;
+    const set = this._weaponSprites[weaponId] || this._weaponSprites.smg;
+    if (this.el.weaponSprite) {
+      this.el.weaponSprite.src = firing ? set.fire : set.idle;
+    }
+  }
+
+  updateWeaponSprite({ weaponId, alive, firing, bobX, bobY, swayX, swayY, recoil, reloadDrop }) {
+    const sprite = this.el.weaponSprite;
+    if (!sprite) return;
+    sprite.style.visibility = alive ? 'visible' : 'hidden';
+    if (!alive) return;
+
+    this._setWeaponSpriteState(weaponId, firing);
+    const tx = -50 + swayX + bobX;
+    const ty = swayY + bobY + recoil * 42 + reloadDrop * 120;
+    const rot = -recoil * 7 - reloadDrop * 18;
+    sprite.style.transform = `translate3d(${tx.toFixed(1)}%, ${ty.toFixed(1)}px, 0) rotate(${rot.toFixed(1)}deg)`;
   }
 
   setMusicEnabled(enabled) {
@@ -171,9 +296,16 @@ export class UI {
     }
   }
 
+  setSpawnProtection(active) {
+    if (active === this._lastShield) return;
+    this._lastShield = active;
+    this.el.hudSpawnShield?.classList.toggle('hidden', !active);
+  }
+
   setPaused(paused) {
     this.el.pauseOverlay.classList.toggle('hidden', !paused);
     if (!paused) {
+      this.el.settingsOverlay.classList.add('hidden');
       this.el.pauseFeedback.textContent = '';
     }
   }
@@ -184,6 +316,9 @@ export class UI {
 
   updateHealth(health, maxHealth = 100) {
     const clamped = Math.max(0, Math.round(health));
+    if (clamped === this._lastHealth) return;
+    this._lastHealth = clamped;
+
     const pct = (clamped / maxHealth) * 100;
     this.el.healthVal.textContent = clamped;
     this.el.healthBar.style.width = `${pct}%`;
@@ -198,10 +333,20 @@ export class UI {
   }
 
   updateWeapon(ammo, reloading, reloadProgress = 0) {
-    this.el.ammo.textContent = ammo;
-    this.el.reloadWrap.classList.toggle('hidden', !reloading);
+    if (ammo !== this._lastAmmo) {
+      this._lastAmmo = ammo;
+      this.el.ammo.textContent = ammo;
+    }
+    if (reloading !== this._lastReloading) {
+      this._lastReloading = reloading;
+      this.el.reloadWrap.classList.toggle('hidden', !reloading);
+    }
     if (reloading) {
-      this.el.reloadBar.style.width = `${Math.min(100, reloadProgress * 100)}%`;
+      const pct = Math.min(100, Math.round(reloadProgress * 100));
+      if (pct !== this._lastReloadPct) {
+        this._lastReloadPct = pct;
+        this.el.reloadBar.style.width = `${pct}%`;
+      }
     }
   }
 

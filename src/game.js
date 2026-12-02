@@ -1,8 +1,9 @@
 // Coordenador principal do jogo:
-// conecta renderização Three.js, simulação a 60 Hz, rede P2P a 30 Hz, 3 armas, 2 skins PS2, física, áudio e UI.
+// conecta renderização Three.js (sem sombras dinâmicas), simulação fixa a 60 Hz,
+// rede P2P a 30 Hz, proteção de respawn, validação no host, sprite 2.5D, áudio e diagnóstico F3.
 
 import * as THREE from 'three';
-import { MAPS, MATCH, PLAYER, SIMULATION, WEAPONS, WEAPON_LIST } from './config.js';
+import { GRAPHICS_PRESETS, MAPS, MATCH, PLAYER, SIMULATION, WEAPONS, WEAPON_LIST } from './config.js';
 import { World } from './world.js';
 import { Player } from './player.js';
 import { Weapon } from './weapon.js';
@@ -13,6 +14,8 @@ import { UI } from './ui.js';
 import { PeerNetwork } from './network/peer.js';
 import { MSG, createShotMessage, createStateMessage } from './network/protocol.js';
 import { StateInterpolator, SyncScheduler } from './network/sync.js';
+
+const SETTINGS_KEY = 'arena97_settings_v1';
 
 // Vetores reutilizáveis para evitar alocações por tiro/frame
 const _shotDir = new THREE.Vector3();
@@ -30,20 +33,21 @@ export class Game {
     this.localPlayer = null;
     this.weapon = new Weapon(WEAPONS[MATCH.DEFAULT_WEAPON]);
 
-    // Three.js (estética nítida low-poly PS2)
+    // Configurações persistentes do usuário
+    this.settings = this._loadSettings();
+
+    // Three.js (sem sombras dinâmicas nem pós-processamento pesado — máximo FPS)
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, 150);
+    this.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, 140);
     this.camera.rotation.order = 'YXZ';
     this.scene.add(this.camera);
 
     this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: false,
       powerPreference: 'high-performance',
     });
+    this.renderer.shadowMap.enabled = false;
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.BasicShadowMap;
     this.container.appendChild(this.renderer.domElement);
 
     // Módulos
@@ -56,18 +60,61 @@ export class Game {
     this.interpolator = new StateInterpolator();
     this.syncScheduler = new SyncScheduler();
 
-    // Timers de simulação e ping
+    // Timers de simulação, ping e diagnóstico
     this._lastTime = performance.now();
     this._accumulator = 0;
     this._pingTimer = 0;
     this._lastPingMs = null;
     this._nextSpawnSlot = 0;
+
+    // Estado autoritativo do host por jogador (cadência e munição)
     this._hostLastShotTime = new Map();
+    this._hostAmmo = new Map();
+
+    // Animação do sprite 2.5D em primeira pessoa
     this._cameraKick = 0;
+    this._fpBobPhase = 0;
+    this._fpSwayX = 0;
+    this._fpSwayY = 0;
+    this._fpRecoil = 0;
+    this._fpReloadDrop = 0;
+    this._fpFlashTimer = 0;
+
+    // Métricas de diagnóstico (F3)
+    this._dbgFrames = 0;
+    this._dbgElapsed = 0;
+
+    this._applySettings(this.settings);
+    this.ui.applySettingsToInputs(this.settings);
 
     this._setupBindings();
     this._positionMenuCamera();
     this._startLoop();
+  }
+
+  _loadSettings() {
+    const defaults = { sensitivity: 1.0, volume: 0.8, graphics: 'medium', debug: false };
+    try {
+      const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+      return { ...defaults, ...saved };
+    } catch (_) {
+      return defaults;
+    }
+  }
+
+  _applySettings(next) {
+    this.settings = { ...this.settings, ...next };
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings));
+    } catch (_) {}
+
+    const preset = GRAPHICS_PRESETS[this.settings.graphics] || GRAPHICS_PRESETS.medium;
+    const targetRatio = Math.min(window.devicePixelRatio || 1, preset.scale);
+    this.renderer.setPixelRatio(preset.scale < 1 ? preset.scale : targetRatio);
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+
+    this.audio.setMasterVolume(this.settings.volume);
+    this.ui.setDebugVisible(Boolean(this.settings.debug));
   }
 
   _setupBindings() {
@@ -89,6 +136,7 @@ export class Game {
         const enabled = this.audio.toggleMusic();
         this.ui.setMusicEnabled(enabled);
       },
+      onSettingsChange: (s) => this._applySettings(s),
     });
 
     this.input.onLockChange = (locked) => {
@@ -118,6 +166,10 @@ export class Game {
     this.input.onMusicTogglePressed = () => {
       const enabled = this.audio.toggleMusic();
       this.ui.setMusicEnabled(enabled);
+    };
+
+    this.input.onDebugTogglePressed = () => {
+      this._applySettings({ debug: !this.settings.debug });
     };
 
     // Callbacks de rede
@@ -178,6 +230,8 @@ export class Game {
     this._clearPlayers();
     this.inMatch = true;
     this._nextSpawnSlot = 1;
+    this._hostLastShotTime.clear();
+    this._hostAmmo.clear();
 
     const chosenWeapon = WEAPONS[weaponId] || WEAPONS[MATCH.DEFAULT_WEAPON];
     this.weapon.setWeapon(chosenWeapon, true);
@@ -193,7 +247,6 @@ export class Game {
       spawnIndex,
     });
     local.spawnAt(this.world.getSpawnPoint(spawnIndex));
-    this.camera.add(local.createViewmodel());
 
     this.localPlayer = local;
     this.players.set(localId, local);
@@ -202,6 +255,7 @@ export class Game {
     this.ui.showGame(roomCode, chosenWeapon);
     this.ui.updateHealth(local.health, PLAYER.MAX_HEALTH);
     this.ui.updateWeapon(this.weapon.ammo, false, 0);
+    this.ui.setSpawnProtection(true);
     this._refreshScoreboard();
 
     this.input.setActive(true);
@@ -235,6 +289,7 @@ export class Game {
     this.net.disconnect();
     this._clearPlayers();
     this.interpolator.clearAll();
+    this._lastPingMs = null;
     this.ui.showMenu();
     this._positionMenuCamera();
   }
@@ -242,7 +297,6 @@ export class Game {
   _clearPlayers() {
     for (const p of this.players.values()) {
       if (p.meshGroup) this.scene.remove(p.meshGroup);
-      if (p.viewmodel) this.camera.remove(p.viewmodel);
     }
     this.players.clear();
     this.localPlayer = null;
@@ -297,6 +351,8 @@ export class Game {
       if (p.meshGroup) this.scene.remove(p.meshGroup);
       this.players.delete(peerId);
       this.interpolator.clearPlayer(peerId);
+      this._hostAmmo.delete(peerId);
+      this._hostLastShotTime.delete(peerId);
       this._refreshScoreboard();
     }
 
@@ -456,6 +512,40 @@ export class Game {
     }
   }
 
+  _hostValidateAmmoAndCadence(shooterId, weaponCfg) {
+    const now = performance.now();
+    const last = this._hostLastShotTime.get(shooterId) || 0;
+    const minIntervalMs = (60 / weaponCfg.rpm) * 750;
+    if (now - last < minIntervalMs) return false;
+
+    let state = this._hostAmmo.get(shooterId);
+    if (!state || state.weaponId !== weaponCfg.id) {
+      state = { weaponId: weaponCfg.id, ammo: weaponCfg.magSize, reloadUntil: 0 };
+      this._hostAmmo.set(shooterId, state);
+    }
+
+    // Se passou tempo suficiente desde o último disparo, assume que recarregou
+    if (now - last >= weaponCfg.reloadTime * 900) {
+      state.ammo = weaponCfg.magSize;
+      state.reloadUntil = 0;
+    }
+
+    if (now < state.reloadUntil) return false;
+    if (state.ammo <= 0) {
+      state.reloadUntil = now + weaponCfg.reloadTime * 900;
+      state.ammo = weaponCfg.magSize;
+      return false;
+    }
+
+    state.ammo -= 1;
+    if (state.ammo === 0) {
+      state.reloadUntil = now + weaponCfg.reloadTime * 900;
+      state.ammo = weaponCfg.magSize;
+    }
+    this._hostLastShotTime.set(shooterId, now);
+    return true;
+  }
+
   _handleIncomingShot(peerId, msg) {
     const shooterId = this.isHost ? peerId : msg.shooterId;
     const shooter = this.players.get(shooterId);
@@ -463,13 +553,12 @@ export class Game {
 
     const weaponCfg = WEAPONS[msg.weaponId] || WEAPONS[shooter.weaponId] || WEAPONS[MATCH.DEFAULT_WEAPON];
 
-    if (this.isHost) {
-      const now = performance.now();
-      const last = this._hostLastShotTime.get(shooterId) || 0;
-      const minIntervalMs = (60 / weaponCfg.rpm) * 750;
-      if (now - last < minIntervalMs) return;
-      this._hostLastShotTime.set(shooterId, now);
+    if (this.isHost && !this._hostValidateAmmoAndCadence(shooterId, weaponCfg)) {
+      return;
     }
+
+    // Disparar encerra imediatamente a proteção de respawn do atirador
+    shooter.spawnProtectionTimer = 0;
 
     const pellets = Array.isArray(msg.pellets) ? msg.pellets.slice(0, weaponCfg.pellets) : [];
     const sparkPerPellet = weaponCfg.pellets > 1 ? 1 : 3;
@@ -494,7 +583,6 @@ export class Game {
     if (this.isHost) {
       this.net.broadcastEvent({ ...msg, shooterId }, peerId);
 
-      // Acumula dano de múltiplos pellets (ex.: escopeta) por vítima em um único evento
       const damageByVictim = new Map();
       for (const p of pellets) {
         if (p.hitPlayerId && p.hitPlayerId !== shooterId) {
@@ -513,6 +601,9 @@ export class Game {
     const attacker = this.players.get(attackerId);
     if (!victim || !attacker || !victim.alive) return;
 
+    // Respeita proteção temporária de respawn
+    if (victim.spawnProtectionTimer > 0) return;
+
     victim.health = Math.max(0, victim.health - damage);
 
     const damageEvent = {
@@ -530,6 +621,7 @@ export class Game {
       victim.deaths += 1;
       victim.setAlive(false);
       victim.respawnTimer = PLAYER.RESPAWN_TIME;
+      this._hostAmmo.delete(victimId);
 
       const deathEvent = {
         type: MSG.DEATH,
@@ -576,6 +668,7 @@ export class Game {
     }
 
     victim.health = 0;
+    victim.spawnProtectionTimer = 0;
     victim.setAlive(false);
     victim.respawnTimer = msg.respawnTime ?? PLAYER.RESPAWN_TIME;
 
@@ -584,6 +677,7 @@ export class Game {
 
     if (victim.id === this.localPlayer?.id) {
       this.ui.updateHealth(0, PLAYER.MAX_HEALTH);
+      this.ui.setSpawnProtection(false);
       this.ui.setDeathState(true, attacker?.name || '', victim.respawnTimer);
       this.audio.playDeath();
     }
@@ -601,6 +695,7 @@ export class Game {
       this.weapon.reset();
       this.ui.updateHealth(player.health, PLAYER.MAX_HEALTH);
       this.ui.updateWeapon(this.weapon.ammo, false, 0);
+      this.ui.setSpawnProtection(true);
       this.ui.setDeathState(false);
       this.audio.playRespawn();
     }
@@ -622,7 +717,7 @@ export class Game {
       this._lastTime = now;
 
       if (this.inMatch) {
-        this._updateLook();
+        this._updateLook(frameDt);
 
         this._accumulator += frameDt;
         while (this._accumulator >= SIMULATION.FIXED_DT) {
@@ -633,7 +728,7 @@ export class Game {
         this._updateRemotePlayers(now, frameDt);
         this._cameraKick = Math.max(0, this._cameraKick - frameDt * 0.24);
         this._syncCamera();
-        this.localPlayer.updateVisuals(frameDt, this.weapon.reloading);
+        this._updateFirstPersonWeaponSprite(frameDt);
         this.world.updateEffects(frameDt);
       } else {
         const angle = now * 0.00018;
@@ -642,29 +737,96 @@ export class Game {
       }
 
       this.renderer.render(this.scene, this.camera);
+
+      // Diagnóstico F3 atualizado a cada 250ms (sem impacto no frame)
+      if (this.settings.debug) {
+        this._dbgFrames += 1;
+        this._dbgElapsed += frameDt;
+        if (this._dbgElapsed >= 0.25) {
+          const fps = Math.round(this._dbgFrames / this._dbgElapsed);
+          this.ui.updateDiagnostics({
+            fps,
+            calls: this.renderer.info.render.calls,
+            triangles: this.renderer.info.render.triangles,
+            pingMs: this._lastPingMs,
+          });
+          this._dbgFrames = 0;
+          this._dbgElapsed = 0;
+        }
+      }
     };
 
     requestAnimationFrame(tick);
   }
 
-  _updateLook() {
+  _updateLook(dt) {
     if (!this.localPlayer?.alive) {
       this.input.consumeLookDelta();
       return;
     }
 
     const { dx, dy } = this.input.consumeLookDelta();
-    if (dx === 0 && dy === 0) return;
+    const sens = PLAYER.MOUSE_SENSITIVITY * (this.settings.sensitivity || 1);
 
-    this.localPlayer.yaw -= dx * PLAYER.MOUSE_SENSITIVITY;
-    this.localPlayer.pitch -= dy * PLAYER.MOUSE_SENSITIVITY;
-    const maxPitch = Math.PI / 2 - 0.02;
-    this.localPlayer.pitch = Math.max(-maxPitch, Math.min(maxPitch, this.localPlayer.pitch));
+    if (dx !== 0 || dy !== 0) {
+      this.localPlayer.yaw -= dx * sens;
+      this.localPlayer.pitch -= dy * sens;
+      const maxPitch = Math.PI / 2 - 0.02;
+      this.localPlayer.pitch = Math.max(-maxPitch, Math.min(maxPitch, this.localPlayer.pitch));
+
+      // Sway suave da arma 2.5D ao movimentar a câmera
+      this._fpSwayX = Math.max(-4.5, Math.min(4.5, this._fpSwayX - dx * 0.04));
+      this._fpSwayY = Math.max(-14, Math.min(14, this._fpSwayY - dy * 0.14));
+    }
+
+    const damp = Math.min(1, dt * 10);
+    this._fpSwayX *= 1 - damp;
+    this._fpSwayY *= 1 - damp;
+  }
+
+  _updateFirstPersonWeaponSprite(dt) {
+    const local = this.localPlayer;
+    if (!local) return;
+
+    const horizSpeed = Math.hypot(local.vx, local.vz);
+    if (local.alive && local.grounded && horizSpeed > 0.4) {
+      this._fpBobPhase += dt * Math.min(13, horizSpeed * 1.45);
+    }
+
+    const bobScale = local.grounded ? Math.min(1, horizSpeed / PLAYER.MOVE_SPEED) : 0;
+    const bobX = Math.cos(this._fpBobPhase) * 2.2 * bobScale;
+    const bobY = Math.abs(Math.sin(this._fpBobPhase)) * 10 * bobScale;
+
+    this._fpRecoil = Math.max(0, this._fpRecoil - dt * 5.2);
+    this._fpFlashTimer = Math.max(0, this._fpFlashTimer - dt);
+
+    const targetReload = this.weapon.reloading ? 1 : 0;
+    this._fpReloadDrop += (targetReload - this._fpReloadDrop) * Math.min(1, dt * 10);
+
+    this.ui.updateWeaponSprite({
+      weaponId: this.weapon.config.id,
+      alive: local.alive,
+      firing: this._fpFlashTimer > 0,
+      bobX,
+      bobY,
+      swayX: this._fpSwayX,
+      swayY: this._fpSwayY,
+      recoil: this._fpRecoil,
+      reloadDrop: this._fpReloadDrop,
+    });
   }
 
   _fixedUpdate(dt) {
     const local = this.localPlayer;
     if (!local) return;
+
+    // Decrementa proteção de respawn para todos os jogadores
+    for (const p of this.players.values()) {
+      if (p.spawnProtectionTimer > 0) {
+        p.spawnProtectionTimer = Math.max(0, p.spawnProtectionTimer - dt);
+      }
+    }
+    this.ui.setSpawnProtection(local.alive && local.spawnProtectionTimer > 0);
 
     if (local.alive) {
       const moveInput = this.input.getMoveInput();
@@ -733,8 +895,12 @@ export class Game {
     const local = this.localPlayer;
     const cfg = this.weapon.config;
 
+    // Disparar encerra imediatamente a proteção de respawn
+    local.spawnProtectionTimer = 0;
+
     this.audio.playShoot(true, cfg.soundProfile);
-    local.triggerRecoil(cfg.recoilKick);
+    this._fpRecoil = Math.min(1.15, this._fpRecoil + (cfg.pellets > 1 ? 0.95 : 0.45));
+    this._fpFlashTimer = 0.05;
     this._cameraKick = Math.min(0.08, this._cameraKick + (cfg.cameraKick ?? 0.012));
 
     this._syncCamera();
@@ -755,7 +921,7 @@ export class Game {
       targetMeshes
     );
 
-    _muzzleOffset.set(0.16, -0.12, -0.45).applyQuaternion(this.camera.quaternion);
+    _muzzleOffset.set(0.16, -0.14, -0.45).applyQuaternion(this.camera.quaternion);
     _tracerStart.copy(origin).add(_muzzleOffset);
 
     const sparkPerPellet = cfg.pellets > 1 ? 1 : 3;

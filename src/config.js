@@ -31,9 +31,16 @@ export const PLAYER = {
   RADIUS: 0.3, // m
   EYE_HEIGHT: 1.6, // m
   RESPAWN_TIME: 3, // segundos
+  RESPAWN_PROTECTION_TIME: 2.0, // proteção breve de respawn (encerra ao disparar)
   MOUSE_SENSITIVITY: 0.0022,
   GROUND_ACCEL: 16,
   AIR_ACCEL: 4,
+};
+
+export const GRAPHICS_PRESETS = {
+  low: { label: 'Baixa (PS1)', scale: 0.65 },
+  medium: { label: 'Média', scale: 1.0 },
+  high: { label: 'Alta', scale: 1.5 },
 };
 
 // Duas skins low-poly estilo PS2 com roupa comum
@@ -139,28 +146,47 @@ export const WEAPON_LIST = [WEAPONS.smg, WEAPONS.shotgun, WEAPONS.rifle];
 export const MAPS = {
   arena_01: {
     id: 'arena_01',
-    name: 'Arena PS2',
+    name: 'Galpão Industrial',
     size: 40, // 40 x 40 m
-    wallHeight: 4.2,
+    wallHeight: 4.4,
     wallThickness: 1,
-    skyColor: 0x6b7f94,      // Céu acinzentado clássico era PS2
-    fogColor: 0x6b7f94,
-    floorColor: 0x4b5259,    // Concreto urbano
-    gridColor: 0x3b4248,
-    wallColor: 0x7a766e,     // Muro de concreto quente
-    trimColor: 0x56534d,
-    // 5 obstáculos simétricos (caixotes/blocos de concreto)
+    skyColor: 0x3b4248,
+    fogColor: 0x3b4248,
+    floorColor: 0xffffff,
+    wallColor: 0xffffff,
+    // Arena industrial modular: corredores laterais, pátio central, coberturas de várias alturas e proteção de spawn
     obstacles: [
-      { x: 0, y: 1.25, z: 0, w: 4, h: 2.5, d: 4, color: 0x8b7e6d },
-      { x: -10, y: 1.1, z: -8, w: 4, h: 2.2, d: 2, color: 0x7c6f5b },
-      { x: 10, y: 1.1, z: -8, w: 4, h: 2.2, d: 2, color: 0x7c6f5b },
-      { x: -10, y: 1.1, z: 8, w: 4, h: 2.2, d: 2, color: 0x7c6f5b },
-      { x: 10, y: 1.1, z: 8, w: 4, h: 2.2, d: 2, color: 0x7c6f5b },
+      // Pilar industrial central (quebra linha de visão direta entre os spawns)
+      { x: 0, y: 1.8, z: 0, w: 3.6, h: 3.6, d: 3.6, mat: 'rust' },
+
+      // Corredor Oeste (paredes criando passagem lateral e emboscadas)
+      { x: -13.5, y: 1.6, z: -6, w: 1.2, h: 3.2, d: 7.5, mat: 'concrete' },
+      { x: -13.5, y: 1.6, z: 6, w: 1.2, h: 3.2, d: 7.5, mat: 'concrete' },
+
+      // Corredor Leste (simétrico)
+      { x: 13.5, y: 1.6, z: -6, w: 1.2, h: 3.2, d: 7.5, mat: 'concrete' },
+      { x: 13.5, y: 1.6, z: 6, w: 1.2, h: 3.2, d: 7.5, mat: 'concrete' },
+
+      // Caixas metálicas médias no pátio central (cobertura de trocação)
+      { x: -6.5, y: 1.0, z: -5.5, w: 2.6, h: 2.0, d: 2.2, mat: 'crate' },
+      { x: 6.5, y: 1.0, z: -5.5, w: 2.6, h: 2.0, d: 2.2, mat: 'crate' },
+      { x: -6.5, y: 1.0, z: 5.5, w: 2.6, h: 2.0, d: 2.2, mat: 'crate' },
+      { x: 6.5, y: 1.0, z: 5.5, w: 2.6, h: 2.0, d: 2.2, mat: 'crate' },
+
+      // Coberturas baixas (altura 1.2 m — permite pular por cima ou usar como apoio)
+      { x: -7.5, y: 0.6, z: 0, w: 2.2, h: 1.2, d: 3.2, mat: 'crate' },
+      { x: 7.5, y: 0.6, z: 0, w: 2.2, h: 1.2, d: 3.2, mat: 'crate' },
+
+      // Muretas de proteção perto dos pontos de nascimento (evita spawn kill imediato)
+      { x: 0, y: 1.15, z: 12.5, w: 4.8, h: 2.3, d: 1.0, mat: 'concrete' },
+      { x: 0, y: 1.15, z: -12.5, w: 4.8, h: 2.3, d: 1.0, mat: 'concrete' },
     ],
-    // 2 pontos de nascimento simétricos olhando para o centro
+    // Pontos de nascimento separados e protegidos (pronto para >2 jogadores)
     spawns: [
-      { x: 0, y: 0, z: 16, yaw: 0 },
-      { x: 0, y: 0, z: -16, yaw: Math.PI },
+      { x: 0, y: 0, z: 16.5, yaw: 0 },
+      { x: 0, y: 0, z: -16.5, yaw: Math.PI },
+      { x: -16.8, y: 0, z: 0, yaw: -Math.PI / 2 },
+      { x: 16.8, y: 0, z: 0, yaw: Math.PI / 2 },
     ],
   },
 };

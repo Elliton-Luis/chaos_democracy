@@ -3,20 +3,30 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FPS P2P — Base Multiplayer</title>
+  <title>ARENA 97 — FPS Multiplayer Retrô</title>
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
   <div id="canvas-container"></div>
 
+  <!-- Painel de Diagnóstico (F3) -->
+  <div id="debug-panel" class="hidden">
+    <div>FPS: <strong id="dbg-fps">0</strong></div>
+    <div>DRAW CALLS: <strong id="dbg-calls">0</strong></div>
+    <div>TRIÂNGULOS: <strong id="dbg-tris">0</strong></div>
+    <div>LATÊNCIA: <strong id="dbg-ping">--</strong></div>
+  </div>
+
   <!-- Menu Inicial -->
   <div id="menu-screen" class="overlay">
     <div class="panel">
-      <h1>FPS P2P</h1>
-      <p class="subtitle">Protótipo multiplayer via WebRTC (Three.js + PeerJS)</p>
+      <div class="brand">
+        <h1>ARENA 97</h1>
+        <p class="subtitle">FPS Multiplayer P2P · Estética Low-Poly Retrô</p>
+      </div>
 
       <div class="field">
-        <label for="player-name">Seu nome</label>
+        <label for="player-name">Nome do Jogador</label>
         <input id="player-name" type="text" maxlength="16" placeholder="Jogador" />
       </div>
 
@@ -54,14 +64,16 @@
         </div>
       </div>
 
-      <button id="btn-create" class="btn btn-primary">Criar Sala (Host)</button>
+      <button id="btn-create" class="btn btn-primary">Jogar / Criar Sala (Host)</button>
 
-      <div class="divider"><span>ou entrar com código</span></div>
+      <div class="divider"><span>ou entrar por código</span></div>
 
       <div class="join-row">
         <input id="room-code-input" type="text" maxlength="8" placeholder="CÓDIGO" autocomplete="off" />
         <button id="btn-join" class="btn btn-secondary">Entrar</button>
       </div>
+
+      <button id="btn-open-settings" class="btn btn-ghost">Configurações</button>
 
       <p id="menu-status" class="status-text"></p>
 
@@ -73,8 +85,43 @@
         <span><b>Shift</b> Correr</span>
         <span><b>R</b> Recarregar</span>
         <span><b>Tab</b> Placar</span>
-        <span><b>Esc</b> Cursor</span>
+        <span><b>F3</b> Diagnóstico</span>
       </div>
+    </div>
+  </div>
+
+  <!-- Modal de Configurações -->
+  <div id="settings-overlay" class="overlay hidden">
+    <div class="panel panel-compact">
+      <h2>Configurações</h2>
+
+      <div class="setting-row">
+        <label for="set-sensitivity">Sensibilidade: <strong id="val-sensitivity">1.0x</strong></label>
+        <input id="set-sensitivity" type="range" min="0.3" max="2.5" step="0.1" value="1.0" />
+      </div>
+
+      <div class="setting-row">
+        <label for="set-volume">Volume: <strong id="val-volume">80%</strong></label>
+        <input id="set-volume" type="range" min="0" max="100" step="5" value="80" />
+      </div>
+
+      <div class="setting-row">
+        <label for="set-graphics">Qualidade Gráfica</label>
+        <select id="set-graphics">
+          <option value="low">Baixa (PS1 · 0.65x)</option>
+          <option value="medium" selected>Média (Nativa · 1.0x)</option>
+          <option value="high">Alta (Nítida · 1.5x)</option>
+        </select>
+      </div>
+
+      <div class="setting-row setting-check">
+        <label>
+          <input id="set-debug" type="checkbox" />
+          Mostrar diagnóstico (F3)
+        </label>
+      </div>
+
+      <button id="btn-close-settings" class="btn btn-primary">Fechar</button>
     </div>
   </div>
 
@@ -82,12 +129,18 @@
   <div id="hud" class="hidden">
     <div id="damage-flash"></div>
 
+    <!-- Arma 2.5D em Primeira Pessoa (sprite pixelado em perspectiva) -->
+    <div id="weapon-layer">
+      <img id="weapon-sprite" alt="" draggable="false" />
+    </div>
+
     <div class="hud-top-left">
       <div class="room-badge">
-        <span>Sala: <strong id="hud-room-code">------</strong></span>
-        <button id="btn-copy-code" class="btn-mini" title="Copiar código">Copiar</button>
+        <span>SALA: <strong id="hud-room-code">------</strong></span>
+        <button id="btn-copy-code" class="btn-mini" title="Copiar código">COPIAR</button>
       </div>
       <div id="hud-net-status" class="net-status">Aguardando adversário...</div>
+      <div id="hud-spawn-shield" class="shield-badge hidden">PROTEÇÃO DE RESPAWN</div>
     </div>
 
     <div id="kill-feed" class="hud-top-right"></div>
@@ -110,8 +163,8 @@
     <div class="hud-bottom-right">
       <div class="weapon-slots" id="hud-weapon-slots">
         <span class="w-slot active" data-slot="1">1 SMG</span>
-        <span class="w-slot" data-slot="2">2 Escopeta</span>
-        <span class="w-slot" data-slot="3">3 Carabina</span>
+        <span class="w-slot" data-slot="2">2 DOZE</span>
+        <span class="w-slot" data-slot="3">3 RIFLE</span>
       </div>
       <div class="weapon-name" id="hud-weapon-name">Metralhadora</div>
       <div class="ammo-display">
@@ -119,7 +172,7 @@
         <span class="ammo-reserve">/ &infin;</span>
       </div>
       <div id="hud-reload-wrap" class="reload-wrap hidden">
-        <span>Recarregando...</span>
+        <span>RECARREGANDO...</span>
         <div class="reload-bar-bg">
           <div id="hud-reload-bar" class="reload-bar-fill"></div>
         </div>
@@ -139,9 +192,10 @@
   <!-- Overlay de Pausa / Cursor Liberado -->
   <div id="pause-overlay" class="overlay hidden">
     <div class="panel panel-compact">
-      <h2>Pausado</h2>
-      <p class="subtitle">Sala: <strong id="pause-room-code">------</strong></p>
+      <h2>PAUSADO</h2>
+      <p class="subtitle">SALA: <strong id="pause-room-code">------</strong></p>
       <button id="btn-resume" class="btn btn-primary">Voltar ao Jogo</button>
+      <button id="btn-pause-settings" class="btn btn-secondary">Configurações</button>
       <button id="btn-toggle-music" class="btn btn-secondary">Música: Ligada (M)</button>
       <button id="btn-copy-link" class="btn btn-secondary">Copiar Link de Convite</button>
       <button id="btn-leave" class="btn btn-danger">Sair da Sala</button>
@@ -152,7 +206,7 @@
   <!-- Placar (Tab) -->
   <div id="scoreboard" class="hidden">
     <div class="scoreboard-box">
-      <h3>Placar</h3>
+      <h3>PLACAR</h3>
       <table>
         <thead>
           <tr>

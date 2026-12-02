@@ -1,0 +1,45 @@
+# ARENA 97 — Base de FPS Multiplayer P2P Retrô
+
+Base reutilizável de FPS multiplayer 3D executada diretamente no navegador, com estética low-poly retrô inspirada em PS1 e Quake, foco em alto desempenho e arquitetura desacoplada.
+
+## Executar localmente
+
+```bash
+npm install
+npm run dev
+```
+
+Build de produção:
+
+```bash
+npm run build
+```
+
+## Controles
+
+- **WASD**: Movimentação
+- **Mouse**: Mirar (Pointer Lock)
+- **Clique Esquerdo**: Disparar
+- **Espaço**: Pular
+- **Shift**: Correr
+- **R**: Recarregar
+- **1 / 2 / 3**: Trocar arma (Metralhadora, Escopeta, Carabina)
+- **Tab**: Placar
+- **M**: Ligar/desligar música
+- **F3**: Painel de diagnóstico (FPS, Draw Calls, Triângulos, Latência)
+- **Esc**: Liberar cursor / Pausa / Configurações
+
+## Decisões Técnicas
+
+- **Estética retrô via assets, não pós-processamento:** Texturas industriais 128×128 geradas proceduralmente em `src/textures.js` com `NearestFilter` na ampliação e mipmaps para distância, materiais `MeshLambertMaterial` compartilhados e ausência de sombras dinâmicas ou filtros pesados.
+- **Primeira pessoa 2.5D + Terceira pessoa 3D:** A arma em 1ª pessoa usa sprite 2.5D pixelado em perspectiva 3/4 com *walk bob*, *camera sway*, recuo, recarga e flash de disparo; em 3ª pessoa, o oponente exibe modelo 3D low-poly com espessura real acompanhando `yaw` e `pitch`.
+- **Object Pooling com `InstancedMesh`:** Traçadores animados, faíscas de impacto e marcas de tiro nas paredes (que desaparecem em 10 s) usam pools fixos em 1 draw call por categoria, com `matrixAutoUpdate = false` em toda a arena estática.
+- **Arquitetura desacoplada:** `src/network/` e `src/physics.js` não dependem de Three.js; `src/weapon.js` não conhece rede; `src/world.js` é dirigido por dados de `src/config.js`; `src/game.js` coordena o conjunto.
+- **Multiplayer P2P (WebRTC / PeerJS):** Dois DataChannels por par (`state` sem retransmissão a 30 Hz e `events` confiável). Simulação fixa em 60 Hz, movimentação imediata no cliente, interpolação dos jogadores remotos e host autoritativo para dano, cadência, munição, proteção de respawn (2 s, encerrada ao disparar), mortes e placar.
+- **Áudio CC0 ultraleve:** 5 efeitos sonoros reais otimizados (< 90 KB no total) pré-decodificados na Web Audio API + música de fundo CC0 sob demanda (`preload="none"`).
+
+## Limitações Conhecidas
+
+- **NAT / Firewall entre redes distintas:** Conexões P2P diretas sobre UDP podem falhar em redes corporativas ou NAT simétrico. Nesses casos, configure um servidor TURN em `NETWORK.ICE_SERVERS` no arquivo `src/config.js`.
+- **Sinalização:** O projeto utiliza o servidor de sinalização padrão do PeerJS para troca inicial de SDP/ICE; para uso em produção contínua, recomenda-se hospedar uma instância própria do PeerServer.
+- **Testes automatizados:** A validação automatizada cobre física, colisões, armas, proteção de respawn, pools de efeitos e protocolo; testes entre duas redes distintas dependem de ambiente externo com navegadores reais.

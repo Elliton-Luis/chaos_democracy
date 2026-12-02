@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { EFFECTS } from './config.js';
 import { buildCollidersFromMap } from './physics.js';
+import { createArenaTextureSet } from './textures.js';
 
 // Objetos temporários reutilizáveis (evita spikes de Garbage Collection)
 const _pos = new THREE.Vector3();
@@ -35,32 +36,31 @@ export class World {
   }
 
   _setupLighting() {
-    const skyColor = this.mapData.skyColor ?? 0x6b7f94;
+    const skyColor = this.mapData.skyColor ?? 0x3b4248;
     const fogColor = this.mapData.fogColor ?? skyColor;
 
     this.scene.background = new THREE.Color(skyColor);
-    this.scene.fog = new THREE.Fog(fogColor, 26, 68);
+    // Névoa discreta para profundidade atmosférica retrô (PS1 / Quake)
+    this.scene.fog = new THREE.Fog(fogColor, 22, 62);
 
-    const hemiLight = new THREE.HemisphereLight(0xf1f5f9, 0x3b3a36, 0.9);
+    // Iluminação simples sem sombras dinâmicas (alto FPS + contraste claro de faces)
+    const hemiLight = new THREE.HemisphereLight(0xd8e0e8, 0x262420, 0.85);
     hemiLight.position.set(0, 25, 0);
     hemiLight.matrixAutoUpdate = false;
     hemiLight.updateMatrix();
     this.group.add(hemiLight);
 
-    const dirLight = new THREE.DirectionalLight(0xfff4e0, 0.95);
-    dirLight.position.set(16, 28, 12);
-    dirLight.castShadow = true;
-    dirLight.shadow.mapSize.set(1024, 1024);
-    dirLight.shadow.camera.near = 1;
-    dirLight.shadow.camera.far = 80;
-    const d = 26;
-    dirLight.shadow.camera.left = -d;
-    dirLight.shadow.camera.right = d;
-    dirLight.shadow.camera.top = d;
-    dirLight.shadow.camera.bottom = -d;
+    const dirLight = new THREE.DirectionalLight(0xffe8c8, 0.95);
+    dirLight.position.set(16, 26, 12);
     dirLight.matrixAutoUpdate = false;
     dirLight.updateMatrix();
     this.group.add(dirLight);
+
+    const fillLight = new THREE.DirectionalLight(0x7d98b3, 0.3);
+    fillLight.position.set(-18, 12, -14);
+    fillLight.matrixAutoUpdate = false;
+    fillLight.updateMatrix();
+    this.group.add(fillLight);
   }
 
   _freezeStatic(mesh) {
@@ -71,36 +71,41 @@ export class World {
   }
 
   _buildGeometry() {
-    const {
-      size,
-      wallHeight,
-      wallThickness,
-      floorColor,
-      gridColor,
-      wallColor,
-      trimColor = 0x56534d,
-      obstacles,
-    } = this.mapData;
+    const { size, wallHeight, wallThickness, obstacles } = this.mapData;
     const half = size / 2;
 
+    // Texturas procedurais retrô 128x128 reutilizadas em toda a arena
+    this.textures = createArenaTextureSet();
+
+    const makeMat = (tex, fallbackColor) =>
+      new THREE.MeshLambertMaterial({
+        color: tex ? 0xffffff : fallbackColor,
+        map: tex || null,
+        flatShading: true,
+      });
+
+    // Materiais compartilhados (poucos materiais = melhor batching e menor uso de VRAM)
+    const wallTexLong = this.textures.concreteWall ? this.textures.concreteWall.clone() : null;
+    if (wallTexLong) {
+      wallTexLong.needsUpdate = true;
+      wallTexLong.repeat.set(12, 1.4);
+    }
+    this._extraTextures = wallTexLong ? [wallTexLong] : [];
+
+    this.materials = {
+      floor: makeMat(this.textures.floor, 0x4c4f4d),
+      perimeter: makeMat(wallTexLong, 0x6c6a63),
+      concrete: makeMat(this.textures.concreteWall, 0x6c6a63),
+      crate: makeMat(this.textures.metalCrate, 0x5a6266),
+      rust: makeMat(this.textures.rustMetal, 0x5c4b41),
+    };
+
     const floorGeo = new THREE.PlaneGeometry(size, size);
-    const floorMat = new THREE.MeshLambertMaterial({ color: floorColor, flatShading: true });
-    const floor = new THREE.Mesh(floorGeo, floorMat);
+    const floor = new THREE.Mesh(floorGeo, this.materials.floor);
     floor.rotation.x = -Math.PI / 2;
-    floor.receiveShadow = true;
     this._freezeStatic(floor);
     this.group.add(floor);
     this.solidMeshes.push(floor);
-
-    const grid = new THREE.GridHelper(size, size / 2, gridColor, gridColor);
-    grid.position.y = 0.01;
-    grid.material.opacity = 0.38;
-    grid.material.transparent = true;
-    this._freezeStatic(grid);
-    this.group.add(grid);
-
-    const wallMat = new THREE.MeshLambertMaterial({ color: wallColor, flatShading: true });
-    const trimMat = new THREE.MeshLambertMaterial({ color: trimColor, flatShading: true });
 
     const wallSpecs = [
       { x: 0, y: wallHeight / 2, z: -half - wallThickness / 2, w: size + wallThickness * 2, h: wallHeight, d: wallThickness },
@@ -110,37 +115,20 @@ export class World {
     ];
 
     for (const w of wallSpecs) {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w.w, w.h, w.d), wallMat);
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w.w, w.h, w.d), this.materials.perimeter);
       mesh.position.set(w.x, w.y, w.z);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
       this._freezeStatic(mesh);
       this.group.add(mesh);
       this.solidMeshes.push(mesh);
-
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(w.w + 0.08, 0.22, w.d + 0.08), trimMat);
-      cap.position.set(w.x, wallHeight + 0.05, w.z);
-      this._freezeStatic(cap);
-      this.group.add(cap);
     }
 
     for (const obs of obstacles) {
-      const mat = new THREE.MeshLambertMaterial({ color: obs.color ?? 0x8b7e6d, flatShading: true });
+      const mat = this.materials[obs.mat] || this.materials.crate;
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(obs.w, obs.h, obs.d), mat);
       mesh.position.set(obs.x, obs.y, obs.z);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
       this._freezeStatic(mesh);
       this.group.add(mesh);
       this.solidMeshes.push(mesh);
-
-      const topCap = new THREE.Mesh(
-        new THREE.BoxGeometry(obs.w + 0.04, 0.12, obs.d + 0.04),
-        trimMat
-      );
-      topCap.position.set(obs.x, obs.y + obs.h / 2 - 0.05, obs.z);
-      this._freezeStatic(topCap);
-      this.group.add(topCap);
     }
   }
 
@@ -402,6 +390,24 @@ export class World {
 
   dispose() {
     this.scene.remove(this.group);
+    for (const mesh of this.solidMeshes) {
+      mesh.geometry?.dispose();
+    }
+    if (this.materials) {
+      for (const mat of Object.values(this.materials)) {
+        mat?.dispose();
+      }
+    }
+    if (this.textures) {
+      for (const tex of Object.values(this.textures)) {
+        tex?.dispose();
+      }
+    }
+    if (this._extraTextures) {
+      for (const tex of this._extraTextures) {
+        tex?.dispose();
+      }
+    }
     this.scene.remove(this.tracerMesh);
     this.scene.remove(this.holeMesh);
     this.scene.remove(this.sparkMesh);

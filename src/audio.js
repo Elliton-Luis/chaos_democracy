@@ -18,11 +18,19 @@ export class AudioEngine {
     this._loadingStarted = false;
 
     // Música de fundo sob demanda (streaming leve)
+    this.masterVolume = 0.8;
     this.musicEnabled = true;
+    this._inMatchMusic = false;
     this.musicEl = new Audio('./audio/music.mp3');
     this.musicEl.loop = true;
     this.musicEl.preload = 'none';
-    this.musicEl.volume = 0.22;
+    this.musicEl.volume = 0.22 * this.masterVolume;
+  }
+
+  setMasterVolume(vol) {
+    this.masterVolume = Math.max(0, Math.min(1, vol));
+    const baseMusic = this._inMatchMusic ? 0.18 : 0.26;
+    this.musicEl.volume = baseMusic * this.masterVolume;
   }
 
   _ensureContext() {
@@ -72,7 +80,7 @@ export class AudioEngine {
     src.playbackRate.value = playbackRate;
 
     const gain = ctx.createGain();
-    gain.gain.value = volume;
+    gain.gain.value = volume * this.masterVolume;
 
     src.connect(gain);
     gain.connect(ctx.destination);
@@ -82,7 +90,8 @@ export class AudioEngine {
 
   startMusic(inMatch = false) {
     this._ensureContext();
-    this.musicEl.volume = inMatch ? 0.18 : 0.26;
+    this._inMatchMusic = inMatch;
+    this.musicEl.volume = (inMatch ? 0.18 : 0.26) * this.masterVolume;
     if (this.musicEnabled) {
       this.musicEl.play().catch(() => {});
     }
