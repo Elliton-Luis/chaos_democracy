@@ -239,376 +239,351 @@ export function createArenaTextureSet() {
   };
 }
 
-// ---- Sprites 2.5D em perspectiva retrô (PS1 / Quake) para a arma em 1ª pessoa ----
-// Desenhados em perspectiva 3/4 mostrando topo, lateral esquerda/direita, cano, mira e volume real.
+// ---- Texturas 2D suaves para Sprites Billboard de Fumaça e Fogo ----
 
-export function createWeaponSpriteDataURL(weaponId, isFiring = false) {
-  if (typeof document === 'undefined') return '';
+export function createSmokeTexture() {
+  if (typeof document === 'undefined') return null;
+  const s = 64;
+  const c = createCanvas(s, s);
+  const ctx = c.getContext('2d');
+  const rand = mulberry32(901);
 
-  const w = 160;
-  const h = 120;
+  // Vários lóbulos suaves sobrepostos formam uma nuvem orgânica leve
+  const blobs = [
+    { x: 32, y: 32, r: 26, a: 0.72 },
+    { x: 24, y: 27, r: 19, a: 0.55 },
+    { x: 40, y: 29, r: 18, a: 0.55 },
+    { x: 30, y: 40, r: 17, a: 0.5 },
+    { x: 38, y: 38, r: 16, a: 0.45 },
+  ];
+
+  for (const b of blobs) {
+    const g = ctx.createRadialGradient(b.x, b.y, 2, b.x, b.y, b.r);
+    g.addColorStop(0, `rgba(245, 245, 245, ${b.a})`);
+    g.addColorStop(0.55, `rgba(215, 215, 215, ${b.a * 0.55})`);
+    g.addColorStop(1, 'rgba(180, 180, 180, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Ruído sutil apenas nos pixels visíveis
+  const img = ctx.getImageData(0, 0, s, s);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 8) continue;
+    const n = (rand() - 0.5) * 20;
+    d[i] = Math.max(0, Math.min(255, d[i] + n));
+    d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + n));
+    d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + n));
+  }
+  ctx.putImageData(img, 0, 0);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function createFireTexture() {
+  if (typeof document === 'undefined') return null;
+  const s = 64;
+  const c = createCanvas(s, s);
+  const ctx = c.getContext('2d');
+
+  const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  g.addColorStop(0, 'rgba(255, 255, 235, 1)');
+  g.addColorStop(0.28, 'rgba(255, 210, 75, 0.95)');
+  g.addColorStop(0.62, 'rgba(240, 95, 25, 0.65)');
+  g.addColorStop(1, 'rgba(180, 30, 10, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, s, s);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// ---- Armas 2D Pixel-Art (64x36) extrudadas em 3D estilo Minecraft (com espessura real!) ----
+
+const _extrudedWeaponCache = new Map();
+
+function drawWeaponPixelArt64(weaponId) {
+  const w = 64;
+  const h = 36;
   const c = createCanvas(w, h);
   const ctx = c.getContext('2d');
   ctx.imageSmoothingEnabled = false;
 
-  // Muzzle flash pixelado atrás da boca do cano quando disparando
-  if (isFiring) {
-    const fx = weaponId === 'shotgun' ? 68 : weaponId === 'sniper' ? 62 : weaponId === 'bazooka' || weaponId === 'rpg' ? 60 : 70;
-    const fy = weaponId === 'sniper' || weaponId === 'bazooka' || weaponId === 'rpg' ? 32 : 38;
-    ctx.fillStyle = weaponId === 'bazooka' || weaponId === 'rpg' ? '#ef4444' : '#ff922b';
-    ctx.beginPath();
-    ctx.moveTo(fx, fy - 24);
-    ctx.lineTo(fx + 8, fy - 7);
-    ctx.lineTo(fx + 26, fy - 12);
-    ctx.lineTo(fx + 12, fy + 2);
-    ctx.lineTo(fx + 22, fy + 16);
-    ctx.lineTo(fx + 4, fy + 8);
-    ctx.lineTo(fx - 8, fy + 20);
-    ctx.lineTo(fx - 10, fy + 4);
-    ctx.lineTo(fx - 26, fy - 6);
-    ctx.lineTo(fx - 9, fy - 8);
-    ctx.closePath();
-    ctx.fill();
+  const px = (x, y, rw, rh, color) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, rw, rh);
+  };
 
-    ctx.fillStyle = '#fff3bf';
-    ctx.fillRect(fx - 8, fy - 8, 16, 14);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(fx - 4, fy - 4, 8, 6);
-  }
-
+  // Orientação no canvas: esquerda (x=0) = coronha/trás, direita (x=63) = boca do cano
   if (weaponId === 'shotgun') {
-    // Escopeta em perspectiva 3/4: cano duplo/largo + telha de madeira + topo metálico
-    // Sombra/base inferior
-    ctx.fillStyle = '#1b1d20';
-    ctx.beginPath();
-    ctx.moveTo(64, 46);
-    ctx.lineTo(108, 118);
-    ctx.lineTo(148, 118);
-    ctx.lineTo(82, 46);
-    ctx.closePath();
-    ctx.fill();
-
-    // Lateral esquerda do receptor (volume)
-    ctx.fillStyle = '#343a40';
-    ctx.beginPath();
-    ctx.moveTo(74, 58);
-    ctx.lineTo(106, 118);
-    ctx.lineTo(126, 118);
-    ctx.lineTo(90, 56);
-    ctx.closePath();
-    ctx.fill();
-
-    // Superfície superior do cano e receptor
-    ctx.fillStyle = '#6c757d';
-    ctx.beginPath();
-    ctx.moveTo(65, 42);
-    ctx.lineTo(80, 42);
-    ctx.lineTo(136, 118);
-    ctx.lineTo(114, 118);
-    ctx.closePath();
-    ctx.fill();
-
-    // Telha de madeira (pump) envolvendo a parte inferior
-    ctx.fillStyle = '#7c4a26';
-    ctx.beginPath();
-    ctx.moveTo(74, 62);
-    ctx.lineTo(96, 62);
-    ctx.lineTo(112, 92);
-    ctx.lineTo(88, 94);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = '#5c3418';
-    ctx.fillRect(82, 74, 22, 4);
-    ctx.fillRect(86, 82, 22, 4);
-
-    // Boca do cano
-    ctx.fillStyle = '#111315';
-    ctx.fillRect(67, 42, 10, 6);
-    // Massa de mira
-    ctx.fillStyle = '#d97706';
-    ctx.fillRect(71, 39, 3, 4);
+    // Escopeta 64px: coronha de madeira, receptor metálico, cano + tubo inferior, telha de madeira
+    // Coronha
+    px(2, 18, 12, 7, '#7c4a26');
+    px(4, 17, 12, 5, '#925930');
+    px(12, 15, 7, 6, '#7c4a26');
+    px(2, 18, 2, 7, '#27272a'); // Soleira
+    // Receptor
+    px(18, 12, 16, 7, '#3f444a');
+    px(19, 12, 14, 2, '#6c757d'); // Brilho superior
+    px(22, 14, 6, 2, '#212529'); // Janela de ejeção
+    // Gatilho / guarda-mato
+    px(18, 19, 6, 3, '#27272a');
+    px(20, 19, 2, 2, '#111315');
+    // Cano superior longo
+    px(34, 12, 28, 3, '#525860');
+    px(34, 12, 28, 1, '#868e96');
+    px(60, 10, 2, 2, '#f59e0b'); // Massa de mira
+    // Tubo inferior
+    px(34, 16, 22, 2, '#343a40');
+    // Telha de madeira (pump)
+    px(36, 15, 13, 5, '#8b532b');
+    px(37, 16, 11, 1, '#a46538');
+    px(38, 18, 2, 2, '#5c3418');
+    px(42, 18, 2, 2, '#5c3418');
+    px(46, 18, 2, 2, '#5c3418');
   } else if (weaponId === 'sniper' || weaponId === 'rifle') {
-    // Sniper em perspectiva 3/4: cano longo, trilho superior, luneta telescópica
-    ctx.fillStyle = '#25292e';
-    ctx.beginPath();
-    ctx.moveTo(64, 46);
-    ctx.lineTo(104, 118);
-    ctx.lineTo(146, 118);
-    ctx.lineTo(80, 44);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = '#5c6670';
-    ctx.beginPath();
-    ctx.moveTo(62, 34);
-    ctx.lineTo(72, 34);
-    ctx.lineTo(132, 118);
-    ctx.lineTo(112, 118);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = '#383f45';
-    ctx.beginPath();
-    ctx.moveTo(72, 54);
-    ctx.lineTo(88, 52);
-    ctx.lineTo(112, 88);
-    ctx.lineTo(92, 92);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = '#1f2328';
-    ctx.beginPath();
-    ctx.moveTo(88, 58);
-    ctx.lineTo(104, 56);
-    ctx.lineTo(124, 92);
-    ctx.lineTo(106, 96);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#495057';
-    ctx.beginPath();
-    ctx.moveTo(91, 56);
-    ctx.lineTo(102, 55);
-    ctx.lineTo(118, 86);
-    ctx.lineTo(108, 88);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#3b82f6';
-    ctx.fillRect(108, 88, 12, 6);
+    // Sniper 64px: coronha tática, receptor pesado, luneta telescópica detalhada, cano longo + freio de boca
+    // Coronha
+    px(1, 15, 13, 8, '#2b3036');
+    px(3, 14, 11, 3, '#495057'); // Apoio de bochecha
+    px(4, 18, 6, 3, '#171a1c'); // Recorte tático
+    // Empunhadura
+    px(14, 20, 4, 8, '#212529');
+    px(13, 25, 4, 4, '#212529');
+    // Receptor + carregador
+    px(14, 13, 18, 7, '#495057');
+    px(15, 13, 16, 2, '#7b848c');
+    px(23, 20, 7, 7, '#27272a');
+    px(24, 21, 5, 5, '#3b4148');
+    // Guarda-mão + bipé dobrado
+    px(32, 14, 14, 5, '#343a40');
+    px(34, 15, 10, 1, '#5c646c');
+    // Cano super longo + freio de boca
+    px(46, 14, 14, 3, '#2b3036');
+    px(46, 14, 14, 1, '#6c757d');
+    px(60, 13, 3, 5, '#343a40'); // Freio de boca
+    // Luneta telescópica
+    px(19, 10, 2, 3, '#212529');
+    px(27, 10, 2, 3, '#212529');
+    px(14, 7, 21, 4, '#1f2328');
+    px(16, 7, 17, 1, '#6c757d');
+    px(13, 6, 4, 6, '#2b3036'); // Ocular
+    px(33, 6, 5, 6, '#2b3036'); // Objetiva
+    px(37, 7, 1, 4, '#3b82f6'); // Reflexo lente
   } else if (weaponId === 'ak47') {
-    // AK-47 em perspectiva 3/4: guarda-mão de madeira, cano + tubo de gás, carregador banana curvo
-    // Carregador curvo na lateral inferior
-    ctx.fillStyle = '#2b2d30';
-    ctx.beginPath();
-    ctx.moveTo(66, 76);
-    ctx.lineTo(84, 72);
-    ctx.lineTo(76, 112);
-    ctx.lineTo(58, 108);
-    ctx.closePath();
-    ctx.fill();
-
-    // Cano e tubo de gás
-    ctx.fillStyle = '#232629';
-    ctx.fillRect(66, 36, 9, 20);
-    ctx.fillStyle = '#525860';
-    ctx.fillRect(68, 36, 5, 16);
-
-    // Lateral esquerda do receptor metálico
-    ctx.fillStyle = '#2d3136';
-    ctx.beginPath();
-    ctx.moveTo(72, 56);
-    ctx.lineTo(106, 118);
-    ctx.lineTo(128, 118);
-    ctx.lineTo(90, 56);
-    ctx.closePath();
-    ctx.fill();
-
-    // Superfície superior metálica
-    ctx.fillStyle = '#60676e';
-    ctx.beginPath();
-    ctx.moveTo(74, 54);
-    ctx.lineTo(88, 54);
-    ctx.lineTo(144, 118);
-    ctx.lineTo(118, 118);
-    ctx.closePath();
-    ctx.fill();
-
-    // Guarda-mão de madeira icônico da AK-47
-    ctx.fillStyle = '#8b4e24';
-    ctx.beginPath();
-    ctx.moveTo(68, 54);
-    ctx.lineTo(86, 52);
-    ctx.lineTo(102, 82);
-    ctx.lineTo(82, 86);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#a86432';
-    ctx.beginPath();
-    ctx.moveTo(72, 53);
-    ctx.lineTo(84, 52);
-    ctx.lineTo(96, 76);
-    ctx.lineTo(85, 78);
-    ctx.closePath();
-    ctx.fill();
-
-    // Massa de mira frontal
-    ctx.fillStyle = '#1f2326';
-    ctx.fillRect(68, 33, 5, 6);
+    // AK-47 64px: coronha madeira, receptor escuro, carregador banana curvo, guarda-mão madeira, tubo de gás
+    // Coronha de madeira
+    px(2, 16, 13, 7, '#8b4e24');
+    px(4, 15, 11, 3, '#a86432');
+    px(2, 16, 2, 7, '#27272a');
+    // Empunhadura
+    px(16, 20, 4, 8, '#6e3d1c');
+    px(15, 25, 4, 4, '#5c3116');
+    // Receptor metálico
+    px(15, 13, 18, 7, '#2d3136');
+    px(16, 13, 16, 2, '#5c646c');
+    px(22, 15, 7, 2, '#868e96'); // Ferrolho
+    // Carregador banana curvo
+    px(27, 20, 6, 6, '#232629');
+    px(29, 25, 6, 6, '#2b3036');
+    px(31, 30, 6, 4, '#232629');
+    px(30, 21, 2, 11, '#3f454c');
+    // Guarda-mão de madeira
+    px(33, 13, 12, 6, '#9c5a2b');
+    px(34, 13, 10, 2, '#b8723d');
+    px(35, 16, 8, 1, '#6e3d1c');
+    // Tubo de gás + cano + massa de mira icônica
+    px(45, 12, 6, 2, '#343a40');
+    px(45, 14, 16, 3, '#27272a');
+    px(45, 14, 16, 1, '#6c757d');
+    px(56, 9, 3, 5, '#27272a'); // Mira frontal AK
+    px(60, 14, 3, 3, '#3f454c');
   } else if (weaponId === 'bazooka') {
-    // Bazuca: tubo verde-oliva largo em perspectiva 3/4 apoiado no ombro direito
-    // Lateral escura do tubo
-    ctx.fillStyle = '#2f3d29';
-    ctx.beginPath();
-    ctx.moveTo(56, 34);
-    ctx.lineTo(102, 118);
-    ctx.lineTo(132, 118);
-    ctx.lineTo(80, 32);
-    ctx.closePath();
-    ctx.fill();
-
-    // Topo iluminado do tubo
-    ctx.fillStyle = '#4f6444';
-    ctx.beginPath();
-    ctx.moveTo(58, 28);
-    ctx.lineTo(86, 26);
-    ctx.lineTo(156, 118);
-    ctx.lineTo(118, 118);
-    ctx.closePath();
-    ctx.fill();
-
-    // Anel metálico frontal (boca do tubo)
-    ctx.fillStyle = '#1f241d';
-    ctx.fillRect(56, 26, 30, 10);
-    ctx.fillStyle = '#738c64';
-    ctx.fillRect(58, 28, 26, 3);
-
-    // Faixa amarela militar + mira lateral
-    ctx.fillStyle = '#ca8a04';
-    ctx.beginPath();
-    ctx.moveTo(78, 52);
-    ctx.lineTo(104, 48);
-    ctx.lineTo(112, 60);
-    ctx.lineTo(84, 64);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = '#26292c';
-    ctx.fillRect(62, 46, 12, 16);
+    // Bazuca 64px: tubo largo verde-oliva, bocais metálicos reforçados, faixa amarela, mira e punho
+    // Bocal traseiro alargado
+    px(2, 10, 6, 14, '#36442f');
+    px(2, 10, 6, 3, '#586e4d');
+    px(1, 9, 2, 16, '#212529');
+    // Tubo principal verde-oliva
+    px(8, 12, 46, 10, '#4a5d40');
+    px(8, 12, 46, 3, '#6c855e'); // Brilho superior
+    px(8, 20, 46, 2, '#2d3927'); // Sombra inferior
+    // Faixas amarelas militares
+    px(42, 12, 5, 10, '#ca8a04');
+    px(42, 12, 5, 3, '#facc15');
+    // Anéis metálicos
+    px(20, 11, 3, 12, '#2b3036');
+    px(36, 11, 3, 12, '#2b3036');
+    // Bocal frontal reforçado
+    px(54, 11, 8, 12, '#36442f');
+    px(54, 11, 8, 3, '#6c855e');
+    px(60, 10, 3, 14, '#1f2326');
+    // Mira lateral + empunhadura + apoio de ombro
+    px(38, 6, 5, 6, '#27272a');
+    px(40, 7, 2, 3, '#ef4444');
+    px(26, 22, 5, 9, '#212529');
+    px(14, 22, 8, 4, '#2b3036');
   } else if (weaponId === 'rpg') {
-    // RPG-7: tubo metálico + proteção de madeira + ogiva verde-oliva na ponta
-    // Ogiva explosiva na ponta
-    ctx.fillStyle = '#3f5233';
-    ctx.beginPath();
-    ctx.moveTo(52, 22);
-    ctx.lineTo(68, 20);
-    ctx.lineTo(76, 38);
-    ctx.lineTo(54, 42);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#657d54';
-    ctx.beginPath();
-    ctx.moveTo(56, 20);
-    ctx.lineTo(66, 20);
-    ctx.lineTo(72, 34);
-    ctx.lineTo(60, 36);
-    ctx.closePath();
-    ctx.fill();
-    // Ponta detonadora metálica
-    ctx.fillStyle = '#9ca3af';
-    ctx.fillRect(57, 16, 6, 6);
-
-    // Tubo lançador escuro
-    ctx.fillStyle = '#2a2e33';
-    ctx.beginPath();
-    ctx.moveTo(64, 40);
-    ctx.lineTo(110, 118);
-    ctx.lineTo(154, 118);
-    ctx.lineTo(86, 38);
-    ctx.closePath();
-    ctx.fill();
-
-    // Topo metálico do tubo
-    ctx.fillStyle = '#525860';
-    ctx.beginPath();
-    ctx.moveTo(68, 38);
-    ctx.lineTo(84, 38);
-    ctx.lineTo(148, 118);
-    ctx.lineTo(124, 118);
-    ctx.closePath();
-    ctx.fill();
-
-    // Proteção térmica de madeira marrom no meio do tubo
-    ctx.fillStyle = '#7c4a26';
-    ctx.beginPath();
-    ctx.moveTo(84, 60);
-    ctx.lineTo(108, 56);
-    ctx.lineTo(132, 94);
-    ctx.lineTo(104, 98);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#9e6236';
-    ctx.beginPath();
-    ctx.moveTo(88, 60);
-    ctx.lineTo(104, 58);
-    ctx.lineTo(124, 90);
-    ctx.lineTo(108, 92);
-    ctx.closePath();
-    ctx.fill();
+    // RPG-7 64px: cone traseiro, tubo metálico, proteção de madeira, punhos e ogiva explosiva verde-oliva
+    // Funil traseiro
+    px(2, 12, 6, 10, '#343a40');
+    px(1, 11, 2, 12, '#1f2326');
+    // Tubo metálico principal
+    px(8, 14, 38, 6, '#3f454c');
+    px(8, 14, 38, 2, '#737c85');
+    // Proteção térmica de madeira marrom
+    px(18, 13, 16, 8, '#8b4e24');
+    px(18, 13, 16, 2, '#b06a38');
+    px(20, 19, 12, 2, '#5c3116');
+    // Dois punhos (gatilho e apoio)
+    px(28, 21, 4, 8, '#212529');
+    px(38, 20, 4, 8, '#212529');
+    // Mira frontal
+    px(42, 10, 3, 4, '#27272a');
+    // Ogiva explosiva PG-7V na ponta!
+    px(46, 15, 5, 4, '#36442f');
+    px(51, 12, 7, 10, '#4a5d40');
+    px(51, 12, 7, 3, '#6c855e');
+    px(58, 14, 4, 6, '#36442f');
+    px(62, 16, 2, 2, '#cbd5e1'); // Ponta detonadora
   } else {
-    // Metralhadora (SMG) em perspectiva 3/4 retrô (Quake / PS1)
-    // Cano frontal com profundidade
-    ctx.fillStyle = '#212529';
-    ctx.fillRect(67, 40, 11, 14);
-    ctx.fillStyle = '#495057';
-    ctx.fillRect(69, 40, 7, 10);
-
-    // Carregador inclinado visível na lateral esquerda
-    ctx.fillStyle = '#2b3036';
-    ctx.beginPath();
-    ctx.moveTo(64, 72);
-    ctx.lineTo(80, 68);
-    ctx.lineTo(84, 104);
-    ctx.lineTo(66, 108);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#495057';
-    ctx.fillRect(68, 74, 4, 28);
-
-    // Lateral esquerda do corpo (face mais escura para volume 3D)
-    ctx.fillStyle = '#2e3338';
-    ctx.beginPath();
-    ctx.moveTo(66, 52);
-    ctx.lineTo(98, 118);
-    ctx.lineTo(122, 118);
-    ctx.lineTo(84, 52);
-    ctx.closePath();
-    ctx.fill();
-
-    // Superfície superior (mais clara, transmite largura e profundidade)
-    ctx.fillStyle = '#6c757d';
-    ctx.beginPath();
-    ctx.moveTo(68, 48);
-    ctx.lineTo(86, 48);
-    ctx.lineTo(142, 118);
-    ctx.lineTo(114, 118);
-    ctx.closePath();
-    ctx.fill();
-
-    // Lateral direita sutil (iluminada)
-    ctx.fillStyle = '#495057';
-    ctx.beginPath();
-    ctx.moveTo(86, 48);
-    ctx.lineTo(92, 54);
-    ctx.lineTo(152, 118);
-    ctx.lineTo(142, 118);
-    ctx.closePath();
-    ctx.fill();
-
-    // Trilho e fendas de ventilação no topo
-    ctx.fillStyle = '#343a40';
-    ctx.fillRect(76, 56, 10, 4);
-    ctx.fillRect(82, 66, 12, 4);
-    ctx.fillRect(88, 76, 14, 4);
-
-    // Alça de mira traseira (três pontos retrô)
-    ctx.fillStyle = '#212529';
-    ctx.fillRect(102, 86, 22, 9);
-    ctx.fillStyle = '#868e96';
-    ctx.fillRect(104, 86, 5, 6);
-    ctx.fillRect(117, 86, 5, 6);
-    // Massa de mira frontal
-    ctx.fillStyle = '#212529';
-    ctx.fillRect(74, 43, 4, 7);
-    ctx.fillStyle = '#f59e0b';
-    ctx.fillRect(75, 43, 2, 3);
-
-    // Mão / luva retrô segurando o punho no canto inferior direito
-    ctx.fillStyle = '#4a3a2c';
-    ctx.fillRect(118, 102, 34, 18);
-    ctx.fillStyle = '#6b5340';
-    ctx.fillRect(122, 104, 24, 8);
+    // SMG (Metralhadora) 64px: coronha retrátil, corpo compacto, trilho superior, carregador vertical, cano + supressor curto
+    // Coronha metálica retrátil
+    px(3, 13, 3, 9, '#2b3036');
+    px(6, 14, 11, 2, '#495057');
+    px(6, 19, 11, 2, '#343a40');
+    // Corpo principal compacto
+    px(16, 12, 26, 9, '#343a40');
+    px(17, 12, 24, 2, '#6c757d');
+    px(20, 15, 16, 2, '#212529'); // Detalhe lateral
+    px(26, 14, 6, 3, '#495057');
+    // Alça e massa de mira
+    px(18, 9, 4, 3, '#212529');
+    px(38, 9, 3, 3, '#212529');
+    px(39, 9, 1, 2, '#f59e0b');
+    // Empunhadura traseira
+    px(18, 21, 5, 9, '#212529');
+    px(17, 27, 5, 4, '#1a1d20');
+    // Carregador longo levemente inclinado
+    px(32, 21, 5, 11, '#2b3036');
+    px(33, 22, 2, 9, '#495057');
+    // Guarda-mão + cano
+    px(42, 13, 10, 6, '#27272a');
+    px(43, 14, 8, 1, '#525860');
+    px(52, 14, 10, 4, '#212529');
+    px(52, 14, 10, 1, '#6c757d');
   }
 
-  addGrain(ctx, w, h, weaponId === 'shotgun' ? 711 : weaponId === 'rifle' ? 722 : 700, 12);
-  return c.toDataURL('image/png');
+  return c;
 }
+
+// Converte a pixel-art 2D (64x36) em 1 BufferGeometry 3D extrudado (estilo item do Minecraft!)
+// Orientado ao longo de -Z (boca do cano em -Z, coronha em +Z, espessura no eixo X).
+export function createExtrudedWeaponGeometry(weaponId) {
+  if (_extrudedWeaponCache.has(weaponId)) {
+    return _extrudedWeaponCache.get(weaponId);
+  }
+
+  if (typeof document === 'undefined') {
+    const fallback = new THREE.BoxGeometry(0.06, 0.12, 0.55);
+    _extrudedWeaponCache.set(weaponId, fallback);
+    return fallback;
+  }
+
+  const canvas = drawWeaponPixelArt64(weaponId);
+  const w = canvas.width;
+  const h = canvas.height;
+  const ctx = canvas.getContext('2d');
+  const data = ctx.getImageData(0, 0, w, h).data;
+
+  const isOpaque = (x, y) => {
+    if (x < 0 || x >= w || y < 0 || y >= h) return false;
+    return data[(y * w + x) * 4 + 3] > 128;
+  };
+
+  // Escala em metros: 64px ≈ 0.78m de comprimento (bazuca/sniper um pouco mais longas)
+  const scaleMult = (weaponId === 'bazooka' || weaponId === 'rpg' || weaponId === 'sniper') ? 1.25 : 1.0;
+  const pixelSize = 0.0122 * scaleMult;
+  const halfDepth = (weaponId === 'bazooka' || weaponId === 'rpg' ? 0.045 : 0.028);
+
+  const positions = [];
+  const normals = [];
+  const colors = [];
+
+  const pushQuad = (p0, p1, p2, p3, n, r, g, b) => {
+    positions.push(
+      p0[0], p0[1], p0[2],
+      p1[0], p1[1], p1[2],
+      p2[0], p2[1], p2[2],
+      p0[0], p0[1], p0[2],
+      p2[0], p2[1], p2[2],
+      p3[0], p3[1], p3[2]
+    );
+    for (let i = 0; i < 6; i++) {
+      normals.push(n[0], n[1], n[2]);
+      colors.push(r, g, b);
+    }
+  };
+
+  const cx = w * 0.5;
+  const cy = h * 0.5;
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (!isOpaque(x, y)) continue;
+
+      const idx = (y * w + x) * 4;
+      const r = data[idx] / 255;
+      const g = data[idx + 1] / 255;
+      const b = data[idx + 2] / 255;
+
+      // Mapeia x -> -Z (frente da arma) e y -> -Y (cima/baixo)
+      const z0 = -(x - cx) * pixelSize;
+      const z1 = -(x + 1 - cx) * pixelSize;
+      const y0 = -(y - cy) * pixelSize;
+      const y1 = -(y + 1 - cy) * pixelSize;
+      const xL = -halfDepth;
+      const xR = halfDepth;
+
+      // Face direita (+X)
+      pushQuad([xR, y0, z0], [xR, y1, z0], [xR, y1, z1], [xR, y0, z1], [1, 0, 0], r, g, b);
+      // Face esquerda (-X)
+      pushQuad([xL, y0, z1], [xL, y1, z1], [xL, y1, z0], [xL, y0, z0], [-1, 0, 0], r * 0.9, g * 0.9, b * 0.9);
+
+      // Bordas extrudadas (somente onde faz fronteira com transparente)
+      if (!isOpaque(x, y - 1)) {
+        pushQuad([xL, y0, z0], [xR, y0, z0], [xR, y0, z1], [xL, y0, z1], [0, 1, 0], Math.min(1, r * 1.12), Math.min(1, g * 1.12), Math.min(1, b * 1.12));
+      }
+      if (!isOpaque(x, y + 1)) {
+        pushQuad([xL, y1, z1], [xR, y1, z1], [xR, y1, z0], [xL, y1, z0], [0, -1, 0], r * 0.72, g * 0.72, b * 0.72);
+      }
+      if (!isOpaque(x - 1, y)) {
+        pushQuad([xL, y0, z0], [xL, y1, z0], [xR, y1, z0], [xR, y0, z0], [0, 0, 1], r * 0.85, g * 0.85, b * 0.85);
+      }
+      if (!isOpaque(x + 1, y)) {
+        pushQuad([xR, y0, z1], [xR, y1, z1], [xL, y1, z1], [xL, y0, z1], [0, 0, -1], r * 0.85, g * 0.85, b * 0.85);
+      }
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.computeBoundingSphere();
+
+  _extrudedWeaponCache.set(weaponId, geo);
+  return geo;
+}
+
+// Mantido para compatibilidade caso algum módulo chame diretamente
+export function createWeaponSpriteDataURL() {
+  return '';
+}
+

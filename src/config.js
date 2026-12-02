@@ -173,11 +173,12 @@ export const WEAPONS = {
     slot: 5,
     name: 'Bazuca',
     shortName: 'BAZUCA',
-    summary: 'Explosivo · Raio 4.5m',
+    summary: 'Míssil · Hitkill direto · 4.5m',
     rpm: 30,
-    damage: 95,
+    damage: 120, // Hitkill se pegar em cheio
     splashRadius: 4.5,
     explosive: true,
+    projectileSpeed: 24, // m/s (visível voando e interceptável por balas)
     pellets: 1,
     magSize: 1,
     reloadTime: 2.3,
@@ -187,8 +188,8 @@ export const WEAPONS = {
     tracerDuration: 0.16,
     tracerSpeed: 95,
     tracerColor: 0xf97316,
-    recoilKick: 0.11,
-    cameraKick: 0.06,
+    recoilKick: 0.14,
+    cameraKick: 0.075,
     soundProfile: 'rocket',
   },
   rpg: {
@@ -196,11 +197,12 @@ export const WEAPONS = {
     slot: 6,
     name: 'RPG-7',
     shortName: 'RPG',
-    summary: 'Explosivo · Raio 5.5m',
+    summary: 'Foguete · Hitkill direto · 5.5m',
     rpm: 28,
-    damage: 110,
+    damage: 130, // Hitkill se pegar em cheio
     splashRadius: 5.5,
     explosive: true,
+    projectileSpeed: 28, // m/s
     pellets: 1,
     magSize: 1,
     reloadTime: 2.6,
@@ -210,8 +212,8 @@ export const WEAPONS = {
     tracerDuration: 0.18,
     tracerSpeed: 90,
     tracerColor: 0xef4444,
-    recoilKick: 0.12,
-    cameraKick: 0.068,
+    recoilKick: 0.15,
+    cameraKick: 0.085,
     soundProfile: 'rocket',
   },
 };
@@ -230,7 +232,8 @@ export const EFFECTS = {
   BULLET_HOLE_POOL_SIZE: 96,
   TRACER_POOL_SIZE: 64,
   SPARK_POOL_SIZE: 96,
-  EXPLOSION_POOL_SIZE: 12,
+  SMOKE_POOL_SIZE: 110,
+  FIRE_POOL_SIZE: 28,
 };
 
 export const MAPS = {

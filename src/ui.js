@@ -318,17 +318,11 @@ export class UI {
     }
   }
 
-  updateWeaponSprite({ weaponId, alive, firing, bobX, bobY, swayX, swayY, recoil, reloadDrop }) {
-    const sprite = this.el.weaponSprite;
-    if (!sprite) return;
-    sprite.style.visibility = alive ? 'visible' : 'hidden';
-    if (!alive) return;
-
-    this._setWeaponSpriteState(weaponId, firing);
-    const tx = -50 + swayX + bobX;
-    const ty = swayY + bobY + recoil * 42 + reloadDrop * 120;
-    const rot = -recoil * 7 - reloadDrop * 18;
-    sprite.style.transform = `translate3d(${tx.toFixed(1)}%, ${ty.toFixed(1)}px, 0) rotate(${rot.toFixed(1)}deg)`;
+  updateWeaponSprite() {
+    // Agora a arma em 1ª pessoa é renderizada como pixel-art 64px extrudada em 3D (estilo Minecraft) na câmera.
+    if (this.el.weaponSprite) {
+      this.el.weaponSprite.style.visibility = 'hidden';
+    }
   }
 
   setMusicEnabled(enabled) {

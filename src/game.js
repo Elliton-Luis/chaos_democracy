@@ -86,6 +86,7 @@ export class Game {
     // Estado autoritativo do host por jogador (cadência e munição)
     this._hostLastShotTime = new Map();
     this._hostAmmo = new Map();
+    this._rocketSeq = 0;
 
     // Animação do sprite 2.5D em primeira pessoa e mira telescópica
     this._cameraKick = 0;
@@ -301,6 +302,7 @@ export class Game {
       spawnIndex,
     });
     local.spawnAt(this.world.getSpawnPoint(spawnIndex));
+    this.camera.add(local.createViewmodel());
 
     this.localPlayer = local;
     this.players.set(localId, local);
@@ -374,6 +376,7 @@ export class Game {
   _clearPlayers() {
     for (const p of this.players.values()) {
       if (p.meshGroup) this.scene.remove(p.meshGroup);
+      if (p.viewmodel) this.camera.remove(p.viewmodel);
     }
     this.players.clear();
     this.localPlayer = null;
@@ -560,6 +563,16 @@ export class Game {
         break;
       }
 
+      case MSG.ROCKET_SPAWN: {
+        this._handleIncomingRocketSpawn(peerId, msg);
+        break;
+      }
+
+      case MSG.ROCKET_EXPLODE: {
+        this._applyRocketExplode(msg);
+        break;
+      }
+
       case MSG.DAMAGE: {
         this._applyDamageEvent(msg);
         break;
@@ -666,28 +679,99 @@ export class Game {
     }
   }
 
-  _hostResolveShotDamage(shooterId, weaponCfg, pellets) {
-    if (weaponCfg.explosive && pellets.length > 0) {
-      const impact = pellets[0].hitPoint;
-      const radius = weaponCfg.splashRadius || 4.5;
-      for (const victim of this.players.values()) {
-        if (!victim.alive) continue;
-        const dist = Math.hypot(
-          victim.x - impact.x,
-          victim.y + 0.9 - impact.y,
-          victim.z - impact.z
-        );
-        if (dist <= radius) {
-          const falloff = Math.max(0.25, 1 - (dist / radius) * 0.75);
-          // Auto-dano reduzido para não punir excessivamente (estilo Quake)
-          const selfFactor = victim.id === shooterId ? 0.5 : 1;
-          const dmg = Math.round(weaponCfg.damage * falloff * selfFactor);
-          if (dmg > 0) {
-            this._hostProcessHit(shooterId, victim.id, dmg, false, true);
-          }
+  _handleIncomingRocketSpawn(peerId, msg) {
+    const shooterId = this.isHost ? peerId : msg.shooterId;
+    const shooter = this.players.get(shooterId);
+    if (!shooter || !shooter.alive) return;
+
+    const weaponCfg = WEAPONS[msg.weaponId] || WEAPONS.bazooka;
+    if (this.isHost && !this._hostValidateAmmoAndCadence(shooterId, weaponCfg)) {
+      return;
+    }
+
+    shooter.spawnProtectionTimer = 0;
+    shooter.triggerMuzzleFlash();
+    this.audio.playShoot(false, 'rocket');
+
+    this.world.spawnRocket({
+      id: msg.id,
+      shooterId,
+      weaponId: weaponCfg.id,
+      origin: msg.origin,
+      direction: msg.direction,
+      speed: weaponCfg.projectileSpeed || 24,
+      splashRadius: weaponCfg.splashRadius || 4.5,
+      damage: weaponCfg.damage || 120,
+    });
+
+    if (this.isHost) {
+      this.net.broadcastEvent({ ...msg, shooterId }, peerId);
+    }
+  }
+
+  _hostDetonateRocket(rocket, point, directHitPlayerId = null, detonatedById = null) {
+    if (!rocket) return;
+    const explodeEvent = {
+      type: MSG.ROCKET_EXPLODE,
+      id: rocket.id,
+      point: { x: point.x, y: point.y, z: point.z },
+      splashRadius: rocket.splashRadius,
+      weaponId: rocket.weaponId,
+    };
+    this._applyRocketExplode(explodeEvent);
+    this.net.broadcastEvent(explodeEvent);
+
+    if (!this.isHost) return;
+
+    const attackerId = detonatedById || rocket.shooterId;
+    const radius = rocket.splashRadius || 4.5;
+
+    for (const victim of this.players.values()) {
+      if (!victim.alive) continue;
+
+      // Impacto direto no jogador: HITKILL garantido (120 HP Bazuca / 130 HP RPG)
+      if (directHitPlayerId && victim.id === directHitPlayerId) {
+        this._hostProcessHit(attackerId, victim.id, rocket.damage, false, true);
+        continue;
+      }
+
+      const dist = Math.hypot(
+        victim.x - point.x,
+        victim.y + 0.9 - point.y,
+        victim.z - point.z
+      );
+      if (dist <= radius) {
+        const falloff = Math.max(0.25, 1 - (dist / radius) * 0.75);
+        const selfFactor = victim.id === attackerId ? 0.5 : 1;
+        const dmg = Math.round(rocket.damage * falloff * selfFactor);
+        if (dmg > 0) {
+          this._hostProcessHit(attackerId, victim.id, dmg, false, true);
         }
       }
-      return;
+    }
+  }
+
+  _applyRocketExplode(msg) {
+    this.world.removeRocket(msg.id);
+    const weaponCfg = WEAPONS[msg.weaponId] || WEAPONS.bazooka;
+    this.world.addExplosion(msg.point, msg.splashRadius || weaponCfg.splashRadius, weaponCfg.tracerColor);
+
+    const local = this.localPlayer;
+    const dist = local
+      ? Math.hypot(local.x - msg.point.x, local.y - msg.point.y, local.z - msg.point.z)
+      : 0;
+    this.audio.playExplosion(dist < 18);
+  }
+
+  _hostResolveShotDamage(shooterId, weaponCfg, pellets) {
+    // Se uma bala acertou um míssil/RPG no ar, explode o míssil imediatamente!
+    for (const p of pellets) {
+      if (p.hitRocketId) {
+        const rocket = this.world.rockets.get(p.hitRocketId);
+        if (rocket) {
+          this._hostDetonateRocket(rocket, p.hitPoint || { x: rocket.x, y: rocket.y, z: rocket.z }, null, shooterId);
+        }
+      }
     }
 
     const damageByVictim = new Map();
@@ -924,25 +1008,16 @@ export class Game {
     }
 
     const bobScale = local.grounded ? Math.min(1, horizSpeed / PLAYER.MOVE_SPEED) : 0;
-    const bobX = Math.cos(this._fpBobPhase) * 2.2 * bobScale;
-    const bobY = Math.abs(Math.sin(this._fpBobPhase)) * 10 * bobScale;
+    const bobX = Math.cos(this._fpBobPhase) * 0.012 * bobScale;
+    const bobY = Math.abs(Math.sin(this._fpBobPhase)) * 0.016 * bobScale;
 
-    this._fpRecoil = Math.max(0, this._fpRecoil - dt * 5.2);
-    this._fpFlashTimer = Math.max(0, this._fpFlashTimer - dt);
-
-    const targetReload = this.weapon.reloading ? 1 : 0;
-    this._fpReloadDrop += (targetReload - this._fpReloadDrop) * Math.min(1, dt * 10);
-
-    this.ui.updateWeaponSprite({
-      weaponId: this.weapon.config.id,
-      alive: local.alive && !this._isScoped,
-      firing: this._fpFlashTimer > 0,
+    this.ui.updateWeaponSprite();
+    local.updateVisuals(dt, this.weapon.reloading, {
+      scoped: this._isScoped,
       bobX,
       bobY,
-      swayX: this._fpSwayX,
-      swayY: this._fpSwayY,
-      recoil: this._fpRecoil,
-      reloadDrop: this._fpReloadDrop,
+      swayX: this._fpSwayX * 0.004,
+      swayY: this._fpSwayY * 0.002,
     });
   }
 
@@ -1007,6 +1082,19 @@ export class Game {
       }
     }
 
+    // Atualiza mísseis/RPGs voando no ar (com fumaça na cauda e detecção de impacto)
+    this.world.stepRockets(dt, this.players, (rocket, point, directHitPlayerId) => {
+      if (this.isHost) {
+        this._hostDetonateRocket(rocket, point, directHitPlayerId);
+      } else {
+        // Cliente remove visualmente ao colidir; confirmação de dano vem do host
+        this.world.removeRocket(rocket.id);
+        const wCfg = WEAPONS[rocket.weaponId] || WEAPONS.bazooka;
+        this.world.addExplosion(point, rocket.splashRadius, wCfg.tracerColor);
+        this.audio.playExplosion(true);
+      }
+    });
+
     if (this.syncScheduler.shouldSend(dt) && this.net.hasConnectedPeers()) {
       const stateMsg = createStateMessage(local.id, local.getStateSnapshot());
       this.net.broadcastState(stateMsg);
@@ -1029,13 +1117,42 @@ export class Game {
     local.spawnProtectionTimer = 0;
 
     this.audio.playShoot(true, cfg.soundProfile);
-    this._fpRecoil = Math.min(1.15, this._fpRecoil + (cfg.pellets > 1 ? 0.95 : 0.45));
-    this._fpFlashTimer = 0.05;
-    this._cameraKick = Math.min(0.08, this._cameraKick + (cfg.cameraKick ?? 0.012));
+    local.triggerRecoil(cfg.recoilKick);
+    this._cameraKick = Math.min(0.11, this._cameraKick + (cfg.cameraKick ?? 0.012));
 
     this._syncCamera();
     const origin = local.getEyePosition();
     _shotDir.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
+    _muzzleOffset.set(0.2, -0.14, -0.55).applyQuaternion(this.camera.quaternion);
+    _tracerStart.copy(origin).add(_muzzleOffset);
+
+    // Bazuca e RPG lançam míssil físico voando com fumaça na cauda!
+    if (cfg.explosive) {
+      const rocketId = `${local.id}-${++this._rocketSeq}`;
+      const rocketOrigin = { x: _tracerStart.x, y: _tracerStart.y, z: _tracerStart.z };
+      const rocketDir = { x: _shotDir.x, y: _shotDir.y, z: _shotDir.z };
+
+      this.world.spawnRocket({
+        id: rocketId,
+        shooterId: local.id,
+        weaponId: cfg.id,
+        origin: rocketOrigin,
+        direction: rocketDir,
+        speed: cfg.projectileSpeed || 24,
+        splashRadius: cfg.splashRadius || 4.5,
+        damage: cfg.damage || 120,
+      });
+
+      this.net.broadcastEvent({
+        type: MSG.ROCKET_SPAWN,
+        id: rocketId,
+        shooterId: local.id,
+        weaponId: cfg.id,
+        origin: rocketOrigin,
+        direction: rocketDir,
+      });
+      return;
+    }
 
     const targetMeshes = [];
     for (const p of this.players.values()) {
@@ -1043,25 +1160,21 @@ export class Game {
         p.getHitMeshes(targetMeshes);
       }
     }
+    const rocketMeshes = this.world.getRocketHitMeshes();
 
     const pellets = this.weapon.performHitscan(
       origin,
       _shotDir,
       this.world.getSolidMeshes(),
       targetMeshes,
-      this._isScoped
+      this._isScoped,
+      rocketMeshes
     );
-
-    _muzzleOffset.set(0.16, -0.14, -0.45).applyQuaternion(this.camera.quaternion);
-    _tracerStart.copy(origin).add(_muzzleOffset);
 
     const sparkPerPellet = cfg.pellets > 1 ? 1 : 3;
     for (const p of pellets) {
       this.world.addTracer(_tracerStart, p.hitPoint, cfg.tracerColor, cfg.tracerDuration, cfg.tracerSpeed);
-      if (cfg.explosive) {
-        this.world.addExplosion(p.hitPoint, cfg.splashRadius, cfg.tracerColor);
-        this.audio.playExplosion(true);
-      } else if (p.hitNormal) {
+      if (p.hitNormal) {
         this.world.addBulletHole(p.hitPoint, p.hitNormal);
         this.world.addImpactSparks(p.hitPoint, p.hitNormal, 0xfde047, sparkPerPellet);
       } else if (p.hitPlayerId) {

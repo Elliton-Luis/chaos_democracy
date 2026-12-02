@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { EFFECTS } from './config.js';
 import { buildCollidersFromMap } from './physics.js';
-import { createArenaTextureSet } from './textures.js';
+import { createArenaTextureSet, createFireTexture, createSmokeTexture } from './textures.js';
 
 // Objetos temporários reutilizáveis (evita spikes de Garbage Collection)
 const _pos = new THREE.Vector3();
@@ -211,33 +211,69 @@ export class World {
     this.sparkMesh.instanceColor.needsUpdate = true;
     this.scene.add(this.sparkMesh);
 
-    // 4. Pool de Explosões Low-Poly (Bazuca / RPG — InstancedMesh, 1 draw call)
-    const expCount = EFFECTS.EXPLOSION_POOL_SIZE || 12;
-    const expGeo = new THREE.IcosahedronGeometry(1, 0);
-    const expMat = new THREE.MeshBasicMaterial({
-      color: 0xffffff,
-      transparent: true,
-      opacity: 0.85,
-    });
-    this.explosionMesh = new THREE.InstancedMesh(expGeo, expMat, expCount);
-    this.explosionMesh.frustumCulled = false;
-    this.explosionMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.explosionSlots = [];
-    for (let i = 0; i < expCount; i++) {
-      this.explosionMesh.setMatrixAt(i, _hiddenMat);
-      this.explosionMesh.setColorAt(i, _color.setHex(0xf97316));
-      this.explosionSlots.push({
+    // 4. Pools de Sprites 2D Billboard (viram sempre para a câmera) de Fumaça Suave e Fogo
+    this.smokeTexture = createSmokeTexture();
+    this.fireTexture = createFireTexture();
+
+    const smokeCount = EFFECTS.SMOKE_POOL_SIZE || 110;
+    this.smokeSlots = [];
+    for (let i = 0; i < smokeCount; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: this.smokeTexture,
+        color: 0xb8bec4,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      });
+      const sprite = new THREE.Sprite(mat);
+      sprite.visible = false;
+      sprite.frustumCulled = false;
+      this.scene.add(sprite);
+      this.smokeSlots.push({
         active: false,
+        sprite,
+        mat,
         age: 0,
-        duration: 0.36,
-        maxRadius: 3.5,
-        px: 0, py: 0, pz: 0,
+        duration: 1.2,
+        startScale: 0.4,
+        endScale: 2.0,
+        maxOpacity: 0.65,
+        vx: 0, vy: 0, vz: 0,
       });
     }
-    this.explosionCursor = 0;
-    this.explosionMesh.instanceMatrix.needsUpdate = true;
-    this.explosionMesh.instanceColor.needsUpdate = true;
-    this.scene.add(this.explosionMesh);
+    this.smokeCursor = 0;
+
+    const fireCount = EFFECTS.FIRE_POOL_SIZE || 28;
+    this.fireSlots = [];
+    for (let i = 0; i < fireCount; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: this.fireTexture,
+        color: 0xffd166,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const sprite = new THREE.Sprite(mat);
+      sprite.visible = false;
+      sprite.frustumCulled = false;
+      this.scene.add(sprite);
+      this.fireSlots.push({
+        active: false,
+        sprite,
+        mat,
+        age: 0,
+        duration: 0.34,
+        startScale: 0.8,
+        endScale: 3.6,
+        vx: 0, vy: 0, vz: 0,
+      });
+    }
+    this.fireCursor = 0;
+
+    // 5. Mísseis / RPGs ativos voando no ar (com hitbox interceptável por balas!)
+    this.rockets = new Map();
+    this._rocketRay = new THREE.Raycaster();
   }
 
   getColliders() {
@@ -334,23 +370,298 @@ export class World {
     this.sparkMesh.instanceColor.needsUpdate = true;
   }
 
+  addSmokePuff(point, {
+    color = 0x9ca3af,
+    startScale = 0.35,
+    endScale = 1.4,
+    duration = 0.85,
+    maxOpacity = 0.55,
+    vx = 0,
+    vy = 0.8,
+    vz = 0,
+  } = {}) {
+    if (!point) return;
+    const idx = this.smokeCursor;
+    this.smokeCursor = (this.smokeCursor + 1) % this.smokeSlots.length;
+    const s = this.smokeSlots[idx];
+    s.active = true;
+    s.age = 0;
+    s.duration = duration;
+    s.startScale = startScale;
+    s.endScale = endScale;
+    s.maxOpacity = maxOpacity;
+    s.vx = vx;
+    s.vy = vy;
+    s.vz = vz;
+    s.mat.color.setHex(color);
+    s.mat.opacity = maxOpacity;
+    s.mat.rotation = Math.random() * Math.PI * 2;
+    s.sprite.position.set(point.x, point.y, point.z);
+    s.sprite.scale.set(startScale, startScale, 1);
+    s.sprite.visible = true;
+  }
+
+  addFirePuff(point, {
+    color = 0xffb703,
+    startScale = 0.7,
+    endScale = 3.2,
+    duration = 0.32,
+    vx = 0,
+    vy = 0.6,
+    vz = 0,
+  } = {}) {
+    if (!point) return;
+    const idx = this.fireCursor;
+    this.fireCursor = (this.fireCursor + 1) % this.fireSlots.length;
+    const f = this.fireSlots[idx];
+    f.active = true;
+    f.age = 0;
+    f.duration = duration;
+    f.startScale = startScale;
+    f.endScale = endScale;
+    f.vx = vx;
+    f.vy = vy;
+    f.vz = vz;
+    f.mat.color.setHex(color);
+    f.mat.opacity = 1;
+    f.mat.rotation = Math.random() * Math.PI * 2;
+    f.sprite.position.set(point.x, point.y, point.z);
+    f.sprite.scale.set(startScale, startScale, 1);
+    f.sprite.visible = true;
+  }
+
   addExplosion(point, radius = 4.5, colorHex = 0xf97316) {
     if (!point) return;
-    const idx = this.explosionCursor;
-    this.explosionCursor = (this.explosionCursor + 1) % this.explosionSlots.length;
-    const e = this.explosionSlots[idx];
-    e.active = true;
-    e.age = 0;
-    e.duration = 0.34;
-    e.maxRadius = Math.max(1.8, radius * 0.58);
-    e.px = point.x;
-    e.py = point.y;
-    e.pz = point.z;
+    const scaleFactor = Math.max(0.85, radius / 4.5);
 
-    this.explosionMesh.setColorAt(idx, _color.setHex(colorHex));
-    this.explosionMesh.instanceColor.needsUpdate = true;
+    // Camada 1: núcleo de fogo brilhante (3 sprites billboard sobrepostos)
+    this.addFirePuff(point, {
+      color: 0xfff3b0,
+      startScale: 0.9 * scaleFactor,
+      endScale: 3.4 * scaleFactor,
+      duration: 0.26,
+      vy: 0.5,
+    });
+    for (let i = 0; i < 2; i++) {
+      this.addFirePuff(
+        {
+          x: point.x + (Math.random() - 0.5) * 0.9,
+          y: point.y + (Math.random() - 0.5) * 0.7,
+          z: point.z + (Math.random() - 0.5) * 0.9,
+        },
+        {
+          color: colorHex,
+          startScale: 0.8 * scaleFactor,
+          endScale: 3.8 * scaleFactor,
+          duration: 0.34 + Math.random() * 0.1,
+          vx: (Math.random() - 0.5) * 1.4,
+          vy: 0.8 + Math.random() * 0.8,
+          vz: (Math.random() - 0.5) * 1.4,
+        }
+      );
+    }
 
-    this.addImpactSparks(point, { x: 0, y: 1, z: 0 }, 0xfb923c, 12);
+    // Camada 2: nuvem densa de fumaça suave em múltiplas camadas (billboard 2D)
+    const smokeColors = [0x3b3f45, 0x565c64, 0x7a828c, 0x4b5058];
+    for (let i = 0; i < 10; i++) {
+      const ang = (i / 10) * Math.PI * 2 + Math.random() * 0.4;
+      const dist = (0.35 + Math.random() * 1.15) * scaleFactor;
+      this.addSmokePuff(
+        {
+          x: point.x + Math.cos(ang) * dist,
+          y: point.y + Math.random() * 0.9,
+          z: point.z + Math.sin(ang) * dist,
+        },
+        {
+          color: smokeColors[i % smokeColors.length],
+          startScale: (0.85 + Math.random() * 0.6) * scaleFactor,
+          endScale: (3.2 + Math.random() * 1.6) * scaleFactor,
+          duration: 1.15 + Math.random() * 0.65,
+          maxOpacity: 0.68,
+          vx: Math.cos(ang) * (0.9 + Math.random() * 1.1),
+          vy: 1.1 + Math.random() * 1.3,
+          vz: Math.sin(ang) * (0.9 + Math.random() * 1.1),
+        }
+      );
+    }
+
+    // Camada 3: faíscas incandescentes voando
+    this.addImpactSparks(point, { x: 0, y: 1, z: 0 }, 0xfb923c, 14);
+  }
+
+  // ---- Mísseis / RPGs voando no ar (com fumaça na cauda e hitbox interceptável) ----
+
+  spawnRocket({ id, shooterId, weaponId, origin, direction, speed, splashRadius, damage }) {
+    if (this.rockets.has(id)) return this.rockets.get(id);
+
+    const group = new THREE.Group();
+    const bodyMat = new THREE.MeshLambertMaterial({
+      color: weaponId === 'rpg' ? 0x3f5233 : 0x525860,
+      flatShading: true,
+    });
+    const noseMat = new THREE.MeshLambertMaterial({
+      color: weaponId === 'rpg' ? 0x657d54 : 0xca8a04,
+      flatShading: true,
+    });
+    const tailMat = new THREE.MeshBasicMaterial({ color: 0xffa94d });
+
+    // Corpo do míssil orientado para -Z
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.52, 6), bodyMat);
+    body.rotation.x = Math.PI / 2;
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.24, 6), noseMat);
+    nose.rotation.x = -Math.PI / 2;
+    nose.position.z = -0.34;
+    const flame = new THREE.Mesh(new THREE.OctahedronGeometry(0.07, 0), tailMat);
+    flame.position.z = 0.3;
+
+    // Hitbox generosa e justa para permitir estourar o míssil no ar com tiros!
+    const hitMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.42, 0.42, 0.9),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    hitMesh.userData.rocketId = id;
+
+    group.add(body, nose, flame, hitMesh);
+    group.position.set(origin.x, origin.y, origin.z);
+
+    const dir = new THREE.Vector3(direction.x, direction.y, direction.z).normalize();
+    _quat.setFromUnitVectors(new THREE.Vector3(0, 0, -1), dir);
+    group.quaternion.copy(_quat);
+    group.updateMatrixWorld(true);
+    this.scene.add(group);
+
+    const rocket = {
+      id,
+      shooterId,
+      weaponId,
+      x: origin.x,
+      y: origin.y,
+      z: origin.z,
+      dx: dir.x,
+      dy: dir.y,
+      dz: dir.z,
+      speed,
+      splashRadius,
+      damage,
+      age: 0,
+      maxAge: 5.0,
+      smokeAcc: 0,
+      group,
+      hitMesh,
+      flame,
+    };
+
+    this.rockets.set(id, rocket);
+    return rocket;
+  }
+
+  getRocketHitMeshes(out = []) {
+    for (const r of this.rockets.values()) {
+      out.push(r.hitMesh);
+    }
+    return out;
+  }
+
+  removeRocket(id) {
+    const r = this.rockets.get(id);
+    if (!r) return null;
+    this.scene.remove(r.group);
+    r.group.traverse((obj) => {
+      if (obj.geometry) obj.geometry.dispose();
+      if (obj.material) obj.material.dispose();
+    });
+    this.rockets.delete(id);
+    return r;
+  }
+
+  stepRockets(dt, players, onDetonate) {
+    const toDetonate = [];
+
+    for (const r of this.rockets.values()) {
+      r.age += dt;
+      const stepDist = r.speed * dt;
+
+      // 1. Checa colisão com paredes / obstáculos / chão no segmento do passo
+      _from.set(r.x, r.y, r.z);
+      _dir.set(r.dx, r.dy, r.dz);
+      this._rocketRay.set(_from, _dir);
+      this._rocketRay.near = 0;
+      this._rocketRay.far = stepDist + 0.28;
+
+      const wallHits = this._rocketRay.intersectObjects(this.solidMeshes, false);
+      if (wallHits.length > 0) {
+        toDetonate.push({
+          rocket: r,
+          point: { x: wallHits[0].point.x, y: wallHits[0].point.y, z: wallHits[0].point.z },
+          directHitPlayerId: null,
+        });
+        continue;
+      }
+
+      // Avança posição
+      r.x += r.dx * stepDist;
+      r.y += r.dy * stepDist;
+      r.z += r.dz * stepDist;
+      r.group.position.set(r.x, r.y, r.z);
+      r.flame.rotation.z += dt * 18;
+      r.group.updateMatrixWorld(true);
+
+      // 2. Checa colisão direta com jogadores vivos (hitkill em cheio!)
+      let hitPlayerId = null;
+      for (const p of players.values()) {
+        if (!p.alive) continue;
+        if (p.id === r.shooterId && r.age < 0.14) continue;
+        const horizDist = Math.hypot(r.x - p.x, r.z - p.z);
+        if (horizDist <= 0.55 && r.y >= p.y - 0.1 && r.y <= p.y + 1.9) {
+          hitPlayerId = p.id;
+          break;
+        }
+      }
+
+      if (hitPlayerId) {
+        toDetonate.push({
+          rocket: r,
+          point: { x: r.x, y: r.y, z: r.z },
+          directHitPlayerId: hitPlayerId,
+        });
+        continue;
+      }
+
+      // 3. Fumaça suave saindo da cauda enquanto voa!
+      r.smokeAcc += dt;
+      if (r.smokeAcc >= 0.028) {
+        r.smokeAcc = 0;
+        this.addSmokePuff(
+          {
+            x: r.x - r.dx * 0.35 + (Math.random() - 0.5) * 0.08,
+            y: r.y - r.dy * 0.35 + (Math.random() - 0.5) * 0.08,
+            z: r.z - r.dz * 0.35 + (Math.random() - 0.5) * 0.08,
+          },
+          {
+            color: 0xcbd5e1,
+            startScale: 0.24,
+            endScale: 1.15,
+            duration: 0.72,
+            maxOpacity: 0.52,
+            vx: (Math.random() - 0.5) * 0.4,
+            vy: 0.45 + Math.random() * 0.3,
+            vz: (Math.random() - 0.5) * 0.4,
+          }
+        );
+      }
+
+      if (r.age >= r.maxAge || r.y <= 0.05) {
+        toDetonate.push({
+          rocket: r,
+          point: { x: r.x, y: Math.max(0.1, r.y), z: r.z },
+          directHitPlayerId: null,
+        });
+      }
+    }
+
+    for (const item of toDetonate) {
+      if (onDetonate) onDetonate(item.rocket, item.point, item.directHitPlayerId);
+    }
   }
 
   updateEffects(dt) {
@@ -434,28 +745,46 @@ export class World {
       this.sparkMesh.instanceMatrix.needsUpdate = true;
     }
 
-    // Atualiza explosões low-poly (expansão rápida + contração final)
-    let expDirty = false;
-    for (let i = 0; i < this.explosionSlots.length; i++) {
-      const e = this.explosionSlots[i];
-      if (!e.active) continue;
-      expDirty = true;
-      e.age += dt;
-      if (e.age >= e.duration) {
-        e.active = false;
-        this.explosionMesh.setMatrixAt(i, _hiddenMat);
+    // Atualiza sprites 2D billboard de fumaça suave (sobe, expande e some suavemente)
+    for (let i = 0; i < this.smokeSlots.length; i++) {
+      const s = this.smokeSlots[i];
+      if (!s.active) continue;
+      s.age += dt;
+      if (s.age >= s.duration) {
+        s.active = false;
+        s.sprite.visible = false;
       } else {
-        const t = e.age / e.duration;
-        const radius = e.maxRadius * (t < 0.35 ? t / 0.35 : 1 - ((t - 0.35) / 0.65) * 0.75);
-        _pos.set(e.px, e.py, e.pz);
-        _quat.setFromAxisAngle(_zAxis, e.age * 4);
-        _scale.setScalar(Math.max(0.01, radius));
-        _mat.compose(_pos, _quat, _scale);
-        this.explosionMesh.setMatrixAt(i, _mat);
+        const t = s.age / s.duration;
+        s.sprite.position.x += s.vx * dt;
+        s.sprite.position.y += s.vy * dt;
+        s.sprite.position.z += s.vz * dt;
+        // Desacelera movimento lateral suavemente
+        const drag = Math.max(0, 1 - dt * 1.8);
+        s.vx *= drag;
+        s.vz *= drag;
+        const sc = s.startScale + (s.endScale - s.startScale) * t;
+        s.sprite.scale.set(sc, sc, 1);
+        s.mat.opacity = s.maxOpacity * (1 - t) * (t < 0.12 ? t / 0.12 : 1);
       }
     }
-    if (expDirty) {
-      this.explosionMesh.instanceMatrix.needsUpdate = true;
+
+    // Atualiza sprites 2D billboard de fogo da explosão
+    for (let i = 0; i < this.fireSlots.length; i++) {
+      const f = this.fireSlots[i];
+      if (!f.active) continue;
+      f.age += dt;
+      if (f.age >= f.duration) {
+        f.active = false;
+        f.sprite.visible = false;
+      } else {
+        const t = f.age / f.duration;
+        f.sprite.position.x += f.vx * dt;
+        f.sprite.position.y += f.vy * dt;
+        f.sprite.position.z += f.vz * dt;
+        const sc = f.startScale + (f.endScale - f.startScale) * Math.sqrt(t);
+        f.sprite.scale.set(sc, sc, 1);
+        f.mat.opacity = Math.max(0, 1 - t * t);
+      }
     }
   }
 
@@ -482,14 +811,24 @@ export class World {
     this.scene.remove(this.tracerMesh);
     this.scene.remove(this.holeMesh);
     this.scene.remove(this.sparkMesh);
-    this.scene.remove(this.explosionMesh);
+    for (const s of this.smokeSlots) {
+      this.scene.remove(s.sprite);
+      s.mat.dispose();
+    }
+    for (const f of this.fireSlots) {
+      this.scene.remove(f.sprite);
+      f.mat.dispose();
+    }
+    for (const id of [...this.rockets.keys()]) {
+      this.removeRocket(id);
+    }
+    this.smokeTexture?.dispose();
+    this.fireTexture?.dispose();
     this.tracerMesh.geometry.dispose();
     this.tracerMesh.material.dispose();
     this.holeMesh.geometry.dispose();
     this.holeMesh.material.dispose();
     this.sparkMesh.geometry.dispose();
     this.sparkMesh.material.dispose();
-    this.explosionMesh.geometry.dispose();
-    this.explosionMesh.material.dispose();
   }
 }

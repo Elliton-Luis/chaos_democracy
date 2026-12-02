@@ -13,6 +13,8 @@ export const MSG = {
   PLAYER_LEFT: 'player_left',
   WEAPON_CHANGE: 'weapon_change',
   SHOT: 'shot',
+  ROCKET_SPAWN: 'rocket_spawn',
+  ROCKET_EXPLODE: 'rocket_explode',
   DAMAGE: 'damage',
   DEATH: 'death',
   RESPAWN: 'respawn',
@@ -61,6 +63,7 @@ export function createShotMessage(shooterId, weaponId, origin, pellets) {
         ? { x: round3(p.hitNormal.x), y: round3(p.hitNormal.y), z: round3(p.hitNormal.z) }
         : null,
       hitPlayerId: p.hitPlayerId || null,
+      hitRocketId: p.hitRocketId || null,
       isHead: Boolean(p.isHead),
       distance: p.distance !== undefined ? round3(p.distance) : 0,
     })),

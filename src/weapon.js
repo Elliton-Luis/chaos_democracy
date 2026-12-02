@@ -103,8 +103,8 @@ export class Weapon {
     };
   }
 
-  // Retorna lista de impactos hitscan (com normal da parede e flag de headshot)
-  performHitscan(origin, baseDirection, worldMeshes, playerMeshes, isScoped = false) {
+  // Retorna lista de impactos hitscan (com normal da parede, headshot e interceptação de mísseis no ar)
+  performHitscan(origin, baseDirection, worldMeshes, playerMeshes, isScoped = false, rocketMeshes = []) {
     const pelletCount = this.config.pellets ?? 1;
     const spread = !isScoped && this.config.hipSpread !== undefined
       ? this.config.hipSpread
@@ -145,8 +145,26 @@ export class Weapon {
 
       const playerHits = playerMeshes.length > 0 ? raycaster.intersectObjects(playerMeshes, false) : [];
       const closestPlayerHit = playerHits.length > 0 ? playerHits[0] : null;
+      const closestPlayerDist = closestPlayerHit ? closestPlayerHit.distance : Infinity;
 
-      if (closestPlayerHit && closestPlayerHit.distance < closestWorldDist) {
+      const rocketHits = rocketMeshes.length > 0 ? raycaster.intersectObjects(rocketMeshes, false) : [];
+      const closestRocketHit = rocketHits.length > 0 ? rocketHits[0] : null;
+      const closestRocketDist = closestRocketHit ? closestRocketHit.distance : Infinity;
+
+      if (closestRocketHit && closestRocketDist < closestWorldDist && closestRocketDist < closestPlayerDist) {
+        results.push({
+          hitPoint: {
+            x: closestRocketHit.point.x,
+            y: closestRocketHit.point.y,
+            z: closestRocketHit.point.z,
+          },
+          hitNormal: null,
+          hitPlayerId: null,
+          hitRocketId: closestRocketHit.object.userData.rocketId ?? null,
+          isHead: false,
+          distance: closestRocketDist,
+        });
+      } else if (closestPlayerHit && closestPlayerDist < closestWorldDist) {
         results.push({
           hitPoint: {
             x: closestPlayerHit.point.x,
@@ -155,11 +173,11 @@ export class Weapon {
           },
           hitNormal: null,
           hitPlayerId: closestPlayerHit.object.userData.playerId ?? null,
+          hitRocketId: null,
           isHead: Boolean(closestPlayerHit.object.userData.isHead),
-          distance: closestPlayerHit.distance,
+          distance: closestPlayerDist,
         });
       } else if (closestWorldHit) {
-        // Calcula normal em coordenadas do mundo para orientar a marca de tiro na parede
         let hitNormal = null;
         if (closestWorldHit.face) {
           _normalMatrix.getNormalMatrix(closestWorldHit.object.matrixWorld);
@@ -174,6 +192,7 @@ export class Weapon {
           },
           hitNormal,
           hitPlayerId: null,
+          hitRocketId: null,
           isHead: false,
           distance: closestWorldDist,
         });
@@ -186,6 +205,7 @@ export class Weapon {
           },
           hitNormal: null,
           hitPlayerId: null,
+          hitRocketId: null,
           isHead: false,
           distance: this.config.maxRange,
         });

@@ -3,155 +3,36 @@
 
 import * as THREE from 'three';
 import { MATCH, PLAYER, SKINS } from './config.js';
+import { createExtrudedWeaponGeometry } from './textures.js';
 
 function flatMat(color) {
   return new THREE.MeshLambertMaterial({ color, flatShading: true });
 }
 
+const extrudedWeaponMat = new THREE.MeshLambertMaterial({
+  vertexColors: true,
+  flatShading: true,
+});
+
 function buildWeaponMesh(weaponId) {
   const group = new THREE.Group();
-  const darkMetal = flatMat(0x27272a);
-  const midMetal = flatMat(0x52525b);
-  const woodMat = flatMat(0x784c2a);
-  const gripMat = flatMat(0x1c1917);
-
-  if (weaponId === 'shotgun') {
-    // Escopeta low-poly com coronha/telha de madeira e cano largo
-    const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.1, 0.34), darkMetal);
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.56, 6), midMetal);
-    barrel.rotation.x = Math.PI / 2;
-    barrel.position.set(0, 0.028, -0.36);
-
-    const underTube = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.44, 6), darkMetal);
-    underTube.rotation.x = Math.PI / 2;
-    underTube.position.set(0, -0.015, -0.3);
-
-    const pump = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.065, 0.22), woodMat);
-    pump.position.set(0, -0.02, -0.28);
-
-    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.11, 0.28), woodMat);
-    stock.position.set(0, -0.035, 0.26);
-    stock.rotation.x = -0.14;
-
-    group.add(receiver, barrel, underTube, pump, stock);
-  } else if (weaponId === 'sniper' || weaponId === 'rifle') {
-    // Sniper low-poly alongada com luneta
-    const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.095, 0.46), midMetal);
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.017, 0.58, 6), darkMetal);
-    barrel.rotation.x = Math.PI / 2;
-    barrel.position.set(0, 0.02, -0.49);
-
-    const handguard = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.07, 0.28), gripMat);
-    handguard.position.set(0, 0.005, -0.26);
-
-    const mag = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.14, 0.08), darkMetal);
-    mag.position.set(0, -0.1, -0.04);
-
-    const scopeBase = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.03, 0.16), darkMetal);
-    scopeBase.position.set(0, 0.06, -0.02);
-
-    const scopeTube = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.24, 6), gripMat);
-    scopeTube.rotation.x = Math.PI / 2;
-    scopeTube.position.set(0, 0.09, -0.02);
-
-    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.1, 0.26), gripMat);
-    stock.position.set(0, -0.02, 0.3);
-
-    group.add(receiver, barrel, handguard, mag, scopeBase, scopeTube, stock);
-  } else if (weaponId === 'ak47') {
-    // AK-47 low-poly com madeira e carregador curvo
-    const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.42), darkMetal);
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.42, 6), midMetal);
-    barrel.rotation.x = Math.PI / 2;
-    barrel.position.set(0, 0.02, -0.4);
-
-    const handguard = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.075, 0.24), woodMat);
-    handguard.position.set(0, 0.01, -0.24);
-
-    const mag = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.2, 0.075), darkMetal);
-    mag.position.set(0, -0.12, -0.08);
-    mag.rotation.x = 0.28;
-
-    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.105, 0.28), woodMat);
-    stock.position.set(0, -0.03, 0.28);
-    stock.rotation.x = -0.12;
-
-    group.add(receiver, barrel, handguard, mag, stock);
-  } else if (weaponId === 'bazooka') {
-    // Bazuca verde-oliva com tubo largo
-    const oliveMat = flatMat(0x4b5d3f);
-    const bandMat = flatMat(0xca8a04);
-    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 1.05, 8), oliveMat);
-    tube.rotation.x = Math.PI / 2;
-    tube.position.set(0, 0.04, -0.12);
-
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.079, 0.079, 0.1, 8), bandMat);
-    band.rotation.x = Math.PI / 2;
-    band.position.set(0, 0.04, -0.35);
-
-    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.14, 0.06), gripMat);
-    grip.position.set(0, -0.06, -0.12);
-
-    group.add(tube, band, grip);
-  } else if (weaponId === 'rpg') {
-    // RPG-7: tubo metálico, proteção de madeira e ogiva verde-oliva na frente
-    const oliveMat = flatMat(0x3f5233);
-    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.95, 8), darkMetal);
-    tube.rotation.x = Math.PI / 2;
-    tube.position.set(0, 0.03, -0.08);
-
-    const woodWrap = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.34, 8), woodMat);
-    woodWrap.rotation.x = Math.PI / 2;
-    woodWrap.position.set(0, 0.03, -0.14);
-
-    const warhead = new THREE.Mesh(new THREE.ConeGeometry(0.072, 0.28, 6), oliveMat);
-    warhead.rotation.x = -Math.PI / 2;
-    warhead.position.set(0, 0.03, -0.66);
-
-    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.14, 0.06), gripMat);
-    grip.position.set(0, -0.06, -0.18);
-
-    group.add(tube, woodWrap, warhead, grip);
-  } else {
-    // Metralhadora compacta (SMG) low-poly
-    const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.105, 0.4), darkMetal);
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.24, 6), midMetal);
-    barrel.rotation.x = Math.PI / 2;
-    barrel.position.set(0, 0.02, -0.3);
-
-    const mag = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.17, 0.065), midMetal);
-    mag.position.set(0, -0.11, -0.06);
-    mag.rotation.x = 0.16;
-
-    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.12, 0.06), gripMat);
-    grip.position.set(0, -0.09, 0.11);
-    grip.rotation.x = -0.2;
-
-    const sight = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.035, 0.028), midMetal);
-    sight.position.set(0, 0.068, -0.15);
-
-    group.add(receiver, barrel, mag, grip, sight);
-  }
+  const geo = createExtrudedWeaponGeometry(weaponId);
+  const mesh = new THREE.Mesh(geo, extrudedWeaponMat);
+  group.add(mesh);
 
   const flashGeo = new THREE.OctahedronGeometry(0.065, 0);
   const flashMat = new THREE.MeshBasicMaterial({ color: 0xffdd55 });
   const muzzleFlash = new THREE.Mesh(flashGeo, flashMat);
   muzzleFlash.visible = false;
-  if (weaponId === 'shotgun') {
-    muzzleFlash.position.set(0, 0.028, -0.68);
-    muzzleFlash.scale.set(1.5, 1.5, 1.9);
-  } else if (weaponId === 'sniper' || weaponId === 'rifle') {
-    muzzleFlash.position.set(0, 0.02, -0.8);
-    muzzleFlash.scale.set(1.25, 1.25, 1.7);
-  } else if (weaponId === 'ak47') {
-    muzzleFlash.position.set(0, 0.02, -0.64);
-    muzzleFlash.scale.set(1.15, 1.15, 1.5);
-  } else if (weaponId === 'bazooka' || weaponId === 'rpg') {
-    muzzleFlash.position.set(0, 0.04, -0.78);
+  if (weaponId === 'bazooka' || weaponId === 'rpg') {
+    muzzleFlash.position.set(0, 0.04, -0.54);
     muzzleFlash.scale.set(1.9, 1.9, 2.2);
+  } else if (weaponId === 'sniper' || weaponId === 'rifle') {
+    muzzleFlash.position.set(0, 0.03, -0.52);
+    muzzleFlash.scale.set(1.2, 1.2, 1.5);
   } else {
-    muzzleFlash.position.set(0, 0.02, -0.46);
-    muzzleFlash.scale.set(0.95, 0.95, 1.25);
+    muzzleFlash.position.set(0, 0.03, -0.42);
+    muzzleFlash.scale.set(1.0, 1.0, 1.3);
   }
   group.add(muzzleFlash);
   group.userData.muzzleFlash = muzzleFlash;
@@ -371,7 +252,9 @@ export class Player {
 
   createViewmodel() {
     const group = new THREE.Group();
-    group.position.set(0.24, -0.22, -0.44);
+    group.position.set(0.28, -0.24, -0.46);
+    // Leve ângulo retrô para mostrar a lateral pixel-art 64px E a espessura 3D estilo Minecraft
+    group.rotation.y = 0.08;
     this.viewmodel = group;
     this.setWeaponModel(this.weaponId);
     return group;
@@ -441,7 +324,7 @@ export class Player {
     }
   }
 
-  updateVisuals(dt, isReloading = false) {
+  updateVisuals(dt, isReloading = false, fpAnim = null) {
     if (this.muzzleFlashTimer > 0) {
       this.muzzleFlashTimer -= dt;
       if (this.muzzleFlashTimer <= 0) {
@@ -453,12 +336,21 @@ export class Player {
     }
 
     if (this.viewmodel) {
+      const hiddenByScope = Boolean(fpAnim?.scoped);
+      this.viewmodel.visible = this.alive && !hiddenByScope;
+
       this.recoilOffset = Math.max(0, this.recoilOffset - dt * 0.42);
       this.recoilPitch = Math.max(0, this.recoilPitch - dt * 1.15);
-      const reloadDrop = isReloading ? -0.14 : 0;
-      const reloadTilt = isReloading ? -0.5 : 0;
-      this.viewmodel.position.z = -0.44 + this.recoilOffset;
-      this.viewmodel.position.y += (-0.22 + reloadDrop - this.viewmodel.position.y) * Math.min(1, dt * 12);
+      const reloadDrop = isReloading ? -0.18 : 0;
+      const reloadTilt = isReloading ? -0.55 : 0;
+      const bobX = fpAnim?.bobX || 0;
+      const bobY = fpAnim?.bobY || 0;
+      const swayX = fpAnim?.swayX || 0;
+      const swayY = fpAnim?.swayY || 0;
+
+      this.viewmodel.position.x += (0.28 + bobX + swayX - this.viewmodel.position.x) * Math.min(1, dt * 14);
+      this.viewmodel.position.z = -0.46 + this.recoilOffset;
+      this.viewmodel.position.y += (-0.24 + bobY + swayY + reloadDrop - this.viewmodel.position.y) * Math.min(1, dt * 14);
       const targetRotX = reloadTilt + this.recoilPitch;
       this.viewmodel.rotation.x += (targetRotX - this.viewmodel.rotation.x) * Math.min(1, dt * 18);
     }
