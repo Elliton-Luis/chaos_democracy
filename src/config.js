@@ -23,13 +23,14 @@ export const NETWORK = {
 export const PLAYER = {
   MAX_HEALTH: 100,
   MOVE_SPEED: 6, // m/s
-  SPRINT_MULTIPLIER: 1.5, // 9 m/s correndo
+  CROUCH_MULTIPLIER: 0.55, // velocidade ao agachar (Shift)
   JUMP_SPEED: 7.5, // m/s
   GRAVITY: 20, // m/s²
   HEIGHT: 1.8, // m
   DIAMETER: 0.6, // m
   RADIUS: 0.3, // m
   EYE_HEIGHT: 1.6, // m
+  CROUCH_EYE_HEIGHT: 1.05, // m (abaixa atrás de coberturas baixas)
   RESPAWN_TIME: 3, // segundos
   RESPAWN_PROTECTION_TIME: 2.0, // proteção breve de respawn (encerra ao disparar)
   MOUSE_SENSITIVITY: 0.0022,
@@ -234,11 +235,35 @@ export const WEAPONS = {
     fireShake: 0.8,
     soundProfile: 'rocket',
   },
+  minigun: {
+    id: 'minigun',
+    slot: 7,
+    name: 'Minigun',
+    shortName: 'MINIGUN',
+    summary: '1400 RPM · 300 mun. · Recarga 4.5s',
+    rpm: 1400, // Muito rápida (~23 tiros/s)
+    damage: 7,
+    headshotMultiplier: 1.6,
+    pellets: 1,
+    magSize: 300,
+    reloadTime: 4.5, // Lenta ao recarregar
+    maxRange: 115,
+    automatic: true,
+    spread: 0.032,
+    adsSpread: 0.015,
+    adsFov: 62,
+    tracerDuration: 0.055,
+    tracerSpeed: 210,
+    tracerColor: 0xfde047,
+    recoilKick: 0.014,
+    cameraKick: 0.005,
+    soundProfile: 'smg',
+  },
 
   // ---- Armas Brancas (Botão Esq: Ataque | Botão Dir: Skill exclusiva) ----
   knife: {
     id: 'knife',
-    slot: 7,
+    slot: 8,
     name: 'Faca',
     shortName: 'FACA',
     summary: '30 dano (100 costas) · Skill: Bote',
@@ -409,6 +434,7 @@ export const WEAPON_LIST = [
   WEAPONS.ak47,
   WEAPONS.bazooka,
   WEAPONS.rpg,
+  WEAPONS.minigun,
   WEAPONS.knife,
   WEAPONS.katana,
   WEAPONS.axe,

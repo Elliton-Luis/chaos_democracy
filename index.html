@@ -73,6 +73,10 @@
             <span>6. RPG-7</span>
             <small>Explosivo · 5.5m</small>
           </button>
+          <button type="button" class="option-card" data-weapon="minigun">
+            <span>7. Minigun</span>
+            <small>1400 RPM · 300</small>
+          </button>
         </div>
       </div>
 
@@ -95,7 +99,7 @@
         <span><b>Mouse</b> Mirar</span>
         <span><b>Esq / Dir</b> Tiro / Mira</span>
         <span><b>1–6 / B</b> Armas</span>
-        <span><b>Espaço / Shift</b> Pulo / Correr</span>
+        <span><b>Espaço / Shift</b> Pulo / Agachar</span>
         <span><b>R / Tab</b> Recarga / Placar</span>
         <span><b>F3</b> Diagnóstico</span>
         <span><b>Esc</b> Pausa</span>
@@ -198,6 +202,7 @@
       <div class="ch-line ch-left"></div>
       <div class="ch-line ch-right"></div>
       <div id="hitmarker" class="hidden"></div>
+      <div id="crit-indicator" class="hidden">✕ CRÍTICO</div>
     </div>
 
     <div class="hud-bottom-left">
@@ -230,6 +235,7 @@
         <span class="w-slot" data-slot="4">4 AK-47</span>
         <span class="w-slot" data-slot="5">5 BAZUCA</span>
         <span class="w-slot" data-slot="6">6 RPG</span>
+        <span class="w-slot" data-slot="7">7 MINIGUN</span>
       </div>
       <div class="weapon-name" id="hud-weapon-name">Metralhadora</div>
       <div class="ammo-display">
@@ -293,6 +299,10 @@
         <button type="button" class="option-card" data-arsenal="rpg">
           <span>6. RPG-7</span>
           <small>Foguete · Hitkill · 5.5m</small>
+        </button>
+        <button type="button" class="option-card" data-arsenal="minigun">
+          <span>7. Minigun</span>
+          <small>1400 RPM · 300 mun. · 4.5s</small>
         </button>
       </div>
       <div class="arsenal-section-title">Armas Brancas (Esq: Ataque · Dir: Skill)</div>

@@ -53,6 +53,7 @@ export class UI {
       hudSpawnShield: document.getElementById('hud-spawn-shield'),
       killFeed: document.getElementById('kill-feed'),
       hitmarker: document.getElementById('hitmarker'),
+      critIndicator: document.getElementById('crit-indicator'),
 
       healthVal: document.getElementById('hud-health-val'),
       healthBar: document.getElementById('hud-health-bar'),
@@ -514,11 +515,15 @@ export class UI {
   showHitmarker(isHead = false) {
     this.el.hitmarker.classList.remove('hidden');
     this.el.hitmarker.classList.toggle('headshot', Boolean(isHead));
+    if (this.el.critIndicator) {
+      this.el.critIndicator.classList.toggle('hidden', !isHead);
+    }
     clearTimeout(this._hitmarkerTimeout);
     this._hitmarkerTimeout = setTimeout(() => {
       this.el.hitmarker.classList.add('hidden');
       this.el.hitmarker.classList.remove('headshot');
-    }, isHead ? 150 : 90);
+      this.el.critIndicator?.classList.add('hidden');
+    }, isHead ? 240 : 90);
   }
 
   showDamageFlash() {

@@ -27,6 +27,7 @@ export class StateInterpolator {
       vz: snapshot.vz ?? 0,
       yaw: snapshot.yaw,
       pitch: snapshot.pitch,
+      crouching: Boolean(snapshot.crouching),
     });
 
     if (buf.length > this.maxBuffer) {
@@ -67,6 +68,7 @@ export class StateInterpolator {
         z: latest.z + latest.vz * extrapSec,
         yaw: latest.yaw,
         pitch: latest.pitch,
+        crouching: latest.crouching,
       };
     }
 
@@ -83,6 +85,7 @@ export class StateInterpolator {
           z: lerp(a.z, b.z, alpha),
           yaw: lerpAngle(a.yaw, b.yaw, alpha),
           pitch: lerp(a.pitch, b.pitch, alpha),
+          crouching: b.crouching,
         };
       }
     }

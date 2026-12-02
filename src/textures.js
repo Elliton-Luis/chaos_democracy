@@ -452,6 +452,31 @@ function drawWeaponPixelArt64(weaponId) {
     px(51, 12, 7, 3, '#6c855e');
     px(58, 14, 4, 6, '#36442f');
     px(62, 16, 2, 2, '#cbd5e1'); // Ponta detonadora
+  } else if (weaponId === 'minigun') {
+    // Minigun 64px: alça superior, motor pesado, tambor grande de 300 munições, 3 canos paralelos + anéis
+    // Alça superior estilo serra elétrica
+    px(14, 6, 18, 3, '#27272a');
+    px(14, 9, 3, 5, '#27272a');
+    px(29, 9, 3, 5, '#27272a');
+    // Motor traseiro robusto
+    px(5, 13, 25, 11, '#334155');
+    px(6, 13, 23, 3, '#64748b');
+    px(8, 17, 14, 4, '#1e293b');
+    px(2, 16, 4, 6, '#1f2326');
+    // Tambor gigante de 300 munições embaixo
+    px(12, 24, 15, 9, '#3f454c');
+    px(14, 25, 11, 7, '#525860');
+    px(16, 24, 3, 4, '#ca8a04'); // Fita de munição dourada
+    px(20, 24, 3, 4, '#ca8a04');
+    // Múltiplos canos rotativos longos
+    px(30, 13, 32, 2, '#64748b');
+    px(30, 16, 32, 2, '#94a3b8');
+    px(30, 19, 32, 2, '#475569');
+    px(30, 22, 32, 2, '#334155');
+    // Anéis de fixação dos canos
+    px(36, 12, 3, 13, '#1f2326');
+    px(48, 12, 3, 13, '#1f2326');
+    px(59, 12, 4, 13, '#27272a');
   } else if (weaponId === 'knife') {
     // Faca tática 64px: cabo emborrachado, guarda metálica, lâmina afiada
     px(10, 17, 16, 5, '#27272a');
@@ -582,15 +607,15 @@ export function createExtrudedWeaponGeometry(weaponId) {
   // Escala em metros: 64px ≈ 0.78m de comprimento (armas longas um pouco maiores)
   const scaleMult =
     weaponId === 'bazooka' || weaponId === 'rpg' || weaponId === 'sniper' ||
-    weaponId === 'spear' || weaponId === 'scythe' || weaponId === 'katana'
+    weaponId === 'spear' || weaponId === 'scythe' || weaponId === 'katana' || weaponId === 'minigun'
       ? 1.25
       : weaponId === 'knife'
       ? 0.78
       : 1.0;
   const pixelSize = 0.0122 * scaleMult;
   const halfDepth =
-    weaponId === 'bazooka' || weaponId === 'rpg' || weaponId === 'sledgehammer'
-      ? 0.045
+    weaponId === 'bazooka' || weaponId === 'rpg' || weaponId === 'sledgehammer' || weaponId === 'minigun'
+      ? 0.048
       : weaponId === 'knife' || weaponId === 'katana'
       ? 0.016
       : 0.028;

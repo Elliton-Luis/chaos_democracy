@@ -75,6 +75,8 @@ export class Player {
     this.yaw = 0;
     this.pitch = 0;
     this.grounded = true;
+    this.crouching = false;
+    this.currentEyeHeight = PLAYER.EYE_HEIGHT;
 
     // Estado de combate
     this.health = PLAYER.MAX_HEALTH;
@@ -477,6 +479,8 @@ export class Player {
     this.meshGroup.visible = this.alive;
     this.meshGroup.position.set(this.x, this.y, this.z);
     this.meshGroup.rotation.y = this.yaw;
+    const targetScaleY = this.crouching ? 0.72 : 1.0;
+    this.meshGroup.scale.y += (targetScaleY - this.meshGroup.scale.y) * 0.25;
     if (this.remoteWeaponPivot) {
       let swingPitch = 0;
       if (this.meleeSwingTimer > 0) {
@@ -496,7 +500,7 @@ export class Player {
   }
 
   getEyePosition() {
-    return new THREE.Vector3(this.x, this.y + PLAYER.EYE_HEIGHT, this.z);
+    return new THREE.Vector3(this.x, this.y + this.currentEyeHeight, this.z);
   }
 
   getStateSnapshot() {
@@ -509,6 +513,7 @@ export class Player {
       vz: this.vz,
       yaw: this.yaw,
       pitch: this.pitch,
+      crouching: this.crouching,
     };
   }
 }

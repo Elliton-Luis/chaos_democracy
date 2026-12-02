@@ -67,6 +67,7 @@ export class InputManager {
         else if (e.code === 'Digit4') this.onWeaponSlotPressed(4);
         else if (e.code === 'Digit5') this.onWeaponSlotPressed(5);
         else if (e.code === 'Digit6') this.onWeaponSlotPressed(6);
+        else if (e.code === 'Digit7') this.onWeaponSlotPressed(7);
       }
 
       this.keys.add(e.code);
@@ -154,19 +155,19 @@ export class InputManager {
 
   getMoveInput() {
     if (!this.isLocked) {
-      return { moveX: 0, moveZ: 0, jump: false, sprint: false, fire: false };
+      return { moveX: 0, moveZ: 0, jump: false, crouch: false, fire: false };
     }
 
     const forward = (this.keys.has('KeyW') ? 1 : 0) - (this.keys.has('KeyS') ? 1 : 0);
     const strafe = (this.keys.has('KeyD') ? 1 : 0) - (this.keys.has('KeyA') ? 1 : 0);
     const jump = this.keys.has('Space');
-    const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+    const crouch = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
 
     return {
       moveX: strafe,
       moveZ: forward,
       jump,
-      sprint,
+      crouch,
       fire: this.mouseDown,
     };
   }

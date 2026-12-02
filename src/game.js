@@ -1214,6 +1214,9 @@ export class Game {
 
     if (local.alive) {
       const moveInput = this.input.getMoveInput();
+      local.crouching = Boolean(moveInput.crouch);
+      const targetEye = local.crouching ? PLAYER.CROUCH_EYE_HEIGHT : PLAYER.EYE_HEIGHT;
+      local.currentEyeHeight += (targetEye - local.currentEyeHeight) * Math.min(1, dt * 14);
       stepPlayerPhysics(local, moveInput, this.world.getColliders(), dt, PLAYER);
 
       const { reloadFinished } = this.weapon.update(dt);
@@ -1893,6 +1896,7 @@ export class Game {
         p.z = sampled.z;
         p.yaw = sampled.yaw;
         p.pitch = sampled.pitch;
+        p.crouching = Boolean(sampled.crouching);
       }
       p.updateVisuals(dt, false);
     }
@@ -1917,7 +1921,7 @@ export class Game {
     const shakeRoll = shake ? (Math.random() - 0.5) * shake * 0.08 : 0;
     const kick = ignoreEffects ? 0 : this._cameraKick;
 
-    this.camera.position.set(local.x, local.y + PLAYER.EYE_HEIGHT, local.z);
+    this.camera.position.set(local.x, local.y + local.currentEyeHeight, local.z);
     this.camera.rotation.y = local.yaw + shakeY;
     this.camera.rotation.x = Math.min(Math.PI / 2 - 0.02, local.pitch + kick + shakeX);
     this.camera.rotation.z = shakeRoll;

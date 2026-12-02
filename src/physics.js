@@ -45,7 +45,7 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg) {
     wishZ /= wishLen;
   }
 
-  const maxSpeed = cfg.MOVE_SPEED * (input.sprint ? cfg.SPRINT_MULTIPLIER : 1);
+  const maxSpeed = cfg.MOVE_SPEED * (input.crouch ? (cfg.CROUCH_MULTIPLIER ?? 0.55) : 1);
   const targetVx = wishX * maxSpeed;
   const targetVz = wishZ * maxSpeed;
 
