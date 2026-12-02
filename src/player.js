@@ -14,10 +14,19 @@ const extrudedWeaponMat = new THREE.MeshLambertMaterial({
   flatShading: true,
 });
 
+const MELEE_IDS = new Set(['knife', 'katana', 'axe', 'sledgehammer', 'scythe', 'spear']);
+
 function buildWeaponMesh(weaponId) {
   const group = new THREE.Group();
   const geo = createExtrudedWeaponGeometry(weaponId);
   const mesh = new THREE.Mesh(geo, extrudedWeaponMat);
+
+  // Armas brancas ficam em pé (cabo embaixo, lâmina para cima), como no Minecraft!
+  if (MELEE_IDS.has(weaponId)) {
+    mesh.rotation.x = Math.PI / 2 - 0.18;
+    mesh.position.set(0, 0.22, -0.06);
+  }
+
   group.add(mesh);
 
   const flashGeo = new THREE.OctahedronGeometry(0.065, 0);
