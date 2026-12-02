@@ -6,6 +6,7 @@ const SFX_FILES = {
   smg: './audio/smg.wav',
   shotgun: './audio/shotgun.wav',
   rifle: './audio/rifle.wav',
+  ak47: './audio/ak47.wav',
   reload: './audio/reload.wav',
   switch: './audio/switch.wav',
 };
@@ -123,14 +124,13 @@ export class AudioEngine {
 
   playShoot(isLocal = true, profile = 'smg') {
     const jitter = 0.96 + Math.random() * 0.08;
-    const vol = isLocal ? 0.42 : 0.2;
+    const vol = isLocal ? 0.62 : 0.28;
 
-    if (profile === 'ak47') {
-      if (this._playSample('rifle', vol * 0.85, 1.18 * jitter)) return;
-    } else if (profile === 'rocket') {
+    if (profile === 'rocket') {
       this._playRocketLaunch(isLocal);
       return;
-    } else if (this._playSample(profile, vol, jitter)) {
+    }
+    if (this._playSample(profile, vol, jitter)) {
       return;
     }
 
@@ -177,24 +177,37 @@ export class AudioEngine {
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
-    const vol = (isLocal ? 0.34 : 0.16) * this.masterVolume;
+    const vol = (isLocal ? 0.55 : 0.25) * this.masterVolume;
 
     const noise = ctx.createBufferSource();
     noise.buffer = this.noiseBuffer;
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
     filter.frequency.setValueAtTime(520, now);
-    filter.frequency.exponentialRampToValueAtTime(180, now + 0.28);
+    filter.frequency.exponentialRampToValueAtTime(160, now + 0.3);
 
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(vol, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
 
     noise.connect(filter);
     filter.connect(gain);
     gain.connect(ctx.destination);
     noise.start(now);
-    noise.stop(now + 0.32);
+    noise.stop(now + 0.34);
+
+    // Som grave de saída do tubo (thump)
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.exponentialRampToValueAtTime(42, now + 0.18);
+    const oscGain = ctx.createGain();
+    oscGain.gain.setValueAtTime(vol * 0.9, now);
+    oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+    osc.connect(oscGain);
+    oscGain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.22);
   }
 
   playExplosion(isNear = true) {
