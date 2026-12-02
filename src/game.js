@@ -127,9 +127,13 @@ export class Game {
     this._localPendingInfo = null;
     this._previewPlayer = null;
     this._previewStageGroup = null;
+    this._previewRenderer = null;
+    this._previewScene = null;
+    this._previewCamera = null;
+    this._customizeOpen = false;
     this._previewYaw = Math.PI;
     this._previewPitch = 0.08;
-    this._previewDist = 3.05;
+    this._previewDist = 3.2;
     this._previewAutoSpin = false;
 
     // Animação da arma em primeira pessoa, mira (ADS/Scope), tremor de tela e câmera de morte
@@ -197,6 +201,7 @@ export class Game {
       this.camera.aspect = window.innerWidth / window.innerHeight;
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(window.innerWidth, window.innerHeight);
+      if (this._customizeOpen) this._resizePreviewRenderer();
     });
 
     this.ui.bindCallbacks({
@@ -394,57 +399,84 @@ export class Game {
     this.camera.lookAt(0, 1, 0);
   }
 
-  _setCustomizePreview(open, appearance) {
-    if (this._previewStageGroup) {
-      this.scene.remove(this._previewStageGroup);
-      this._previewStageGroup = null;
-    }
-    this._previewPlayer = null;
+  _ensurePreviewRenderer() {
+    if (this._previewRenderer) return true;
+    const canvas = document.getElementById('cust-preview-canvas');
+    if (!canvas) return false;
 
-    if (!open || this.inMatch) {
-      this._positionMenuCamera();
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+    const scene = new THREE.Scene();
+    const hemi = new THREE.HemisphereLight(0xf8fafc, 0x334155, 1.15);
+    const key = new THREE.DirectionalLight(0xfff7e6, 1.2);
+    key.position.set(2.5, 4, 4);
+    const rim = new THREE.DirectionalLight(0x93c5fd, 0.55);
+    rim.position.set(-3, 2.5, -3);
+    scene.add(hemi, key, rim);
+
+    const stage = new THREE.Group();
+    const pedMat = new THREE.MeshLambertMaterial({ color: 0x1e293b, flatShading: true });
+    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.05, 0.16, 20), pedMat);
+    pedestal.position.y = -0.08;
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.84, 0.92, 24),
+      new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.005;
+    stage.add(pedestal, ring);
+    scene.add(stage);
+
+    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 30);
+
+    this._previewRenderer = renderer;
+    this._previewScene = scene;
+    this._previewStageGroup = stage;
+    this._previewCamera = camera;
+    return true;
+  }
+
+  _resizePreviewRenderer() {
+    if (!this._previewRenderer || !this._previewCamera) return;
+    const stageEl = document.getElementById('cust-preview-stage');
+    if (!stageEl) return;
+    const w = Math.max(200, stageEl.clientWidth);
+    const h = Math.max(260, stageEl.clientHeight);
+    this._previewRenderer.setSize(w, h, false);
+    this._previewCamera.aspect = w / h;
+    this._previewCamera.updateProjectionMatrix();
+  }
+
+  _setCustomizePreview(open, appearance) {
+    this._customizeOpen = Boolean(open && !this.inMatch);
+    if (!this._customizeOpen) {
+      if (this._previewPlayer?.meshGroup && this._previewStageGroup) {
+        this._previewStageGroup.remove(this._previewPlayer.meshGroup);
+      }
+      this._previewPlayer = null;
       return;
     }
 
-    // Estúdio limpo em y = 120 (100% desobstruído em qualquer mapa!)
-    const stage = new THREE.Group();
-    stage.position.set(0, 120, 0);
-
-    const pedMat = new THREE.MeshLambertMaterial({ color: 0x1e293b, flatShading: true });
-    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.08, 0.18, 18), pedMat);
-    pedestal.position.y = -0.09;
-    const rim = new THREE.Mesh(
-      new THREE.RingGeometry(0.88, 0.96, 24),
-      new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide })
-    );
-    rim.rotation.x = -Math.PI / 2;
-    rim.position.y = 0.006;
-
-    const frontLight = new THREE.DirectionalLight(0xffffff, 0.85);
-    frontLight.position.set(2, 3, 4);
-    stage.add(pedestal, rim, frontLight);
-
-    this.scene.add(stage);
-    this._previewStageGroup = stage;
-
-    this._previewYaw = Math.PI; // Começa olhando de frente para o jogador!
+    if (!this._ensurePreviewRenderer()) return;
+    this._previewYaw = Math.PI;
     this._previewPitch = 0.08;
-    this._previewDist = 3.05;
+    this._previewDist = 3.2;
     this._previewAutoSpin = false;
 
     this._updatePreviewMannequin(appearance);
+    this._resizePreviewRenderer();
     this._updatePreviewCamera();
+    this._previewRenderer.render(this._previewScene, this._previewCamera);
   }
 
   _updatePreviewCamera() {
-    if (!this._previewStageGroup) return;
-    const baseY = 120;
-    const targetY = baseY + 1.02;
+    if (!this._previewCamera) return;
+    const targetY = 0.98;
     const camY = targetY + Math.sin(this._previewPitch) * this._previewDist;
     const camZ = Math.cos(this._previewPitch) * this._previewDist;
-    // Desloca câmera e alvo levemente para +X para o boneco ficar bem centralizado no palco à esquerda!
-    this.camera.position.set(0.92, camY, camZ);
-    this.camera.lookAt(0.85, targetY, 0);
+    this._previewCamera.position.set(0, camY, camZ);
+    this._previewCamera.lookAt(0, targetY, 0);
   }
 
   _updatePreviewMannequin(appearance) {
@@ -687,9 +719,13 @@ export class Game {
     this._localPendingInfo = null;
     this._previewPlayer = null;
     this._previewStageGroup = null;
+    this._previewRenderer = null;
+    this._previewScene = null;
+    this._previewCamera = null;
+    this._customizeOpen = false;
     this._previewYaw = Math.PI;
     this._previewPitch = 0.08;
-    this._previewDist = 3.05;
+    this._previewDist = 3.2;
     this._previewAutoSpin = false;
     this.ui.setFlashBlind(0);
     this.ui.updateGrenadeCooldowns(this._grenadeCooldowns);
@@ -1796,9 +1832,12 @@ export class Game {
         this.camera.lookAt(0, 1, 0);
       }
 
-      if (!this.inMatch && this._previewPlayer?.meshGroup && this._previewAutoSpin) {
-        this._previewYaw += frameDt * 0.75;
-        this._previewPlayer.meshGroup.rotation.y = this._previewYaw;
+      if (!this.inMatch && this._customizeOpen && this._previewRenderer && this._previewScene && this._previewCamera) {
+        if (this._previewPlayer?.meshGroup && this._previewAutoSpin) {
+          this._previewYaw += frameDt * 0.75;
+          this._previewPlayer.meshGroup.rotation.y = this._previewYaw;
+        }
+        this._previewRenderer.render(this._previewScene, this._previewCamera);
       }
 
       if (!this.inMatch && this._lobbyPhase === 'voting' && this._mapVoteActive) {

@@ -168,11 +168,11 @@ export const COSMETICS = {
   },
   vests: {
     none: { id: 'none', name: 'Sem Colete/Casaco', desc: 'Apenas a roupa base' },
-    kevlar: { id: 'kevlar', name: 'Colete Balístico', desc: 'Colete Kevlar preto' },
-    police_vest: { id: 'police_vest', name: 'Colete Polícia', desc: 'Colete azul com faixa' },
-    army_vest: { id: 'army_vest', name: 'Colete Militar', desc: 'Colete tático com bolsos' },
-    trench_coat: { id: 'trench_coat', name: 'Sobretudo / Casaco', desc: 'Casaco longo com gola alta' },
-    gold_vest: { id: 'gold_vest', name: 'Colete Dourado', desc: 'Colete blindado dourado' },
+    kevlar: { id: 'kevlar', name: 'Colete Balístico', desc: 'Kevlar preto · Puramente estético' },
+    police_vest: { id: 'police_vest', name: 'Colete Polícia', desc: 'Azul com faixa · Puramente estético' },
+    army_vest: { id: 'army_vest', name: 'Colete Militar', desc: 'Tático com bolsos · Puramente estético' },
+    trench_coat: { id: 'trench_coat', name: 'Sobretudo / Casaco', desc: 'Casaco longo · Puramente estético' },
+    gold_vest: { id: 'gold_vest', name: 'Colete Dourado', desc: 'Blindado dourado · Puramente estético' },
   },
   faces: {
     none: { id: 'none', name: 'Rosto Limpo', desc: 'Sem barba ou óculos' },

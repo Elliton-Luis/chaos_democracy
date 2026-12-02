@@ -104,6 +104,7 @@
   <!-- Aba dedicada de Customização de Personagem (com preview 3D giratório 360° sempre visível à esquerda) -->
   <div id="customize-overlay" class="overlay overlay-customize hidden">
     <div id="cust-preview-stage" class="cust-preview-stage">
+      <canvas id="cust-preview-canvas"></canvas>
       <div class="cust-preview-badge">PREVIEW 3D · ARRASTE PARA GIRAR 360°</div>
       <div class="cust-preview-controls">
         <button type="button" class="btn btn-secondary btn-preview-angle" data-preview-angle="front">Frente</button>
@@ -127,6 +128,10 @@
         <button type="button" class="hub-tab" data-cust-tab="face">Rosto / Barba</button>
         <button type="button" class="hub-tab" data-cust-tab="vest">Coletes</button>
         <button type="button" class="hub-tab" data-cust-tab="skinTone">Pele</button>
+      </div>
+
+      <div id="cust-cosmetic-note" class="cust-cosmetic-note hidden">
+        ℹ️ Coletes e casacos são <strong>puramente estéticos</strong> (não dão vida ou defesa extra).
       </div>
 
       <div id="cust-grid" class="cust-grid"></div>

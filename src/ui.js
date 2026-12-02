@@ -82,6 +82,7 @@ export class UI {
       btnOpenCustomize: document.getElementById('btn-open-customize'),
       customizeOverlay: document.getElementById('customize-overlay'),
       custPreviewStage: document.getElementById('cust-preview-stage'),
+      custCosmeticNote: document.getElementById('cust-cosmetic-note'),
       btnPreviewAutoSpin: document.getElementById('btn-preview-autospin'),
       custTabs: document.getElementById('cust-tabs'),
       custGrid: document.getElementById('cust-grid'),
@@ -272,6 +273,7 @@ export class UI {
     if (!this.el.custGrid) return;
     this.el.custGrid.innerHTML = '';
     const tab = this._custTab;
+    this.el.custCosmeticNote?.classList.toggle('hidden', tab !== 'vest');
     const mapKey =
       tab === 'outfit' ? 'outfits' :
       tab === 'headgear' ? 'headgears' :
