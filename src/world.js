@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { EFFECTS } from './config.js';
-import { buildCollidersFromMap } from './physics.js';
+import { buildCollidersFromMap, getRampHeightAt } from './physics.js';
 import { createArenaTextureSet, createFireTexture, createSmokeTexture } from './textures.js';
 
 // Objetos temporários reutilizáveis (evita spikes de Garbage Collection)
@@ -99,11 +99,13 @@ export class World {
     this._extraTextures = wallTexLong ? [wallTexLong] : [];
 
     this.materials = {
-      floor: makeMat(this.textures.floor, 0x4c4f4d),
-      perimeter: makeMat(wallTexLong, 0x6c6a63),
-      concrete: makeMat(this.textures.concreteWall, 0x6c6a63),
-      crate: makeMat(this.textures.metalCrate, 0x5a6266),
-      rust: makeMat(this.textures.rustMetal, 0x5c4b41),
+      floor: makeMat(this.textures.floor, 0x31373d),
+      perimeter: makeMat(wallTexLong, 0x928878),
+      concrete: makeMat(this.textures.concreteWall, 0x928878),
+      crate: makeMat(this.textures.metalCrate, 0x485c45),
+      rust: makeMat(this.textures.rustMetal, 0x7c432b),
+      brick: makeMat(this.textures.stoneBrick, 0x7c6c5e),
+      wood: makeMat(this.textures.woodPlank, 0x825530),
     };
 
     const floorGeo = new THREE.PlaneGeometry(size, size);
@@ -918,29 +920,19 @@ export class World {
       g.fuse -= dt;
       g.vy -= 18 * dt;
 
+      const prevY = g.y;
       const nextX = g.x + g.vx * dt;
-      const nextY = g.y + g.vy * dt;
+      let nextY = g.y + g.vy * dt;
       const nextZ = g.z + g.vz * dt;
 
       let bounced = false;
 
-      // Chão
-      if (nextY <= r) {
-        g.y = r;
-        if (Math.abs(g.vy) > 1.2) bounced = true;
-        g.vy = -g.vy * 0.45;
-        g.vx *= 0.78;
-        g.vz *= 0.78;
-      } else {
-        g.y = nextY;
-      }
-
-      // Colisão simples com obstáculos AABB e limites da arena
+      // 1. Colisão horizontal com obstáculos AABB e limites da arena
       let hitX = Math.abs(nextX) >= maxBound;
       let hitZ = Math.abs(nextZ) >= maxBound;
 
       for (const box of this.colliders) {
-        if (g.y + r < box.minY || g.y - r > box.maxY) continue;
+        if (prevY + r <= box.minY + 0.04 || prevY - r >= box.maxY - 0.04) continue;
         if (nextX + r > box.minX && nextX - r < box.maxX && g.z + r > box.minZ && g.z - r < box.maxZ) {
           hitX = true;
         }
@@ -953,14 +945,53 @@ export class World {
         g.vx = -g.vx * 0.52;
         bounced = true;
       } else {
-        g.x = nextX;
+        g.x = Math.max(-maxBound, Math.min(maxBound, nextX));
       }
 
       if (hitZ) {
         g.vz = -g.vz * 0.52;
         bounced = true;
       } else {
-        g.z = nextZ;
+        g.z = Math.max(-maxBound, Math.min(maxBound, nextZ));
+      }
+
+      // 2. Colisão vertical: chão (y=0), rampas inclinadas e topo/fundo de plataformas AABB
+      let floorY = r;
+
+      // Rampas
+      for (const ramp of this.ramps) {
+        if (g.x + r < ramp.minX || g.x - r > ramp.maxX || g.z + r < ramp.minZ || g.z - r > ramp.maxZ) {
+          continue;
+        }
+        const ry = getRampHeightAt(ramp, g.x, g.z) + r;
+        if (prevY >= ry - 0.4 && ry > floorY) {
+          floorY = ry;
+        }
+      }
+
+      // Topo e teto de blocos/platôs/aqueduto
+      for (const box of this.colliders) {
+        if (g.x + r <= box.minX || g.x - r >= box.maxX || g.z + r <= box.minZ || g.z - r >= box.maxZ) {
+          continue;
+        }
+        const topY = box.maxY + r;
+        if (g.vy <= 0 && prevY >= box.maxY - 0.15 && nextY <= topY && topY > floorY) {
+          floorY = topY;
+        } else if (g.vy > 0 && prevY <= box.minY + 0.15 && nextY + r >= box.minY) {
+          nextY = box.minY - r;
+          g.vy = -g.vy * 0.45;
+          bounced = true;
+        }
+      }
+
+      if (nextY <= floorY) {
+        g.y = floorY;
+        if (Math.abs(g.vy) > 1.2) bounced = true;
+        g.vy = Math.abs(g.vy) > 0.8 ? -g.vy * 0.42 : 0;
+        g.vx *= 0.78;
+        g.vz *= 0.78;
+      } else {
+        g.y = nextY;
       }
 
       g.group.position.set(g.x, g.y, g.z);

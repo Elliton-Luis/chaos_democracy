@@ -48,42 +48,38 @@ function addGrain(ctx, w, h, seed, amount = 18) {
   ctx.putImageData(img, 0, 0);
 }
 
-// Textura 128x128: Concreto envelhecido com juntas e manchas de umidade
+// Textura 128x128: Concreto bege-areia envelhecido com juntas bem marcadas
 function createConcreteWallCanvas() {
   const s = 128;
   const c = createCanvas(s, s);
   const ctx = c.getContext('2d');
   const rand = mulberry32(101);
 
-  ctx.fillStyle = '#6c6a63';
+  ctx.fillStyle = '#928878';
   ctx.fillRect(0, 0, s, s);
 
-  // Blocos irregulares de concreto
   const rows = 4;
   const rowH = s / rows;
   for (let r = 0; r < rows; r++) {
     const y = r * rowH;
     const offset = (r % 2) * 32;
     for (let x = -32; x < s; x += 64) {
-      const shade = 95 + Math.floor(rand() * 20);
-      ctx.fillStyle = `rgb(${shade}, ${shade - 2}, ${shade - 7})`;
+      const shade = 138 + Math.floor(rand() * 22);
+      ctx.fillStyle = `rgb(${shade}, ${shade - 8}, ${shade - 20})`;
       ctx.fillRect(x + offset + 2, y + 2, 60, rowH - 3);
     }
-    // Linha de junta escura
-    ctx.fillStyle = '#3f3d38';
+    ctx.fillStyle = '#4e483e';
     ctx.fillRect(0, y, s, 2);
   }
 
-  // Rodapé sujo / umidade na base (baked AO estilo PS1)
   const grad = ctx.createLinearGradient(0, s - 34, 0, s);
-  grad.addColorStop(0, 'rgba(28,26,22,0)');
-  grad.addColorStop(1, 'rgba(24,22,18,0.55)');
+  grad.addColorStop(0, 'rgba(35,30,22,0)');
+  grad.addColorStop(1, 'rgba(28,24,18,0.58)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, s - 34, s, 34);
 
-  // Manchas escuras esparsas
   for (let i = 0; i < 18; i++) {
-    ctx.fillStyle = `rgba(38, 36, 30, ${0.12 + rand() * 0.18})`;
+    ctx.fillStyle = `rgba(48, 42, 32, ${0.12 + rand() * 0.18})`;
     ctx.fillRect(Math.floor(rand() * s), Math.floor(rand() * s), 6 + rand() * 14, 4 + rand() * 12);
   }
 
@@ -91,143 +87,200 @@ function createConcreteWallCanvas() {
   return c;
 }
 
-// Textura 128x128: Piso industrial de concreto com placas e rachaduras leves
+// Textura 128x128: Piso de asfalto/ardósia escuro para alto contraste com paredes e inimigos
 function createFloorCanvas() {
   const s = 128;
   const c = createCanvas(s, s);
   const ctx = c.getContext('2d');
   const rand = mulberry32(202);
 
-  ctx.fillStyle = '#4c4f4d';
+  ctx.fillStyle = '#31373d';
   ctx.fillRect(0, 0, s, s);
 
-  // 2x2 placas de concreto
   const half = s / 2;
   for (let gx = 0; gx < 2; gx++) {
     for (let gy = 0; gy < 2; gy++) {
-      const v = 70 + Math.floor(rand() * 14);
-      ctx.fillStyle = `rgb(${v}, ${v + 2}, ${v})`;
+      const v = 46 + Math.floor(rand() * 12);
+      ctx.fillStyle = `rgb(${v}, ${v + 5}, ${v + 10})`;
       ctx.fillRect(gx * half + 2, gy * half + 2, half - 4, half - 4);
     }
   }
 
-  // Juntas
-  ctx.fillStyle = '#2d302e';
+  ctx.fillStyle = '#1e2328';
   ctx.fillRect(0, 0, s, 2);
   ctx.fillRect(0, half, s, 2);
   ctx.fillRect(0, 0, 2, s);
   ctx.fillRect(half, 0, 2, s);
 
-  // Manchas de óleo / desgaste
-  for (let i = 0; i < 14; i++) {
-    ctx.fillStyle = `rgba(25, 27, 25, ${0.15 + rand() * 0.2})`;
+  for (let i = 0; i < 16; i++) {
+    ctx.fillStyle = `rgba(18, 22, 26, ${0.18 + rand() * 0.22})`;
     ctx.fillRect(Math.floor(rand() * s), Math.floor(rand() * s), 8 + rand() * 16, 6 + rand() * 14);
   }
 
-  addGrain(ctx, s, s, 203, 15);
+  addGrain(ctx, s, s, 203, 14);
   return c;
 }
 
-// Textura 128x128: Caixa metálica industrial com rebites e ferrugem
+// Textura 128x128: Container / caixa metálica verde-oliva militar com rebites e detalhes amarelos
 function createMetalCrateCanvas() {
   const s = 128;
   const c = createCanvas(s, s);
   const ctx = c.getContext('2d');
   const rand = mulberry32(303);
 
-  // Base aço cinza-azulado gasto
-  ctx.fillStyle = '#5a6266';
+  ctx.fillStyle = '#485c45';
   ctx.fillRect(0, 0, s, s);
 
-  // Moldura externa reforçada
-  ctx.fillStyle = '#3c4245';
+  ctx.fillStyle = '#2d3a2c';
   ctx.fillRect(0, 0, s, 10);
   ctx.fillRect(0, s - 10, s, 10);
   ctx.fillRect(0, 0, 10, s);
   ctx.fillRect(s - 10, 0, 10, s);
 
-  // Painel interno afundado
-  ctx.fillStyle = '#4d5457';
+  ctx.fillStyle = '#556b51';
   ctx.fillRect(14, 14, s - 28, s - 28);
 
-  // Barras diagonais/horizontais industriais
-  ctx.fillStyle = '#3f4548';
-  ctx.fillRect(14, 58, s - 28, 12);
-
-  // Manchas de ferrugem
-  for (let i = 0; i < 26; i++) {
-    ctx.fillStyle = `rgba(${115 + Math.floor(rand() * 35)}, ${62 + Math.floor(rand() * 20)}, 34, ${0.22 + rand() * 0.35})`;
-    ctx.fillRect(Math.floor(rand() * s), Math.floor(rand() * s), 4 + rand() * 14, 4 + rand() * 12);
+  // Ripas horizontais de container
+  ctx.fillStyle = '#3b4d39';
+  for (let y = 26; y < s - 22; y += 18) {
+    ctx.fillRect(14, y, s - 28, 6);
   }
 
-  // Rebites nos cantos
-  ctx.fillStyle = '#8b9499';
-  const rivets = [16, 36, 92, 112];
-  for (const rx of rivets) {
-    for (const ry of [5, s - 7]) {
+  // Faixa amarela de carga militar
+  ctx.fillStyle = '#ca8a04';
+  ctx.fillRect(16, 56, 36, 10);
+
+  // Rebites claros
+  ctx.fillStyle = '#9ca89a';
+  for (const rx of [16, 38, 90, 112]) {
+    for (const ry of [4, s - 7]) {
       ctx.fillRect(rx, ry, 3, 3);
     }
   }
 
-  // Borda de destaque superior esquerda (luz embutida)
-  ctx.fillStyle = 'rgba(210, 220, 225, 0.22)';
+  ctx.fillStyle = 'rgba(220, 235, 215, 0.22)';
   ctx.fillRect(10, 10, s - 20, 2);
   ctx.fillRect(10, 10, 2, s - 20);
 
-  addGrain(ctx, s, s, 304, 18);
+  addGrain(ctx, s, s, 304, 16);
   return c;
 }
 
-// Textura 128x128: Metal enferrujado para pilares e divisórias industriais
+// Textura 128x128: Metal enferrujado terracota com faixa zebrada de alerta industrial
 function createRustMetalCanvas() {
   const s = 128;
   const c = createCanvas(s, s);
   const ctx = c.getContext('2d');
   const rand = mulberry32(404);
 
-  ctx.fillStyle = '#5c4b41';
+  ctx.fillStyle = '#7c432b';
   ctx.fillRect(0, 0, s, s);
 
-  // Chapas verticais
   for (let x = 0; x < s; x += 32) {
-    ctx.fillStyle = x % 64 === 0 ? 'rgba(90, 74, 62, 0.5)' : 'rgba(72, 58, 49, 0.5)';
+    ctx.fillStyle = x % 64 === 0 ? 'rgba(138, 72, 42, 0.55)' : 'rgba(104, 52, 32, 0.55)';
     ctx.fillRect(x + 2, 0, 28, s);
-    ctx.fillStyle = '#2d241f';
+    ctx.fillStyle = '#381c11';
     ctx.fillRect(x, 0, 2, s);
   }
 
-  // Ferrugem pesada
   for (let i = 0; i < 36; i++) {
-    ctx.fillStyle = `rgba(${128 + Math.floor(rand() * 30)}, ${60 + Math.floor(rand() * 25)}, 28, ${0.25 + rand() * 0.35})`;
+    ctx.fillStyle = `rgba(${155 + Math.floor(rand() * 35)}, ${68 + Math.floor(rand() * 25)}, 28, ${0.28 + rand() * 0.35})`;
     ctx.fillRect(Math.floor(rand() * s), Math.floor(rand() * s), 5 + rand() * 16, 6 + rand() * 18);
   }
 
-  // Faixa de alerta industrial desgastada na parte inferior
-  ctx.fillStyle = '#9c7c28';
-  ctx.fillRect(0, s - 18, s, 10);
-  ctx.fillStyle = '#252320';
+  // Faixa de alerta amarela/preta bem visível
+  ctx.fillStyle = '#d99b1e';
+  ctx.fillRect(0, s - 18, s, 12);
+  ctx.fillStyle = '#1c1917';
   for (let x = -16; x < s + 16; x += 16) {
     ctx.beginPath();
-    ctx.moveTo(x, s - 8);
-    ctx.lineTo(x + 8, s - 8);
+    ctx.moveTo(x, s - 6);
+    ctx.lineTo(x + 8, s - 6);
     ctx.lineTo(x + 14, s - 18);
     ctx.lineTo(x + 6, s - 18);
     ctx.closePath();
     ctx.fill();
   }
 
-  addGrain(ctx, s, s, 405, 19);
+  addGrain(ctx, s, s, 405, 18);
+  return c;
+}
+
+// Textura 128x128: Pedra / Tijolo antigo para o Aqueduto Superior (estilo Quake/PS1)
+function createStoneBrickCanvas() {
+  const s = 128;
+  const c = createCanvas(s, s);
+  const ctx = c.getContext('2d');
+  const rand = mulberry32(505);
+
+  ctx.fillStyle = '#36322d'; // Argamassa escura
+  ctx.fillRect(0, 0, s, s);
+
+  const rows = 4;
+  const cols = 2;
+  const rh = s / rows;
+  const cw = s / cols;
+
+  for (let r = 0; r < rows; r++) {
+    const offset = (r % 2) * (cw / 2);
+    for (let col = -1; col <= cols; col++) {
+      const bx = col * cw + offset;
+      const by = r * rh;
+      const v = 108 + Math.floor(rand() * 26);
+      ctx.fillStyle = `rgb(${v + 8}, ${v + 2}, ${v - 8})`;
+      ctx.fillRect(bx + 2, by + 2, cw - 4, rh - 4);
+      // Borda clara no topo de cada bloco de pedra
+      ctx.fillStyle = 'rgba(235, 225, 205, 0.2)';
+      ctx.fillRect(bx + 2, by + 2, cw - 4, 2);
+    }
+  }
+
+  // Musgo discreto em algumas juntas (charme de aqueduto antigo)
+  for (let i = 0; i < 14; i++) {
+    ctx.fillStyle = `rgba(68, 92, 54, ${0.2 + rand() * 0.25})`;
+    ctx.fillRect(Math.floor(rand() * s), Math.floor(rand() * s), 6 + rand() * 14, 3 + rand() * 7);
+  }
+
+  addGrain(ctx, s, s, 506, 18);
+  return c;
+}
+
+// Textura 128x128: Tábuas de madeira rústica para caixotes e estruturas extras
+function createWoodPlankCanvas() {
+  const s = 128;
+  const c = createCanvas(s, s);
+  const ctx = c.getContext('2d');
+  const rand = mulberry32(606);
+
+  ctx.fillStyle = '#825530';
+  ctx.fillRect(0, 0, s, s);
+
+  for (let y = 0; y < s; y += 21) {
+    const shade = 115 + Math.floor(rand() * 26);
+    ctx.fillStyle = `rgb(${shade}, ${Math.floor(shade * 0.66)}, ${Math.floor(shade * 0.38)})`;
+    ctx.fillRect(0, y + 1, s, 19);
+    ctx.fillStyle = '#3d2412';
+    ctx.fillRect(0, y, s, 2);
+  }
+
+  // Moldura de caixote de madeira
+  ctx.strokeStyle = '#4f3018';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(4, 4, s - 8, s - 8);
+
+  addGrain(ctx, s, s, 607, 15);
   return c;
 }
 
 export function createArenaTextureSet() {
-  // Em ambiente Node (testes unitários sem DOM), retorna fallback nulo sem quebrar
   if (typeof document === 'undefined') {
     return {
       concreteWall: null,
       floor: null,
       metalCrate: null,
       rustMetal: null,
+      stoneBrick: null,
+      woodPlank: null,
     };
   }
 
@@ -236,6 +289,8 @@ export function createArenaTextureSet() {
     floor: configureRetroTexture(createFloorCanvas(), 14, 14),
     metalCrate: configureRetroTexture(createMetalCrateCanvas(), 1, 1),
     rustMetal: configureRetroTexture(createRustMetalCanvas(), 1, 1),
+    stoneBrick: configureRetroTexture(createStoneBrickCanvas(), 1, 1),
+    woodPlank: configureRetroTexture(createWoodPlankCanvas(), 1, 1),
   };
 }
 

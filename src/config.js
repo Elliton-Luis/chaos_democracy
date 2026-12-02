@@ -749,6 +749,55 @@ function makeTower({ x, z, height = 6.0, size = 6.4, stairDir = '+z' }) {
   return parts;
 }
 
+// Aqueduto Superior em pedra (brick) com arcos abertos embaixo e passarela com janelas de tiro em cima!
+function makeAqueduct({ xStart = -21, xEnd = 28, z = -26, height = 5.2, width = 4.6, arches = 5 }) {
+  const length = xEnd - xStart;
+  const cx = (xStart + xEnd) / 2;
+  const parts = [
+    // Piso elevado contínuo do aqueduto
+    { x: cx, y: height - 0.35, z, w: length, h: 0.7, d: width, mat: 'brick' },
+  ];
+
+  // Pilares formando arcos grandes embaixo (dá para correr e atirar por baixo!)
+  const span = length / arches;
+  for (let i = 0; i <= arches; i++) {
+    const px = xStart + i * span;
+    parts.push({ x: px, y: (height - 0.7) / 2, z: z - width / 2 + 0.65, w: 1.5, h: height - 0.7, d: 1.3, mat: 'brick' });
+    parts.push({ x: px, y: (height - 0.7) / 2, z: z + width / 2 - 0.65, w: 1.5, h: height - 0.7, d: 1.3, mat: 'brick' });
+  }
+
+  // Muretas laterais do aqueduto com janelas/aberturas para atirar no pátio abaixo
+  const segCount = 3;
+  const segLen = length / segCount;
+  for (let i = 0; i < segCount; i++) {
+    const sx = xStart + (i + 0.5) * segLen;
+    parts.push(...makeHoledWall({
+      x: sx,
+      yBase: height,
+      z: z + width / 2 - 0.25,
+      length: segLen - 0.2,
+      height: 1.85,
+      thickness: 0.45,
+      axis: 'x',
+      holeWidth: 3.4,
+      holeBottom: 1.0,
+      holeTop: 1.85,
+      mat: 'brick',
+    }));
+    parts.push({
+      x: sx,
+      y: height + 0.55,
+      z: z - width / 2 + 0.25,
+      w: segLen - 0.2,
+      h: 1.1,
+      d: 0.45,
+      mat: 'brick',
+    });
+  }
+
+  return parts;
+}
+
 export const MAPS = {
   arena_01: {
     id: 'arena_01',
@@ -788,24 +837,43 @@ export const MAPS = {
       ...makeTower({ x: -24, z: -26, height: 6.0, size: 6.4, stairDir: '+z' }),
       ...makeTower({ x: 24, z: 26, height: 6.0, size: 6.4, stairDir: '-z' }),
 
-      // Caixas metálicas e coberturas intermediárias pelo pátio
+      // Aqueduto Superior de pedra cruzando toda a parte Norte (y = 5.2m, com arcos embaixo e janelas em cima!)
+      ...makeAqueduct({ xStart: -20.5, xEnd: 28, z: -26, height: 5.2, width: 4.6, arches: 5 }),
+      // Pequena escada conectando o Aqueduto (5.2m) à Torre Noroeste (6.0m)
+      ...makeStairs({ x: -20.2, z: -26, yLow: 5.2, yHigh: 6.0, width: 2.8, length: 1.6, steps: 3, dir: '-x', mat: 'wood' }),
+
+      // Caixas metálicas (verde-oliva), caixotes de madeira e estruturas preenchendo o mapa
       { x: -10, y: 1.0, z: -8, w: 2.8, h: 2.0, d: 2.4, mat: 'crate' },
       { x: 10, y: 1.0, z: -8, w: 2.8, h: 2.0, d: 2.4, mat: 'crate' },
       { x: -10, y: 1.0, z: 8, w: 2.8, h: 2.0, d: 2.4, mat: 'crate' },
       { x: 10, y: 1.0, z: 8, w: 2.8, h: 2.0, d: 2.4, mat: 'crate' },
 
+      // Pilhas de caixotes de madeira nos corredores e pátio
+      { x: -7, y: 0.75, z: -18, w: 2.0, h: 1.5, d: 2.0, mat: 'wood' },
+      { x: -5.4, y: 0.5, z: -18.8, w: 1.4, h: 1.0, d: 1.4, mat: 'wood' },
+      { x: 8, y: 0.75, z: 18, w: 2.0, h: 1.5, d: 2.0, mat: 'wood' },
+      { x: 6.4, y: 0.5, z: 18.8, w: 1.4, h: 1.0, d: 1.4, mat: 'wood' },
+      { x: -14, y: 0.65, z: 22, w: 2.6, h: 1.3, d: 1.8, mat: 'wood' },
+      { x: 14, y: 0.65, z: -17, w: 2.6, h: 1.3, d: 1.8, mat: 'wood' },
+
+      // Containers metálicos nos flancos externos
+      { x: -34, y: 1.4, z: -8, w: 3.2, h: 2.8, d: 7.5, mat: 'crate' },
+      { x: 34, y: 1.4, z: 8, w: 3.2, h: 2.8, d: 7.5, mat: 'crate' },
+
       // Muretas de proteção perto dos pontos de nascimento
       { x: 0, y: 1.25, z: 29, w: 6.5, h: 2.5, d: 1.0, mat: 'concrete' },
       { x: 0, y: 1.25, z: -29, w: 6.5, h: 2.5, d: 1.0, mat: 'concrete' },
     ],
-    // Rampas inclinadas suaves ligando o chão (y=0) aos terrenos elevados (y=3.0m)
+    // Rampas inclinadas suaves ligando o chão (y=0) aos terrenos elevados (y=3.0m) e ao Aqueduto (y=5.2m)
     ramps: [
       // Platô Oeste (acesso Sul e acesso Leste voltado ao centro)
-      { minX: -28, maxX: -22, minZ: 11, maxZ: 21, yLow: 0, yHigh: 3.0, dir: '-z', mat: 'concrete' },
+      { minX: -28, maxX: -22, minZ: 11, maxZ: 21, yLow: 0, yHigh: 3.0, dir: '-z', mat: 'wood' },
       { minX: -19, maxX: -11, minZ: -10, maxZ: -6, yLow: 0, yHigh: 3.0, dir: '-x', mat: 'rust' },
       // Platô Leste (acesso Norte e acesso Oeste voltado ao centro)
-      { minX: 22, maxX: 28, minZ: -21, maxZ: -11, yLow: 0, yHigh: 3.0, dir: '+z', mat: 'concrete' },
+      { minX: 22, maxX: 28, minZ: -21, maxZ: -11, yLow: 0, yHigh: 3.0, dir: '+z', mat: 'wood' },
       { minX: 11, maxX: 19, minZ: 6, maxZ: 10, yLow: 0, yHigh: 3.0, dir: '+x', mat: 'rust' },
+      // Rampa de pedra ligando o Platô Leste (y=3.0) ao Aqueduto Superior (y=5.2)!
+      { minX: 23, maxX: 27, minZ: -23.7, maxZ: -11, yLow: 3.0, yHigh: 5.2, dir: '-z', mat: 'brick' },
     ],
     // Pontos de nascimento separados e protegidos
     spawns: [
