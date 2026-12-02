@@ -272,10 +272,53 @@ function createWoodPlankCanvas() {
   return c;
 }
 
+// Textura 128x128: Muro perimetral de alto destaque (tijolo terracota/laranja queimado + faixa clara)
+function createPerimeterWallCanvas() {
+  const s = 128;
+  const c = createCanvas(s, s);
+  const ctx = c.getContext('2d');
+  const rand = mulberry32(707);
+
+  ctx.fillStyle = '#a84f2f';
+  ctx.fillRect(0, 0, s, s);
+
+  const rows = 6;
+  const rh = s / rows;
+  for (let r = 0; r < rows; r++) {
+    const y = Math.floor(r * rh);
+    const offset = (r % 2) * 21;
+    for (let x = -24; x < s; x += 42) {
+      const rr = 178 + Math.floor(rand() * 28);
+      const gg = 84 + Math.floor(rand() * 20);
+      const bb = 48 + Math.floor(rand() * 14);
+      ctx.fillStyle = `rgb(${rr}, ${gg}, ${bb})`;
+      ctx.fillRect(x + offset + 2, y + 2, 38, Math.ceil(rh) - 3);
+    }
+    ctx.fillStyle = '#5c2816';
+    ctx.fillRect(0, y, s, 2);
+  }
+
+  // Faixa horizontal clara no topo + faixa de destaque amarela para leitura instantânea dos limites
+  ctx.fillStyle = '#d6c8b4';
+  ctx.fillRect(0, 0, s, 14);
+  ctx.fillStyle = '#eab308';
+  ctx.fillRect(0, 14, s, 6);
+  ctx.fillStyle = '#3b1d12';
+  ctx.fillRect(0, 20, s, 3);
+
+  // Rodapé escuro marcado na base do muro
+  ctx.fillStyle = '#472114';
+  ctx.fillRect(0, s - 14, s, 14);
+
+  addGrain(ctx, s, s, 708, 14);
+  return c;
+}
+
 export function createArenaTextureSet() {
   if (typeof document === 'undefined') {
     return {
       concreteWall: null,
+      perimeterWall: null,
       floor: null,
       metalCrate: null,
       rustMetal: null,
@@ -286,6 +329,7 @@ export function createArenaTextureSet() {
 
   return {
     concreteWall: configureRetroTexture(createConcreteWallCanvas(), 1, 1),
+    perimeterWall: configureRetroTexture(createPerimeterWallCanvas(), 1, 1),
     floor: configureRetroTexture(createFloorCanvas(), 14, 14),
     metalCrate: configureRetroTexture(createMetalCrateCanvas(), 1, 1),
     rustMetal: configureRetroTexture(createRustMetalCanvas(), 1, 1),

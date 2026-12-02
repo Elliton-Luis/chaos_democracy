@@ -90,17 +90,17 @@ export class World {
         flatShading: true,
       });
 
-    // Materiais compartilhados (poucos materiais = melhor batching e menor uso de VRAM)
-    const wallTexLong = this.textures.concreteWall ? this.textures.concreteWall.clone() : null;
+    // Materiais compartilhados (muro perimetral com textura dedicada de alto destaque)
+    const wallTexLong = this.textures.perimeterWall ? this.textures.perimeterWall.clone() : null;
     if (wallTexLong) {
       wallTexLong.needsUpdate = true;
-      wallTexLong.repeat.set(Math.max(12, Math.round(size / 3.4)), Math.max(1.4, wallHeight / 3));
+      wallTexLong.repeat.set(Math.max(14, Math.round(size / 3.2)), 1);
     }
     this._extraTextures = wallTexLong ? [wallTexLong] : [];
 
     this.materials = {
       floor: makeMat(this.textures.floor, 0x31373d),
-      perimeter: makeMat(wallTexLong, 0x928878),
+      perimeter: makeMat(wallTexLong, 0xc25d38),
       concrete: makeMat(this.textures.concreteWall, 0x928878),
       crate: makeMat(this.textures.metalCrate, 0x485c45),
       rust: makeMat(this.textures.rustMetal, 0x7c432b),
