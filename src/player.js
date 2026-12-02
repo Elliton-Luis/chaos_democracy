@@ -252,9 +252,9 @@ export class Player {
 
   createViewmodel() {
     const group = new THREE.Group();
-    group.position.set(0.28, -0.24, -0.46);
-    // Leve ângulo retrô para mostrar a lateral pixel-art 64px E a espessura 3D estilo Minecraft
-    group.rotation.y = 0.08;
+    group.position.set(0.26, -0.23, -0.46);
+    // Reto em -Z para que a mira de todas as armas fique perfeitamente alinhada
+    group.rotation.set(0, 0, 0);
     this.viewmodel = group;
     this.setWeaponModel(this.weaponId);
     return group;
@@ -337,22 +337,29 @@ export class Player {
 
     if (this.viewmodel) {
       const hiddenByScope = Boolean(fpAnim?.scoped);
+      const isAiming = Boolean(fpAnim?.aiming) && !hiddenByScope;
       this.viewmodel.visible = this.alive && !hiddenByScope;
 
       this.recoilOffset = Math.max(0, this.recoilOffset - dt * 0.42);
       this.recoilPitch = Math.max(0, this.recoilPitch - dt * 1.15);
       const reloadDrop = isReloading ? -0.18 : 0;
       const reloadTilt = isReloading ? -0.55 : 0;
-      const bobX = fpAnim?.bobX || 0;
-      const bobY = fpAnim?.bobY || 0;
-      const swayX = fpAnim?.swayX || 0;
-      const swayY = fpAnim?.swayY || 0;
+      const aimDamp = isAiming ? 0.3 : 1;
+      const bobX = (fpAnim?.bobX || 0) * aimDamp;
+      const bobY = (fpAnim?.bobY || 0) * aimDamp;
+      const swayX = (fpAnim?.swayX || 0) * aimDamp;
+      const swayY = (fpAnim?.swayY || 0) * aimDamp;
 
-      this.viewmodel.position.x += (0.28 + bobX + swayX - this.viewmodel.position.x) * Math.min(1, dt * 14);
-      this.viewmodel.position.z = -0.46 + this.recoilOffset;
-      this.viewmodel.position.y += (-0.24 + bobY + swayY + reloadDrop - this.viewmodel.position.y) * Math.min(1, dt * 14);
+      const baseX = isAiming ? 0.0 : 0.26;
+      const baseY = isAiming ? -0.145 : -0.23;
+      const baseZ = isAiming ? -0.35 : -0.46;
+
+      this.viewmodel.position.x += (baseX + bobX + swayX - this.viewmodel.position.x) * Math.min(1, dt * 16);
+      this.viewmodel.position.z += (baseZ + this.recoilOffset - this.viewmodel.position.z) * Math.min(1, dt * 22);
+      this.viewmodel.position.y += (baseY + bobY + swayY + reloadDrop - this.viewmodel.position.y) * Math.min(1, dt * 16);
       const targetRotX = reloadTilt + this.recoilPitch;
       this.viewmodel.rotation.x += (targetRotX - this.viewmodel.rotation.x) * Math.min(1, dt * 18);
+      this.viewmodel.rotation.y = 0;
     }
 
     if (this.hitFlashTimer > 0) {

@@ -214,14 +214,14 @@ export class AudioEngine {
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
-    const vol = (isNear ? 0.45 : 0.22) * this.masterVolume;
+    const vol = (isNear ? 0.72 : 0.34) * this.masterVolume;
 
     const noise = ctx.createBufferSource();
     noise.buffer = this.noiseBuffer;
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(650, now);
-    filter.frequency.exponentialRampToValueAtTime(90, now + 0.34);
+    filter.frequency.setValueAtTime(850, now);
+    filter.frequency.exponentialRampToValueAtTime(75, now + 0.34);
 
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(vol, now);
@@ -233,17 +233,18 @@ export class AudioEngine {
     noise.start(now);
     noise.stop(now + 0.35);
 
+    // Sub-bass pesado de impacto da explosão
     const osc = ctx.createOscillator();
     osc.type = 'triangle';
-    osc.frequency.setValueAtTime(95, now);
-    osc.frequency.exponentialRampToValueAtTime(28, now + 0.28);
+    osc.frequency.setValueAtTime(110, now);
+    osc.frequency.exponentialRampToValueAtTime(24, now + 0.34);
     const oscGain = ctx.createGain();
-    oscGain.gain.setValueAtTime(vol * 1.1, now);
-    oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+    oscGain.gain.setValueAtTime(vol * 1.3, now);
+    oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
     osc.connect(oscGain);
     oscGain.connect(ctx.destination);
     osc.start(now);
-    osc.stop(now + 0.32);
+    osc.stop(now + 0.38);
   }
 
   playHitmarker(isHead = false) {

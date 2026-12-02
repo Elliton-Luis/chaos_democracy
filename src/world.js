@@ -432,61 +432,61 @@ export class World {
 
   addExplosion(point, radius = 4.5, colorHex = 0xf97316) {
     if (!point) return;
-    const scaleFactor = Math.max(0.85, radius / 4.5);
+    const scaleFactor = Math.max(1.05, radius / 4.0);
 
-    // Camada 1: núcleo de fogo brilhante (3 sprites billboard sobrepostos)
+    // Camada 1: núcleo de fogo brilhante intenso (5 sprites billboard sobrepostos)
     this.addFirePuff(point, {
-      color: 0xfff3b0,
-      startScale: 0.9 * scaleFactor,
-      endScale: 3.4 * scaleFactor,
-      duration: 0.26,
-      vy: 0.5,
+      color: 0xffffff,
+      startScale: 1.1 * scaleFactor,
+      endScale: 4.2 * scaleFactor,
+      duration: 0.24,
+      vy: 0.4,
     });
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 4; i++) {
       this.addFirePuff(
         {
-          x: point.x + (Math.random() - 0.5) * 0.9,
-          y: point.y + (Math.random() - 0.5) * 0.7,
-          z: point.z + (Math.random() - 0.5) * 0.9,
+          x: point.x + (Math.random() - 0.5) * 1.2,
+          y: point.y + (Math.random() - 0.5) * 0.9,
+          z: point.z + (Math.random() - 0.5) * 1.2,
         },
         {
-          color: colorHex,
-          startScale: 0.8 * scaleFactor,
-          endScale: 3.8 * scaleFactor,
-          duration: 0.34 + Math.random() * 0.1,
-          vx: (Math.random() - 0.5) * 1.4,
-          vy: 0.8 + Math.random() * 0.8,
-          vz: (Math.random() - 0.5) * 1.4,
+          color: i % 2 === 0 ? 0xffd166 : colorHex,
+          startScale: 1.0 * scaleFactor,
+          endScale: 4.6 * scaleFactor,
+          duration: 0.36 + Math.random() * 0.14,
+          vx: (Math.random() - 0.5) * 2.0,
+          vy: 1.0 + Math.random() * 1.1,
+          vz: (Math.random() - 0.5) * 2.0,
         }
       );
     }
 
-    // Camada 2: nuvem densa de fumaça suave em múltiplas camadas (billboard 2D)
-    const smokeColors = [0x3b3f45, 0x565c64, 0x7a828c, 0x4b5058];
-    for (let i = 0; i < 10; i++) {
-      const ang = (i / 10) * Math.PI * 2 + Math.random() * 0.4;
-      const dist = (0.35 + Math.random() * 1.15) * scaleFactor;
+    // Camada 2: nuvem densa de fumaça suave em múltiplas camadas (14 sprites billboard)
+    const smokeColors = [0x2f3338, 0x4b5159, 0x6f7782, 0x3d424a];
+    for (let i = 0; i < 14; i++) {
+      const ang = (i / 14) * Math.PI * 2 + Math.random() * 0.4;
+      const dist = (0.3 + Math.random() * 1.45) * scaleFactor;
       this.addSmokePuff(
         {
           x: point.x + Math.cos(ang) * dist,
-          y: point.y + Math.random() * 0.9,
+          y: point.y + Math.random() * 1.1,
           z: point.z + Math.sin(ang) * dist,
         },
         {
           color: smokeColors[i % smokeColors.length],
-          startScale: (0.85 + Math.random() * 0.6) * scaleFactor,
-          endScale: (3.2 + Math.random() * 1.6) * scaleFactor,
-          duration: 1.15 + Math.random() * 0.65,
-          maxOpacity: 0.68,
-          vx: Math.cos(ang) * (0.9 + Math.random() * 1.1),
-          vy: 1.1 + Math.random() * 1.3,
-          vz: Math.sin(ang) * (0.9 + Math.random() * 1.1),
+          startScale: (1.0 + Math.random() * 0.7) * scaleFactor,
+          endScale: (3.8 + Math.random() * 2.0) * scaleFactor,
+          duration: 1.35 + Math.random() * 0.75,
+          maxOpacity: 0.74,
+          vx: Math.cos(ang) * (1.1 + Math.random() * 1.4),
+          vy: 1.3 + Math.random() * 1.6,
+          vz: Math.sin(ang) * (1.1 + Math.random() * 1.4),
         }
       );
     }
 
     // Camada 3: faíscas incandescentes voando
-    this.addImpactSparks(point, { x: 0, y: 1, z: 0 }, 0xfb923c, 14);
+    this.addImpactSparks(point, { x: 0, y: 1, z: 0 }, 0xfb923c, 20);
   }
 
   // ---- Mísseis / RPGs voando no ar (com fumaça na cauda e hitbox interceptável) ----

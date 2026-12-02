@@ -104,10 +104,10 @@ export class Weapon {
   }
 
   // Retorna lista de impactos hitscan (com normal da parede, headshot e interceptação de mísseis no ar)
-  performHitscan(origin, baseDirection, worldMeshes, playerMeshes, isScoped = false, rocketMeshes = []) {
+  performHitscan(origin, baseDirection, worldMeshes, playerMeshes, isAiming = false, rocketMeshes = []) {
     const pelletCount = this.config.pellets ?? 1;
-    const spread = !isScoped && this.config.hipSpread !== undefined
-      ? this.config.hipSpread
+    const spread = isAiming && this.config.adsSpread !== undefined
+      ? this.config.adsSpread
       : (this.config.spread ?? 0);
     const results = [];
 

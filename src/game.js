@@ -88,15 +88,16 @@ export class Game {
     this._hostAmmo = new Map();
     this._rocketSeq = 0;
 
-    // Animação do sprite 2.5D em primeira pessoa e mira telescópica
+    // Animação da arma em primeira pessoa, mira (ADS/Scope) e tremor de tela (screen shake)
     this._cameraKick = 0;
+    this._screenShake = 0;
     this._fpBobPhase = 0;
     this._fpSwayX = 0;
     this._fpSwayY = 0;
     this._fpRecoil = 0;
     this._fpReloadDrop = 0;
     this._fpFlashTimer = 0;
-    this._isScoped = false;
+    this._isAiming = false;
     this._arsenalOpen = false;
 
     // Métricas de diagnóstico (F3)
@@ -192,8 +193,7 @@ export class Game {
 
     this.input.onScopeToggle = () => {
       if (!this.localPlayer?.alive || this.weapon.reloading) return;
-      if (!this.weapon.config.hasScope) return;
-      this._setScoped(!this._isScoped);
+      this._setAiming(!this._isAiming);
     };
 
     this.input.onArsenalTogglePressed = () => {
@@ -319,11 +319,20 @@ export class Game {
     this.audio.startMusic(true);
   }
 
-  _setScoped(scoped) {
-    const next = Boolean(scoped && this.weapon.config.hasScope && this.localPlayer?.alive);
-    if (this._isScoped === next) return;
-    this._isScoped = next;
-    this.ui.setScoped(next);
+  _setScoped(aiming) {
+    this._setAiming(aiming);
+  }
+
+  _setAiming(aiming) {
+    const next = Boolean(aiming && this.localPlayer?.alive);
+    if (this._isAiming === next) return;
+    this._isAiming = next;
+    // Luneta telescópica aparece apenas na Sniper; outras armas centralizam a mira (ADS)
+    this.ui.setScoped(next && Boolean(this.weapon.config.hasScope));
+  }
+
+  _addScreenShake(amount) {
+    this._screenShake = Math.min(1.2, this._screenShake + amount);
   }
 
   _setArsenalOpen(open) {
@@ -760,7 +769,13 @@ export class Game {
     const dist = local
       ? Math.hypot(local.x - msg.point.x, local.y - msg.point.y, local.z - msg.point.z)
       : 0;
-    this.audio.playExplosion(dist < 18);
+    this.audio.playExplosion(dist < 22);
+
+    // Tremor forte na tela proporcional à proximidade da explosão!
+    if (dist < 24) {
+      const shakePower = Math.max(0.18, (1 - dist / 24) * 1.15);
+      this._addScreenShake(shakePower);
+    }
   }
 
   _hostResolveShotDamage(shooterId, weaponCfg, pellets) {
@@ -925,7 +940,8 @@ export class Game {
         }
 
         this._updateRemotePlayers(now, frameDt);
-        this._cameraKick = Math.max(0, this._cameraKick - frameDt * 0.24);
+        this._cameraKick = Math.max(0, this._cameraKick - frameDt * 0.28);
+        this._screenShake = Math.max(0, this._screenShake - frameDt * 2.4);
         this._updateScopeFov(frameDt);
         this._syncCamera();
         this._updateFirstPersonWeaponSprite(frameDt);
@@ -960,8 +976,8 @@ export class Game {
   }
 
   _updateScopeFov(dt) {
-    const targetFov = this._isScoped && this.weapon.config.hasScope
-      ? (this.weapon.config.scopeFov || 26)
+    const targetFov = this._isAiming
+      ? (this.weapon.config.adsFov || this.weapon.config.scopeFov || 58)
       : BASE_FOV;
     if (Math.abs(this.camera.fov - targetFov) > 0.1) {
       this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 16);
@@ -979,8 +995,8 @@ export class Game {
     }
 
     const { dx, dy } = this.input.consumeLookDelta();
-    const scopeMult = this._isScoped ? 0.35 : 1;
-    const sens = PLAYER.MOUSE_SENSITIVITY * (this.settings.sensitivity || 1) * scopeMult;
+    const aimMult = !this._isAiming ? 1 : (this.weapon.config.hasScope ? 0.35 : 0.62);
+    const sens = PLAYER.MOUSE_SENSITIVITY * (this.settings.sensitivity || 1) * aimMult;
 
     if (dx !== 0 || dy !== 0) {
       this.localPlayer.yaw -= dx * sens;
@@ -1013,7 +1029,8 @@ export class Game {
 
     this.ui.updateWeaponSprite();
     local.updateVisuals(dt, this.weapon.reloading, {
-      scoped: this._isScoped,
+      scoped: this._isAiming && Boolean(this.weapon.config.hasScope),
+      aiming: this._isAiming,
       bobX,
       bobY,
       swayX: this._fpSwayX * 0.004,
@@ -1119,16 +1136,19 @@ export class Game {
     this.audio.playShoot(true, cfg.soundProfile);
     local.triggerRecoil(cfg.recoilKick);
 
-    // Calcula a mira ANTES de aplicar o cameraKick para o tiro ir exatamente no centro da mira!
-    this._syncCamera();
+    // Calcula a mira ANTES de aplicar o cameraKick/shake para o tiro ir exatamente no centro da mira!
+    this._syncCamera(true);
     this.camera.updateMatrixWorld();
     const origin = local.getEyePosition();
     _shotDir.set(0, 0, -1).applyQuaternion(this.camera.quaternion).normalize();
-    _muzzleOffset.set(0.2, -0.14, -0.55).applyQuaternion(this.camera.quaternion);
+    _muzzleOffset.set(this._isAiming ? 0 : 0.18, -0.13, -0.55).applyQuaternion(this.camera.quaternion);
     _tracerStart.copy(origin).add(_muzzleOffset);
 
-    // Aplica kick visual na câmera somente após o disparo sair
-    this._cameraKick = Math.min(0.11, this._cameraKick + (cfg.cameraKick ?? 0.012));
+    // Aplica kick visual e screen shake (forte na Bazuca e RPG!) somente após o disparo sair
+    this._cameraKick = Math.min(0.14, this._cameraKick + (cfg.cameraKick ?? 0.012));
+    if (cfg.fireShake) {
+      this._addScreenShake(cfg.fireShake);
+    }
 
     // Bazuca e RPG lançam míssil físico voando com fumaça na cauda!
     if (cfg.explosive) {
@@ -1171,7 +1191,7 @@ export class Game {
       _shotDir,
       this.world.getSolidMeshes(),
       targetMeshes,
-      this._isScoped,
+      this._isAiming,
       rocketMeshes
     );
 
@@ -1209,12 +1229,19 @@ export class Game {
     }
   }
 
-  _syncCamera() {
+  _syncCamera(ignoreEffects = false) {
     const local = this.localPlayer;
     if (!local) return;
+
+    const shake = !ignoreEffects && this._screenShake > 0.005 ? this._screenShake : 0;
+    const shakeX = shake ? (Math.random() - 0.5) * shake * 0.055 : 0;
+    const shakeY = shake ? (Math.random() - 0.5) * shake * 0.045 : 0;
+    const shakeRoll = shake ? (Math.random() - 0.5) * shake * 0.08 : 0;
+    const kick = ignoreEffects ? 0 : this._cameraKick;
+
     this.camera.position.set(local.x, local.y + PLAYER.EYE_HEIGHT, local.z);
-    this.camera.rotation.y = local.yaw;
-    this.camera.rotation.x = Math.min(Math.PI / 2 - 0.02, local.pitch + this._cameraKick);
-    this.camera.rotation.z = 0;
+    this.camera.rotation.y = local.yaw + shakeY;
+    this.camera.rotation.x = Math.min(Math.PI / 2 - 0.02, local.pitch + kick + shakeX);
+    this.camera.rotation.z = shakeRoll;
   }
 }
