@@ -232,3 +232,57 @@ function resolveVerticalCollisions(state, prevY, radius, height, colliders, ramp
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
 }
+
+// Verifica linha de visão direta entre dois pontos contra os AABBs do mapa (sem alocações).
+export function hasLineOfSight(ax, ay, az, bx, by, bz, colliders) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const dz = bz - az;
+
+  for (let i = 0; i < colliders.length; i++) {
+    const box = colliders[i];
+    let tMin = 0;
+    let tMax = 1;
+
+    if (Math.abs(dx) < 1e-8) {
+      if (ax < box.minX || ax > box.maxX) continue;
+    } else {
+      const inv = 1 / dx;
+      let t1 = (box.minX - ax) * inv;
+      let t2 = (box.maxX - ax) * inv;
+      if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+      if (t1 > tMin) tMin = t1;
+      if (t2 < tMax) tMax = t2;
+      if (tMin > tMax) continue;
+    }
+
+    if (Math.abs(dy) < 1e-8) {
+      if (ay < box.minY || ay > box.maxY) continue;
+    } else {
+      const inv = 1 / dy;
+      let t1 = (box.minY - ay) * inv;
+      let t2 = (box.maxY - ay) * inv;
+      if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+      if (t1 > tMin) tMin = t1;
+      if (t2 < tMax) tMax = t2;
+      if (tMin > tMax) continue;
+    }
+
+    if (Math.abs(dz) < 1e-8) {
+      if (az < box.minZ || az > box.maxZ) continue;
+    } else {
+      const inv = 1 / dz;
+      let t1 = (box.minZ - az) * inv;
+      let t2 = (box.maxZ - az) * inv;
+      if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+      if (t1 > tMin) tMin = t1;
+      if (t2 < tMax) tMax = t2;
+      if (tMin > tMax) continue;
+    }
+
+    if (tMax > 0.001 && tMin < 0.999) {
+      return false;
+    }
+  }
+  return true;
+}

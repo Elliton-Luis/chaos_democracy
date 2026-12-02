@@ -7,7 +7,7 @@ import { GRAPHICS_PRESETS, GRENADES, MAPS, MATCH, PLAYER, SIMULATION, WEAPONS, W
 import { World } from './world.js';
 import { Player } from './player.js';
 import { Weapon } from './weapon.js';
-import { stepPlayerPhysics } from './physics.js';
+import { hasLineOfSight, stepPlayerPhysics } from './physics.js';
 import { InputManager } from './input.js';
 import { AudioEngine } from './audio.js';
 import { UI } from './ui.js';
@@ -2048,6 +2048,9 @@ export class Game {
   }
 
   _updateRemotePlayers(nowMs, dt) {
+    const camPos = this.camera.position;
+    const colliders = this.world.getColliders();
+
     for (const p of this.players.values()) {
       if (p.isLocal) continue;
       const sampled = this.interpolator.sample(p.id, nowMs);
@@ -2062,6 +2065,18 @@ export class Game {
         p.crouching = Boolean(sampled.crouching);
       }
       p.updateVisuals(dt, false);
+
+      if (p.nameTag) {
+        if (!p.alive) {
+          p.nameTag.visible = false;
+        } else {
+          const headY = p.y + (p.crouching ? 1.08 : 1.56);
+          const chestY = p.y + (p.crouching ? 0.72 : 1.05);
+          p.nameTag.visible =
+            hasLineOfSight(camPos.x, camPos.y, camPos.z, p.x, headY, p.z, colliders) ||
+            hasLineOfSight(camPos.x, camPos.y, camPos.z, p.x, chestY, p.z, colliders);
+        }
+      }
     }
   }
 
