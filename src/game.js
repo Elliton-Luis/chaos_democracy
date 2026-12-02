@@ -19,15 +19,36 @@ const SETTINGS_KEY = 'arena97_settings_v1';
 const BASE_FOV = 75;
 
 // Cálculo puro de dano (exportado para testes automatizados).
-// Sniper: tiro na cabeça mata em 1 único tiro, exceto em distâncias extremas (> 32 m).
-export function computeWeaponDamage(weaponCfg, isHead, distance = 0) {
-  if (isHead && weaponCfg.headshotDamage !== undefined) {
+// Sniper:
+// - 1º alvo: Cabeça = 170 HP (1.7x, exceto > 32m = 80 HP); Corpo = 55 HP (2 tiros); Braço = 20 HP (20%).
+// - 2º alvo (após varar o 1º): Cabeça -> Cabeça = 70 HP (mata se <= 70% vida); Corpo = 15 HP (pouco dano); Braço = 8 HP.
+export function computeWeaponDamage(weaponCfg, isHead, distance = 0, hitZone = null, penetrationIndex = 0, firstHitZone = null) {
+  const zone = hitZone || (isHead ? 'head' : 'body');
+
+  if (weaponCfg.penetration && penetrationIndex > 0) {
+    if (firstHitZone === 'head' && zone === 'head') {
+      if (weaponCfg.headshotFalloffStart && distance > weaponCfg.headshotFalloffStart) {
+        return Math.round((weaponCfg.penetrationHeadDamage ?? 70) * 0.5);
+      }
+      return weaponCfg.penetrationHeadDamage ?? 70;
+    }
+    if (zone === 'arm') {
+      return weaponCfg.penetrationArmDamage ?? 8;
+    }
+    return weaponCfg.penetrationBodyDamage ?? 15;
+  }
+
+  if (zone === 'arm' && weaponCfg.armDamage !== undefined) {
+    return weaponCfg.armDamage;
+  }
+
+  if (zone === 'head' && weaponCfg.headshotDamage !== undefined) {
     if (weaponCfg.headshotFalloffStart && distance > weaponCfg.headshotFalloffStart) {
-      return weaponCfg.headshotFarDamage ?? Math.round(weaponCfg.headshotDamage * 0.65);
+      return weaponCfg.headshotFarDamage ?? Math.round(weaponCfg.headshotDamage * 0.5);
     }
     return weaponCfg.headshotDamage;
   }
-  if (isHead && weaponCfg.headshotMultiplier) {
+  if (zone === 'head' && weaponCfg.headshotMultiplier) {
     return Math.round(weaponCfg.damage * weaponCfg.headshotMultiplier);
   }
   return weaponCfg.damage;
@@ -119,7 +140,14 @@ export class Game {
   }
 
   _loadSettings() {
-    const defaults = { sensitivity: 1.0, volume: 0.8, graphics: 'medium', debug: false };
+    const defaults = {
+      sensitivity: 1.0,
+      volume: 0.8,
+      sfxEnabled: true,
+      musicEnabled: true,
+      graphics: 'medium',
+      debug: false,
+    };
     try {
       const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
       return { ...defaults, ...saved };
@@ -140,6 +168,9 @@ export class Game {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
 
     this.audio.setMasterVolume(this.settings.volume);
+    this.audio.setSfxEnabled(this.settings.sfxEnabled !== false);
+    this.audio.setMusicEnabled(this.settings.musicEnabled !== false);
+    this.ui.setMusicEnabled(this.settings.musicEnabled !== false);
     this.ui.setDebugVisible(Boolean(this.settings.debug));
   }
 
@@ -160,8 +191,7 @@ export class Game {
       },
       onLeave: () => this._leaveMatch(),
       onToggleMusic: () => {
-        const enabled = this.audio.toggleMusic();
-        this.ui.setMusicEnabled(enabled);
+        this._applySettings({ musicEnabled: !this.settings.musicEnabled });
       },
       onSettingsChange: (s) => this._applySettings(s),
       onOpenArsenal: () => this._setArsenalOpen(true),
@@ -243,8 +273,7 @@ export class Game {
     };
 
     this.input.onMusicTogglePressed = () => {
-      const enabled = this.audio.toggleMusic();
-      this.ui.setMusicEnabled(enabled);
+      this._applySettings({ musicEnabled: !this.settings.musicEnabled });
     };
 
     this.input.onDebugTogglePressed = () => {
@@ -887,8 +916,21 @@ export class Game {
     const damageByVictim = new Map();
     const headByVictim = new Map();
     for (const p of pellets) {
+      // Sniper atravessa jogadores em linha (penetração)
+      if (Array.isArray(p.piercedPlayers) && p.piercedPlayers.length > 0) {
+        const firstZone = p.piercedPlayers[0].hitZone || (p.piercedPlayers[0].isHead ? 'head' : 'body');
+        for (let i = 0; i < p.piercedPlayers.length; i++) {
+          const pp = p.piercedPlayers[i];
+          if (!pp.playerId || pp.playerId === shooterId) continue;
+          const dmg = computeWeaponDamage(weaponCfg, Boolean(pp.isHead), pp.distance || 0, pp.hitZone, i, firstZone);
+          damageByVictim.set(pp.playerId, (damageByVictim.get(pp.playerId) || 0) + dmg);
+          if (pp.isHead) headByVictim.set(pp.playerId, true);
+        }
+        continue;
+      }
+
       if (p.hitPlayerId && p.hitPlayerId !== shooterId) {
-        const dmg = computeWeaponDamage(weaponCfg, Boolean(p.isHead), p.distance || 0);
+        const dmg = computeWeaponDamage(weaponCfg, Boolean(p.isHead), p.distance || 0, p.hitZone, 0, null);
         damageByVictim.set(p.hitPlayerId, (damageByVictim.get(p.hitPlayerId) || 0) + dmg);
         if (p.isHead) headByVictim.set(p.hitPlayerId, true);
       }

@@ -18,14 +18,29 @@ export class AudioEngine {
     this.buffers = new Map();
     this._loadingStarted = false;
 
-    // Música de fundo sob demanda (streaming leve)
+    // Música de fundo sob demanda (streaming leve) e controle separado de SFX/Música
     this.masterVolume = 0.8;
+    this.sfxEnabled = true;
     this.musicEnabled = true;
     this._inMatchMusic = false;
     this.musicEl = new Audio('./audio/music.mp3');
     this.musicEl.loop = true;
     this.musicEl.preload = 'none';
     this.musicEl.volume = 0.22 * this.masterVolume;
+  }
+
+  setSfxEnabled(enabled) {
+    this.sfxEnabled = Boolean(enabled);
+  }
+
+  setMusicEnabled(enabled) {
+    this.musicEnabled = Boolean(enabled);
+    if (this.musicEnabled) {
+      if (this._inMatchMusic) this.musicEl.play().catch(() => {});
+    } else {
+      this.musicEl.pause();
+    }
+    return this.musicEnabled;
   }
 
   setMasterVolume(vol) {
@@ -71,6 +86,7 @@ export class AudioEngine {
   }
 
   _playSample(key, volume = 0.5, playbackRate = 1) {
+    if (!this.sfxEnabled) return true;
     const ctx = this._ensureContext();
     if (!ctx) return false;
     const buffer = this.buffers.get(key);
@@ -123,6 +139,7 @@ export class AudioEngine {
   }
 
   playShoot(isLocal = true, profile = 'smg') {
+    if (!this.sfxEnabled) return;
     const jitter = 0.96 + Math.random() * 0.08;
     const vol = isLocal ? 0.62 : 0.28;
 
@@ -158,6 +175,7 @@ export class AudioEngine {
   }
 
   playReload() {
+    if (!this.sfxEnabled) return;
     if (this._playSample('reload', 0.45, 1)) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
@@ -167,6 +185,7 @@ export class AudioEngine {
   }
 
   playWeaponSwitch() {
+    if (!this.sfxEnabled) return;
     if (this._playSample('switch', 0.35, 1.05)) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
@@ -174,6 +193,7 @@ export class AudioEngine {
   }
 
   playMeleeSwing(heavy = false) {
+    if (!this.sfxEnabled) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -198,6 +218,7 @@ export class AudioEngine {
   }
 
   playMeleeHit(heavy = false) {
+    if (!this.sfxEnabled) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -219,6 +240,7 @@ export class AudioEngine {
   }
 
   playMeleeSkill() {
+    if (!this.sfxEnabled) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -240,6 +262,7 @@ export class AudioEngine {
   }
 
   playThrow() {
+    if (!this.sfxEnabled) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -264,12 +287,14 @@ export class AudioEngine {
   }
 
   playBounce() {
+    if (!this.sfxEnabled) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     this._click(ctx, ctx.currentTime, 380, 0.08 * this.masterVolume);
   }
 
   playFlashbang(intensity = 1) {
+    if (!this.sfxEnabled) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -343,6 +368,7 @@ export class AudioEngine {
   }
 
   playExplosion(isNear = true) {
+    if (!this.sfxEnabled) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -420,6 +446,7 @@ export class AudioEngine {
   }
 
   playEmptyClick() {
+    if (!this.sfxEnabled) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     this._click(ctx, ctx.currentTime, 1200, 0.06);

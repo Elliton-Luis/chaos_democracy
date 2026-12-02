@@ -68,7 +68,16 @@ export function createShotMessage(shooterId, weaponId, origin, pellets) {
       hitPlayerId: p.hitPlayerId || null,
       hitRocketId: p.hitRocketId || null,
       isHead: Boolean(p.isHead),
+      hitZone: p.hitZone || null,
       distance: p.distance !== undefined ? round3(p.distance) : 0,
+      piercedPlayers: Array.isArray(p.piercedPlayers)
+        ? p.piercedPlayers.map((pp) => ({
+            playerId: pp.playerId,
+            isHead: Boolean(pp.isHead),
+            hitZone: pp.hitZone || 'body',
+            distance: round3(pp.distance || 0),
+          }))
+        : null,
     })),
   };
 }

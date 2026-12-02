@@ -128,12 +128,17 @@ export const WEAPONS = {
     slot: 3,
     name: 'Sniper',
     shortName: 'SNIPER',
-    summary: 'Mira (Botão Dir.) · HS 1-shot',
+    summary: 'Mira · Vara players · HS 1.7x',
     rpm: 55, // ~1.09s entre tiros
-    damage: 55,
-    headshotDamage: 120, // Mata em 1 tiro na cabeça
-    headshotFalloffStart: 32, // Acima de 32m (outra ponta do mapa 40x40), não dá 1-shot
+    damage: 55, // 2 tiros no corpo para matar
+    armDamage: 20, // 20% de dano nos braços
+    headshotDamage: 170, // 1.7x o dano necessário para matar (sobra 70 HP ao varar!)
+    headshotFalloffStart: 32, // Acima de 32m (outra ponta do mapa), não dá 1-shot
     headshotFarDamage: 80,
+    penetration: true, // Vara o primeiro jogador e continua até a parede/segundo jogador
+    penetrationHeadDamage: 70, // Sobra 70 HP: mata o 2º na cabeça se tiver <= 70% de vida
+    penetrationBodyDamage: 15, // Muito pouco dano no 2º ao varar pelo corpo
+    penetrationArmDamage: 8,
     hasScope: true,
     scopeFov: 26,
     pellets: 1,

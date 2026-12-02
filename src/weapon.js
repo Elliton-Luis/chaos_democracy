@@ -168,7 +168,55 @@ export class Weapon {
           hitPlayerId: null,
           hitRocketId: closestRocketHit.object.userData.rocketId ?? null,
           isHead: false,
+          hitZone: null,
           distance: closestRocketDist,
+        });
+      } else if (this.config.penetration && playerHits.length > 0 && closestPlayerDist < closestWorldDist) {
+        // Sniper vara jogadores em linha até atingir a parede atrás!
+        const piercedPlayers = [];
+        const seen = new Set();
+        for (const h of playerHits) {
+          if (h.distance >= closestWorldDist) break;
+          const pid = h.object.userData.playerId;
+          if (!pid || seen.has(pid)) continue;
+          seen.add(pid);
+          piercedPlayers.push({
+            playerId: pid,
+            isHead: Boolean(h.object.userData.isHead),
+            hitZone: h.object.userData.hitZone || (h.object.userData.isHead ? 'head' : 'body'),
+            distance: h.distance,
+            point: { x: h.point.x, y: h.point.y, z: h.point.z },
+          });
+          if (piercedPlayers.length >= 2) break;
+        }
+
+        let hitNormal = null;
+        let endPoint;
+        if (closestWorldHit) {
+          endPoint = { x: closestWorldHit.point.x, y: closestWorldHit.point.y, z: closestWorldHit.point.z };
+          if (closestWorldHit.face) {
+            _normalMatrix.getNormalMatrix(closestWorldHit.object.matrixWorld);
+            _worldNormal.copy(closestWorldHit.face.normal).applyMatrix3(_normalMatrix).normalize();
+            hitNormal = { x: _worldNormal.x, y: _worldNormal.y, z: _worldNormal.z };
+          }
+        } else {
+          endPoint = {
+            x: origin.x + _dir.x * this.config.maxRange,
+            y: origin.y + _dir.y * this.config.maxRange,
+            z: origin.z + _dir.z * this.config.maxRange,
+          };
+        }
+
+        const first = piercedPlayers[0];
+        results.push({
+          hitPoint: endPoint,
+          hitNormal,
+          hitPlayerId: first.playerId,
+          hitRocketId: null,
+          isHead: first.isHead,
+          hitZone: first.hitZone,
+          distance: first.distance,
+          piercedPlayers,
         });
       } else if (closestPlayerHit && closestPlayerDist < closestWorldDist) {
         results.push({
@@ -181,6 +229,7 @@ export class Weapon {
           hitPlayerId: closestPlayerHit.object.userData.playerId ?? null,
           hitRocketId: null,
           isHead: Boolean(closestPlayerHit.object.userData.isHead),
+          hitZone: closestPlayerHit.object.userData.hitZone || (closestPlayerHit.object.userData.isHead ? 'head' : 'body'),
           distance: closestPlayerDist,
         });
       } else if (closestWorldHit) {
@@ -200,6 +249,7 @@ export class Weapon {
           hitPlayerId: null,
           hitRocketId: null,
           isHead: false,
+          hitZone: null,
           distance: closestWorldDist,
         });
       } else {
@@ -213,6 +263,7 @@ export class Weapon {
           hitPlayerId: null,
           hitRocketId: null,
           isHead: false,
+          hitZone: null,
           distance: this.config.maxRange,
         });
       }

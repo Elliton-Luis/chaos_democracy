@@ -92,6 +92,7 @@ export class Player {
     this.meshGroup = null;
     this.hitMesh = null;
     this.headHitMesh = null;
+    this.armHitMeshes = [];
     this.flashMaterials = [];
     this.remoteWeaponPivot = null;
     this.remoteWeaponMesh = null;
@@ -127,13 +128,14 @@ export class Player {
       { mat: pantsMat, base: skin.pantsColor }
     );
 
-    // Hitbox separada em corpo (0..1.40m) e cabeça (1.40..1.80m) para detecção justa de Headshot
+    // Hitboxes separadas em cabeça, corpo e braços (para regra da Sniper: 1.7x cabeça, 2 tiros corpo, 20% braços)
     const hitboxMat = new THREE.MeshBasicMaterial({ visible: false });
-    const bodyHitGeo = new THREE.CylinderGeometry(PLAYER.RADIUS, PLAYER.RADIUS, 1.4, 10);
+    const bodyHitGeo = new THREE.CylinderGeometry(0.24, 0.24, 1.4, 10);
     const bodyHitbox = new THREE.Mesh(bodyHitGeo, hitboxMat);
     bodyHitbox.position.y = 0.7;
     bodyHitbox.userData.playerId = this.id;
     bodyHitbox.userData.isHead = false;
+    bodyHitbox.userData.hitZone = 'body';
     this.hitMesh = bodyHitbox;
 
     const headHitGeo = new THREE.BoxGeometry(0.38, 0.4, 0.38);
@@ -141,9 +143,24 @@ export class Player {
     headHitbox.position.y = 1.6;
     headHitbox.userData.playerId = this.id;
     headHitbox.userData.isHead = true;
+    headHitbox.userData.hitZone = 'head';
     this.headHitMesh = headHitbox;
 
-    this.meshGroup.add(bodyHitbox, headHitbox);
+    const armHitGeo = new THREE.BoxGeometry(0.18, 0.56, 0.24);
+    const leftArmHit = new THREE.Mesh(armHitGeo, hitboxMat);
+    leftArmHit.position.set(-0.33, 1.08, 0);
+    leftArmHit.userData.playerId = this.id;
+    leftArmHit.userData.isHead = false;
+    leftArmHit.userData.hitZone = 'arm';
+
+    const rightArmHit = new THREE.Mesh(armHitGeo, hitboxMat);
+    rightArmHit.position.set(0.33, 1.08, -0.08);
+    rightArmHit.userData.playerId = this.id;
+    rightArmHit.userData.isHead = false;
+    rightArmHit.userData.hitZone = 'arm';
+
+    this.armHitMeshes = [leftArmHit, rightArmHit];
+    this.meshGroup.add(bodyHitbox, headHitbox, leftArmHit, rightArmHit);
 
     // ---- Pernas com pivô no quadril (y = 0.78) ----
     const createLeg = (offsetX) => {
@@ -465,6 +482,7 @@ export class Player {
   getHitMeshes(out = []) {
     if (this.headHitMesh) out.push(this.headHitMesh);
     if (this.hitMesh) out.push(this.hitMesh);
+    for (const arm of this.armHitMeshes) out.push(arm);
     return out;
   }
 

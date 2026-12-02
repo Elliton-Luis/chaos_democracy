@@ -20,6 +20,8 @@ export class UI {
       valSensitivity: document.getElementById('val-sensitivity'),
       setVolume: document.getElementById('set-volume'),
       valVolume: document.getElementById('val-volume'),
+      setSfxEnabled: document.getElementById('set-sfx-enabled'),
+      setMusicEnabled: document.getElementById('set-music-enabled'),
       setGraphics: document.getElementById('set-graphics'),
       setDebug: document.getElementById('set-debug'),
       btnCloseSettings: document.getElementById('btn-close-settings'),
@@ -237,22 +239,26 @@ export class UI {
     const emitSettings = () => {
       const sens = parseFloat(this.el.setSensitivity.value);
       const vol = parseInt(this.el.setVolume.value, 10) / 100;
+      const sfxEnabled = this.el.setSfxEnabled ? this.el.setSfxEnabled.checked : true;
+      const musicEnabled = this.el.setMusicEnabled ? this.el.setMusicEnabled.checked : true;
       const graphics = this.el.setGraphics.value;
       const debug = this.el.setDebug.checked;
       this.el.valSensitivity.textContent = `${sens.toFixed(1)}x`;
       this.el.valVolume.textContent = `${Math.round(vol * 100)}%`;
       if (onSettingsChange) {
-        onSettingsChange({ sensitivity: sens, volume: vol, graphics, debug });
+        onSettingsChange({ sensitivity: sens, volume: vol, sfxEnabled, musicEnabled, graphics, debug });
       }
     };
 
     this.el.setSensitivity?.addEventListener('input', emitSettings);
     this.el.setVolume?.addEventListener('input', emitSettings);
+    this.el.setSfxEnabled?.addEventListener('change', emitSettings);
+    this.el.setMusicEnabled?.addEventListener('change', emitSettings);
     this.el.setGraphics?.addEventListener('change', emitSettings);
     this.el.setDebug?.addEventListener('change', emitSettings);
   }
 
-  applySettingsToInputs({ sensitivity, volume, graphics, debug }) {
+  applySettingsToInputs({ sensitivity, volume, sfxEnabled = true, musicEnabled = true, graphics, debug }) {
     if (this.el.setSensitivity) {
       this.el.setSensitivity.value = sensitivity;
       this.el.valSensitivity.textContent = `${Number(sensitivity).toFixed(1)}x`;
@@ -261,6 +267,13 @@ export class UI {
       this.el.setVolume.value = Math.round(volume * 100);
       this.el.valVolume.textContent = `${Math.round(volume * 100)}%`;
     }
+    if (this.el.setSfxEnabled) {
+      this.el.setSfxEnabled.checked = Boolean(sfxEnabled);
+    }
+    if (this.el.setMusicEnabled) {
+      this.el.setMusicEnabled.checked = Boolean(musicEnabled);
+    }
+    this.setMusicEnabled(Boolean(musicEnabled));
     if (this.el.setGraphics) {
       this.el.setGraphics.value = graphics;
     }
@@ -392,6 +405,9 @@ export class UI {
   setMusicEnabled(enabled) {
     if (this.el.btnToggleMusic) {
       this.el.btnToggleMusic.textContent = enabled ? 'Música: Ligada (M)' : 'Música: Desligada (M)';
+    }
+    if (this.el.setMusicEnabled) {
+      this.el.setMusicEnabled.checked = Boolean(enabled);
     }
   }
 
