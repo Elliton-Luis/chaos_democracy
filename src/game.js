@@ -1538,13 +1538,13 @@ export class Game {
         const lookDot = (toFlashX / len) * fwdX + (toFlashZ / len) * fwdZ;
 
         const distFactor = 1 - dist / msg.radius;
-        const lookFactor = lookDot > 0.2 ? 1.0 : 0.45;
-        const intensity = Math.min(1, Math.max(0.25, distFactor * 1.35 * lookFactor));
-        this._flashBlind = Math.max(this._flashBlind, intensity);
-        this.ui.setFlashBlind(this._flashBlind);
-        this.audio.playFlashbang(intensity);
+        // > 1.0 mantém a tela 100% branca por ~1.5s antes de começar a voltar a visão
+        const blindStrength = lookDot > 0.1 ? 1.55 : (0.85 + distFactor * 0.55);
+        this._flashBlind = Math.max(this._flashBlind, blindStrength);
+        this.ui.setFlashBlind(Math.min(1, this._flashBlind));
+        this.audio.playFlashbang(1);
       } else {
-        this.audio.playFlashbang(0.2);
+        this.audio.playFlashbang(0.25);
       }
       return;
     }
