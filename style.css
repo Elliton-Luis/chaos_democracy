@@ -1,0 +1,494 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #0f172a;
+  color: #f8fafc;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+#canvas-container {
+  position: fixed;
+  inset: 0;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Overlays */
+.overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(4px);
+  z-index: 20;
+}
+
+.panel {
+  width: 100%;
+  max-width: 400px;
+  background: rgba(30, 41, 59, 0.95);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 12px;
+  padding: 28px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.panel-compact {
+  max-width: 320px;
+  text-align: center;
+}
+
+h1 {
+  font-size: 28px;
+  letter-spacing: 2px;
+  text-align: center;
+}
+
+h2 {
+  font-size: 22px;
+  letter-spacing: 1px;
+}
+
+.subtitle {
+  font-size: 13px;
+  color: #94a3b8;
+  text-align: center;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field label {
+  font-size: 12px;
+  color: #cbd5e1;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+
+input {
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 10px 12px;
+  color: #f8fafc;
+  font-size: 15px;
+  outline: none;
+  user-select: text;
+}
+
+input:focus {
+  border-color: #3b82f6;
+}
+
+#room-code-input {
+  flex: 1;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  font-weight: 700;
+}
+
+.join-row {
+  display: flex;
+  gap: 8px;
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #64748b;
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+.divider::before,
+.divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #334155;
+}
+
+.btn {
+  border: none;
+  border-radius: 8px;
+  padding: 11px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.08s;
+}
+
+.btn:active {
+  transform: scale(0.98);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: #3b82f6;
+  color: #ffffff;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: #2563eb;
+}
+
+.btn-secondary {
+  background: #334155;
+  color: #f8fafc;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: #475569;
+}
+
+.btn-danger {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #b91c1c;
+}
+
+.btn-mini {
+  background: rgba(59, 130, 246, 0.25);
+  border: 1px solid rgba(59, 130, 246, 0.5);
+  color: #bfdbfe;
+  border-radius: 5px;
+  padding: 3px 8px;
+  font-size: 11px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.btn-mini:hover {
+  background: rgba(59, 130, 246, 0.45);
+}
+
+.status-text {
+  min-height: 18px;
+  font-size: 13px;
+  text-align: center;
+  color: #93c5fd;
+}
+
+.status-text.error {
+  color: #fca5a5;
+}
+
+.controls-hint {
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid #334155;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 12px;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.controls-hint b {
+  color: #e2e8f0;
+}
+
+/* HUD */
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+
+#damage-flash {
+  position: fixed;
+  inset: 0;
+  box-shadow: inset 0 0 90px rgba(239, 68, 68, 0.75);
+  opacity: 0;
+  transition: opacity 0.12s ease-out;
+}
+
+#damage-flash.active {
+  opacity: 1;
+}
+
+.hud-top-left {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.room-badge {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.room-badge strong {
+  letter-spacing: 1.5px;
+  color: #60a5fa;
+}
+
+.net-status {
+  font-size: 12px;
+  color: #cbd5e1;
+  background: rgba(15, 23, 42, 0.6);
+  padding: 4px 10px;
+  border-radius: 6px;
+  width: fit-content;
+}
+
+.hud-top-right {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.kill-item {
+  background: rgba(15, 23, 42, 0.75);
+  border-right: 3px solid #ef4444;
+  padding: 5px 10px;
+  border-radius: 4px;
+  font-size: 13px;
+}
+
+/* Mira central */
+#crosshair {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 22px;
+  height: 22px;
+}
+
+.ch-line {
+  position: absolute;
+  background: rgba(248, 250, 252, 0.9);
+  box-shadow: 0 0 2px rgba(0, 0, 0, 0.8);
+}
+
+.ch-top { width: 2px; height: 6px; left: 10px; top: 0; }
+.ch-bottom { width: 2px; height: 6px; left: 10px; bottom: 0; }
+.ch-left { width: 6px; height: 2px; top: 10px; left: 0; }
+.ch-right { width: 6px; height: 2px; top: 10px; right: 0; }
+
+#hitmarker {
+  position: absolute;
+  inset: -4px;
+}
+
+#hitmarker::before,
+#hitmarker::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 18px;
+  height: 2px;
+  background: #ef4444;
+}
+
+#hitmarker::before {
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+#hitmarker::after {
+  transform: translate(-50%, -50%) rotate(-45deg);
+}
+
+/* Barra de vida */
+.hud-bottom-left {
+  position: absolute;
+  bottom: 24px;
+  left: 24px;
+  width: 220px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+.health-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.health-bar-bg {
+  width: 100%;
+  height: 10px;
+  background: #1e293b;
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.health-bar-fill {
+  height: 100%;
+  width: 100%;
+  background: #22c55e;
+  transition: width 0.1s linear, background 0.15s;
+}
+
+/* Munição */
+.hud-bottom-right {
+  position: absolute;
+  bottom: 24px;
+  right: 24px;
+  min-width: 165px;
+  text-align: right;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 10px;
+  padding: 12px 16px;
+}
+
+.weapon-name {
+  font-size: 12px;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+
+.ammo-display {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.1;
+  margin-top: 2px;
+}
+
+.ammo-reserve {
+  font-size: 18px;
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+.reload-wrap {
+  margin-top: 8px;
+  font-size: 11px;
+  color: #fbbf24;
+}
+
+.reload-bar-bg {
+  margin-top: 4px;
+  width: 100%;
+  height: 5px;
+  background: #1e293b;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.reload-bar-fill {
+  height: 100%;
+  width: 0%;
+  background: #fbbf24;
+}
+
+/* Morte */
+.death-box {
+  text-align: center;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(239, 68, 68, 0.5);
+  border-radius: 12px;
+  padding: 28px 40px;
+}
+
+.death-box h2 {
+  color: #ef4444;
+  font-size: 32px;
+  margin-bottom: 8px;
+}
+
+.respawn-timer {
+  margin-top: 12px;
+  font-size: 16px;
+  color: #cbd5e1;
+}
+
+/* Placar */
+#scoreboard {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 15;
+}
+
+.scoreboard-box {
+  width: 100%;
+  max-width: 440px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.scoreboard-box h3 {
+  margin-bottom: 12px;
+  text-align: center;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  font-size: 15px;
+  color: #94a3b8;
+}
+
+.scoreboard-box table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.scoreboard-box th,
+.scoreboard-box td {
+  padding: 8px 10px;
+  text-align: left;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+}
+
+.scoreboard-box th:not(:first-child),
+.scoreboard-box td:not(:first-child) {
+  text-align: center;
+}
+
+.scoreboard-box tr.local-row {
+  color: #60a5fa;
+  font-weight: 700;
+}

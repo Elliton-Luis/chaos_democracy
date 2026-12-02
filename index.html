@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FPS P2P — Base Multiplayer</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Menu Inicial -->
+  <div id="menu-screen" class="overlay">
+    <div class="panel">
+      <h1>FPS P2P</h1>
+      <p class="subtitle">Protótipo multiplayer via WebRTC (Three.js + PeerJS)</p>
+
+      <div class="field">
+        <label for="player-name">Seu nome</label>
+        <input id="player-name" type="text" maxlength="16" placeholder="Jogador" />
+      </div>
+
+      <button id="btn-create" class="btn btn-primary">Criar Sala (Host)</button>
+
+      <div class="divider"><span>ou entrar com código</span></div>
+
+      <div class="join-row">
+        <input id="room-code-input" type="text" maxlength="8" placeholder="CÓDIGO" autocomplete="off" />
+        <button id="btn-join" class="btn btn-secondary">Entrar</button>
+      </div>
+
+      <p id="menu-status" class="status-text"></p>
+
+      <div class="controls-hint">
+        <span><b>WASD</b> Mover</span>
+        <span><b>Mouse</b> Mirar</span>
+        <span><b>Clique</b> Atirar</span>
+        <span><b>Espaço</b> Pular</span>
+        <span><b>Shift</b> Correr</span>
+        <span><b>R</b> Recarregar</span>
+        <span><b>Tab</b> Placar</span>
+        <span><b>Esc</b> Cursor</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- HUD em Jogo -->
+  <div id="hud" class="hidden">
+    <div id="damage-flash"></div>
+
+    <div class="hud-top-left">
+      <div class="room-badge">
+        <span>Sala: <strong id="hud-room-code">------</strong></span>
+        <button id="btn-copy-code" class="btn-mini" title="Copiar código">Copiar</button>
+      </div>
+      <div id="hud-net-status" class="net-status">Aguardando adversário...</div>
+    </div>
+
+    <div id="kill-feed" class="hud-top-right"></div>
+
+    <div id="crosshair">
+      <div class="ch-line ch-top"></div>
+      <div class="ch-line ch-bottom"></div>
+      <div class="ch-line ch-left"></div>
+      <div class="ch-line ch-right"></div>
+      <div id="hitmarker" class="hidden"></div>
+    </div>
+
+    <div class="hud-bottom-left">
+      <div class="health-label">VIDA <span id="hud-health-val">100</span></div>
+      <div class="health-bar-bg">
+        <div id="hud-health-bar" class="health-bar-fill"></div>
+      </div>
+    </div>
+
+    <div class="hud-bottom-right">
+      <div class="weapon-name" id="hud-weapon-name">Metralhadora</div>
+      <div class="ammo-display">
+        <span id="hud-ammo">30</span>
+        <span class="ammo-reserve">/ &infin;</span>
+      </div>
+      <div id="hud-reload-wrap" class="reload-wrap hidden">
+        <span>Recarregando...</span>
+        <div class="reload-bar-bg">
+          <div id="hud-reload-bar" class="reload-bar-fill"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Overlay de Respawn -->
+  <div id="death-overlay" class="overlay hidden">
+    <div class="death-box">
+      <h2>ELIMINADO</h2>
+      <p id="death-by"></p>
+      <p class="respawn-timer">Respawn em <span id="respawn-countdown">3.0</span>s</p>
+    </div>
+  </div>
+
+  <!-- Overlay de Pausa / Cursor Liberado -->
+  <div id="pause-overlay" class="overlay hidden">
+    <div class="panel panel-compact">
+      <h2>Pausado</h2>
+      <p class="subtitle">Sala: <strong id="pause-room-code">------</strong></p>
+      <button id="btn-resume" class="btn btn-primary">Voltar ao Jogo</button>
+      <button id="btn-copy-link" class="btn btn-secondary">Copiar Link de Convite</button>
+      <button id="btn-leave" class="btn btn-danger">Sair da Sala</button>
+      <p id="pause-feedback" class="status-text"></p>
+    </div>
+  </div>
+
+  <!-- Placar (Tab) -->
+  <div id="scoreboard" class="hidden">
+    <div class="scoreboard-box">
+      <h3>Placar</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Jogador</th>
+            <th>Eliminações</th>
+            <th>Mortes</th>
+          </tr>
+        </thead>
+        <tbody id="scoreboard-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
