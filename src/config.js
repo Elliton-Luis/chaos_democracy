@@ -22,12 +22,12 @@ export const NETWORK = {
 
 export const PLAYER = {
   MAX_HEALTH: 100,
-  MOVE_SPEED: 7.4, // m/s (mais rápido e ágil!)
+  MOVE_SPEED: 8.6, // m/s (movimentação bem rápida e ágil!)
   SPRINT_MULTIPLIER: 1.42, // correr (Shift)
   CROUCH_MULTIPLIER: 0.55, // agachar (Z toggle)
-  JUMP_SPEED: 7.9, // m/s
-  JUMP_SPEED_BOOST: 1.18, // ganho de velocidade ao pular!
-  GRAVITY: 20, // m/s²
+  JUMP_SPEED: 8.4, // m/s (pulo alto e bouncy!)
+  JUMP_SPEED_BOOST: 1.22, // ganho de velocidade ao pular!
+  GRAVITY: 14.8, // m/s² (gravidade um pouco menor para pulos mais leves e elásticos)
   HEIGHT: 1.8, // m
   DIAMETER: 0.6, // m
   RADIUS: 0.3, // m
@@ -38,8 +38,8 @@ export const PLAYER = {
   RESPAWN_MOVE_PROTECTION_TIME: 2.0, // 2s após começar a andar (quebra com 1 dano)
   LOADOUT_WINDOW_TIME: 10.0, // tempo para escolher armas no menu (M)
   MOUSE_SENSITIVITY: 0.0022,
-  GROUND_ACCEL: 16,
-  AIR_ACCEL: 5.5,
+  GROUND_ACCEL: 17,
+  AIR_ACCEL: 7.0,
 };
 
 export const GRAPHICS_PRESETS = {

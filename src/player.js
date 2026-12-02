@@ -134,7 +134,10 @@ export class Player {
     this.hitFlashTimer = 0;
     this.walkPhase = 0;
     this._prevX = 0;
+    this._prevY = 0;
     this._prevZ = 0;
+    this._squashY = 1.0;
+    this._squashVel = 0;
 
     // Representação 3D
     this.meshGroup = null;
@@ -894,24 +897,57 @@ export class Player {
       }
     }
 
-    // Animação simples de caminhada para jogadores remotos
+    // Animação bouncy / mole (squash & stretch + balanço elástico) para jogadores remotos
     if (this.meshGroup && dt > 0) {
       const moved = Math.hypot(this.x - this._prevX, this.z - this._prevZ);
+      const dy = this.y - this._prevY;
       const speed = moved / dt;
+      const vyApprox = dy / dt;
       this._prevX = this.x;
+      this._prevY = this.y;
       this._prevZ = this.z;
 
+      // Estica no pulo e achata elástico na aterrissagem
+      if (vyApprox > 3.2) {
+        this._squashVel += (1.18 - this._squashY) * 28 * dt;
+      } else if (vyApprox < -3.2 && this.y <= 0.15) {
+        this._squashVel -= 4.5;
+      }
+
+      // Mola frouxa de squash & stretch (personagem bem mole!)
+      const targetSq = this.crouching ? 0.72 : 1.0;
+      this._squashVel += (targetSq - this._squashY) * 95 * dt;
+      this._squashVel *= Math.max(0, 1 - dt * 7.2);
+      this._squashY = Math.max(0.58, Math.min(1.26, this._squashY + this._squashVel * dt));
+
       if (speed > 0.3) {
-        this.walkPhase += dt * Math.min(14, speed * 2.1);
-        const swing = Math.sin(this.walkPhase) * 0.55;
+        this.walkPhase += dt * Math.min(16, speed * 2.15);
+        const swing = Math.sin(this.walkPhase) * 0.72;
+        const bounce = Math.abs(Math.sin(this.walkPhase)) * 0.08;
         if (this.leftLegPivot) this.leftLegPivot.rotation.x = swing;
         if (this.rightLegPivot) this.rightLegPivot.rotation.x = -swing;
-        if (this.leftArmPivot) this.leftArmPivot.rotation.x = -swing * 0.65;
+        if (this.leftArmPivot) {
+          this.leftArmPivot.rotation.x = -swing * 0.85;
+          this.leftArmPivot.rotation.z = Math.sin(this.walkPhase * 0.5) * 0.16;
+        }
+        if (this.headGroup) {
+          this.headGroup.rotation.z = Math.sin(this.walkPhase) * 0.12;
+          this.headGroup.rotation.x = Math.cos(this.walkPhase * 2) * 0.06;
+        }
+        this._runBounce = bounce;
       } else {
-        const damp = Math.min(1, dt * 10);
+        const damp = Math.min(1, dt * 9);
         if (this.leftLegPivot) this.leftLegPivot.rotation.x *= 1 - damp;
         if (this.rightLegPivot) this.rightLegPivot.rotation.x *= 1 - damp;
-        if (this.leftArmPivot) this.leftArmPivot.rotation.x *= 1 - damp;
+        if (this.leftArmPivot) {
+          this.leftArmPivot.rotation.x *= 1 - damp;
+          this.leftArmPivot.rotation.z *= 1 - damp;
+        }
+        if (this.headGroup) {
+          this.headGroup.rotation.z *= 1 - damp;
+          this.headGroup.rotation.x *= 1 - damp;
+        }
+        this._runBounce = (this._runBounce || 0) * (1 - damp);
       }
     }
 
@@ -922,10 +958,11 @@ export class Player {
     if (!this.meshGroup) return;
     if (this.ragdoll?.active) return;
     this.meshGroup.visible = this.alive;
-    this.meshGroup.position.set(this.x, this.y, this.z);
+    this.meshGroup.position.set(this.x, this.y + (this._runBounce || 0), this.z);
     this.meshGroup.rotation.y = this.yaw;
-    const targetScaleY = this.crouching ? 0.72 : 1.0;
-    this.meshGroup.scale.y += (targetScaleY - this.meshGroup.scale.y) * 0.25;
+    const sqY = this._squashY ?? (this.crouching ? 0.72 : 1.0);
+    const sqXZ = 1 + (1 - sqY) * 0.38;
+    this.meshGroup.scale.set(sqXZ, sqY, sqXZ);
     if (this.shieldMesh) {
       this.shieldMesh.visible = this.alive && this.spawnProtectionTimer > 0;
       if (this.shieldMesh.visible) {

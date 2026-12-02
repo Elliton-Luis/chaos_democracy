@@ -117,9 +117,21 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
   resolveHorizontalCollisions(state, radius, height, colliders);
 
   // Integração vertical + colisão chão, topo de blocos e rampas inclinadas
+  const wasGrounded = state.grounded;
+  const preLandVy = state.vy;
   const prevY = state.y;
   state.y += state.vy * dt;
   resolveVerticalCollisions(state, prevY, radius, height, colliders, ramps);
+
+  // Efeito bouncy ao aterrissar: registra impacto para squash/câmera e dá um leve quique em quedas altas
+  state.landImpact = 0;
+  if (!wasGrounded && state.grounded && preLandVy < -2.8) {
+    state.landImpact = Math.min(1.0, Math.abs(preLandVy) / 11);
+    if (preLandVy < -9.0 && !input.crouch && !input.jump) {
+      state.vy = Math.min(4.2, Math.abs(preLandVy) * 0.28);
+      state.grounded = false;
+    }
+  }
 }
 
 const MAX_STEP_HEIGHT = 0.42;

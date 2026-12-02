@@ -141,6 +141,10 @@ export class Game {
     // Animação da arma em primeira pessoa, mira (ADS/Scope), tremor de tela e câmera de morte
     this._cameraKick = 0;
     this._screenShake = 0;
+    this._camBounceY = 0;
+    this._camBounceVel = 0;
+    this._camStrafeRoll = 0;
+    this._camRunPhase = 0;
     this._deathCamRise = 0;
     this._fpBobPhase = 0;
     this._fpSwayX = 0;
@@ -2050,6 +2054,23 @@ export class Game {
         { friction: this.mapData?.groundFriction ?? 1.0 }
       );
 
+      // Mola bouncy na câmera em 1ª pessoa (afunda e quica ao aterrissar + balanço leve ao correr/strafe)
+      if (local.landImpact > 0) {
+        this._camBounceVel -= local.landImpact * 2.9;
+      }
+      this._camBounceVel += (0 - this._camBounceY) * 115 * dt;
+      this._camBounceVel *= Math.max(0, 1 - dt * 8.0);
+      this._camBounceY = Math.max(-0.24, Math.min(0.16, this._camBounceY + this._camBounceVel * dt));
+
+      const horizSpd = Math.hypot(local.vx, local.vz);
+      if (local.grounded && horizSpd > 0.6) {
+        this._camRunPhase += dt * Math.min(14, horizSpd * 1.45);
+      } else {
+        this._camRunPhase *= Math.max(0, 1 - dt * 6);
+      }
+      const targetRoll = -moveInput.moveX * 0.032;
+      this._camStrafeRoll += (targetRoll - this._camStrafeRoll) * Math.min(1, dt * 10);
+
       // Passagens subterrâneas / alçapões secretos no chão
       if (this._secretPortalCooldown > 0) {
         this._secretPortalCooldown = Math.max(0, this._secretPortalCooldown - dt);
@@ -2929,10 +2950,12 @@ export class Game {
     const shakeY = shake ? (Math.random() - 0.5) * shake * 0.045 : 0;
     const shakeRoll = shake ? (Math.random() - 0.5) * shake * 0.08 : 0;
     const kick = ignoreEffects ? 0 : this._cameraKick;
+    const bounceY = ignoreEffects ? 0 : this._camBounceY + (local.grounded ? Math.abs(Math.sin(this._camRunPhase)) * 0.045 : 0);
+    const strafeRoll = ignoreEffects ? 0 : this._camStrafeRoll;
 
-    this.camera.position.set(local.x, local.y + local.currentEyeHeight, local.z);
+    this.camera.position.set(local.x, local.y + local.currentEyeHeight + bounceY, local.z);
     this.camera.rotation.y = local.yaw + shakeY;
     this.camera.rotation.x = Math.min(Math.PI / 2 - 0.02, local.pitch + kick + shakeX);
-    this.camera.rotation.z = shakeRoll;
+    this.camera.rotation.z = shakeRoll + strafeRoll;
   }
 }
