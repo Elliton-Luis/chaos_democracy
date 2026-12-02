@@ -1594,10 +1594,21 @@ export class Game {
       : 0;
     this.audio.playExplosion(dist < 22);
 
-    // Tremor forte na tela proporcional à proximidade da explosão!
+    // Tremor forte na tela proporcional à proximidade da explosão + empurrão de rocket-jump!
     if (dist < 24) {
       const shakePower = Math.max(0.18, (1 - dist / 24) * 1.15);
       this._addScreenShake(shakePower);
+    }
+    const blastR = (msg.splashRadius || weaponCfg.splashRadius || 4.5) * 1.25;
+    if (local?.alive && dist > 0.01 && dist < blastR) {
+      const factor = (1 - dist / blastR) * 11.5;
+      const dx = (local.x - msg.point.x) / dist;
+      const dy = Math.max(0.35, (local.y + 0.9 - msg.point.y) / dist);
+      const dz = (local.z - msg.point.z) / dist;
+      local.vx += dx * factor;
+      local.vy = Math.min(18, local.vy + dy * factor);
+      local.vz += dz * factor;
+      local.grounded = false;
     }
   }
 
@@ -2763,6 +2774,25 @@ export class Game {
     this._cameraKick = Math.min(0.14, this._cameraKick + (cfg.cameraKick ?? 0.012));
     if (cfg.fireShake) {
       this._addScreenShake(cfg.fireShake);
+    }
+
+    // Impulso físico das armas pesadas (dá pra voar com a Minigun mirando pro chão e dar saltões com Bazuca/RPG!)
+    if (cfg.recoilImpulse > 0) {
+      const imp = cfg.recoilImpulse;
+      local.vx -= _shotDir.x * imp;
+      local.vy -= _shotDir.y * imp;
+      local.vz -= _shotDir.z * imp;
+      // Limite suave de velocidade para manter o voo divertido e controlável
+      const hSpd = Math.hypot(local.vx, local.vz);
+      if (hSpd > 24) {
+        const s = 24 / hSpd;
+        local.vx *= s;
+        local.vz *= s;
+      }
+      if (local.vy > 18) local.vy = 18;
+      if (local.vy > 0.55) {
+        local.grounded = false;
+      }
     }
 
     // Lança-Granadas MGL: lança granada física parabólica forte (quica e explode por pavio)
