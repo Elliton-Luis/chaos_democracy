@@ -204,7 +204,16 @@
       <div class="weapon-name" id="hud-weapon-name">Metralhadora</div>
       <div class="ammo-display">
         <span id="hud-ammo">30</span>
-        <span class="ammo-reserve">/ &infin;</span>
+        <span class="ammo-reserve" id="hud-ammo-reserve">/ &infin;</span>
+      </div>
+      <div id="hud-skill-wrap" class="skill-wrap hidden">
+        <div class="skill-label">
+          <span id="hud-skill-name">SKILL [DIR]</span>
+          <strong id="hud-skill-state">PRONTA</strong>
+        </div>
+        <div class="reload-bar-bg">
+          <div id="hud-skill-bar" class="skill-bar-fill"></div>
+        </div>
       </div>
       <div id="hud-reload-wrap" class="reload-wrap hidden">
         <span>RECARREGANDO...</span>
@@ -226,33 +235,61 @@
 
   <!-- Menu de Arsenal em Jogo (tecla B) -->
   <div id="arsenal-overlay" class="overlay hidden">
-    <div class="panel">
+    <div class="panel panel-arsenal">
       <h2>ARSENAL (B)</h2>
-      <p class="subtitle">Escolha uma arma para equipar imediatamente</p>
-      <div id="arsenal-grid" class="option-grid option-grid-2">
+      <p class="subtitle">Armas de Fogo (1–6) e Armas Brancas (Scroll / Clique · Botão Dir. = Skill)</p>
+      <div class="arsenal-section-title">Armas de Fogo</div>
+      <div id="arsenal-grid" class="option-grid option-grid-3">
         <button type="button" class="option-card" data-arsenal="smg">
-          <span>1. Metralhadora (SMG)</span>
-          <small>600 RPM · 10 dano · 30 munições</small>
+          <span>1. Metralhadora</span>
+          <small>600 RPM · 10 dano · 30</small>
         </button>
         <button type="button" class="option-card" data-arsenal="shotgun">
           <span>2. Escopeta (Doze)</span>
-          <small>8x13 dano (1-shot de perto) · 6</small>
+          <small>8x13 (1-shot perto) · 6</small>
         </button>
         <button type="button" class="option-card" data-arsenal="sniper">
-          <span>3. Sniper (Botão Dir. Mira)</span>
-          <small>HS mata em 1 tiro até 32m · 5</small>
+          <span>3. Sniper</span>
+          <small>Mira · HS 1-shot ≤32m</small>
         </button>
         <button type="button" class="option-card" data-arsenal="ak47">
           <span>4. AK-47</span>
-          <small>500 RPM · 22 dano · 30 munições</small>
+          <small>500 RPM · 22 dano · 30</small>
         </button>
         <button type="button" class="option-card" data-arsenal="bazooka">
           <span>5. Bazuca</span>
-          <small>Míssil voando · Hitkill direto · 4.5m</small>
+          <small>Míssil · Hitkill · 4.5m</small>
         </button>
         <button type="button" class="option-card" data-arsenal="rpg">
           <span>6. RPG-7</span>
-          <small>Foguete voando · Hitkill direto · 5.5m</small>
+          <small>Foguete · Hitkill · 5.5m</small>
+        </button>
+      </div>
+      <div class="arsenal-section-title">Armas Brancas (Esq: Ataque · Dir: Skill)</div>
+      <div id="arsenal-melee-grid" class="option-grid option-grid-3">
+        <button type="button" class="option-card" data-arsenal="knife">
+          <span>Faca</span>
+          <small>30 (100 costas) · Bote</small>
+        </button>
+        <button type="button" class="option-card" data-arsenal="katana">
+          <span>Katana</span>
+          <small>42 · Corte Relâmpago</small>
+        </button>
+        <button type="button" class="option-card" data-arsenal="axe">
+          <span>Machado</span>
+          <small>55 · Golpe Executor</small>
+        </button>
+        <button type="button" class="option-card" data-arsenal="sledgehammer">
+          <span>Marreta</span>
+          <small>62 · Terremoto (Área)</small>
+        </button>
+        <button type="button" class="option-card" data-arsenal="scythe">
+          <span>Foice</span>
+          <small>45 (+Cura) · Ceifa 360°</small>
+        </button>
+        <button type="button" class="option-card" data-arsenal="spear">
+          <span>Lança</span>
+          <small>48 (3.8m) · Investida</small>
         </button>
       </div>
       <button id="btn-close-arsenal" class="btn btn-secondary">Voltar ao Jogo</button>

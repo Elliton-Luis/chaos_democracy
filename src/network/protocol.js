@@ -13,6 +13,7 @@ export const MSG = {
   PLAYER_LEFT: 'player_left',
   WEAPON_CHANGE: 'weapon_change',
   SHOT: 'shot',
+  MELEE_ATTACK: 'melee_attack',
   ROCKET_SPAWN: 'rocket_spawn',
   ROCKET_EXPLODE: 'rocket_explode',
   DAMAGE: 'damage',

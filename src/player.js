@@ -79,6 +79,10 @@ export class Player {
     this.recoilOffset = 0;
     this.recoilPitch = 0;
     this.muzzleFlashTimer = 0;
+    this.meleeSwingTimer = 0;
+    this.meleeSwingDuration = 0.28;
+    this.meleeSwingType = 'slash';
+    this.meleeIsSkill = false;
     this.hitFlashTimer = 0;
     this.walkPhase = 0;
     this._prevX = 0;
@@ -315,6 +319,13 @@ export class Player {
     this.triggerMuzzleFlash();
   }
 
+  triggerMeleeSwing(swingType = 'slash', isSkill = false) {
+    this.meleeSwingType = swingType;
+    this.meleeIsSkill = isSkill;
+    this.meleeSwingDuration = swingType === 'heavy' ? 0.36 : isSkill ? 0.32 : 0.24;
+    this.meleeSwingTimer = this.meleeSwingDuration;
+  }
+
   triggerMuzzleFlash() {
     this.muzzleFlashTimer = 0.048;
     const flash = this.viewmodelWeapon?.userData?.muzzleFlash || this.remoteWeaponMesh?.userData?.muzzleFlash;
@@ -354,12 +365,43 @@ export class Player {
       const baseY = isAiming ? -0.145 : -0.23;
       const baseZ = isAiming ? -0.35 : -0.46;
 
-      this.viewmodel.position.x += (baseX + bobX + swayX - this.viewmodel.position.x) * Math.min(1, dt * 16);
-      this.viewmodel.position.z += (baseZ + this.recoilOffset - this.viewmodel.position.z) * Math.min(1, dt * 22);
-      this.viewmodel.position.y += (baseY + bobY + swayY + reloadDrop - this.viewmodel.position.y) * Math.min(1, dt * 16);
-      const targetRotX = reloadTilt + this.recoilPitch;
-      this.viewmodel.rotation.x += (targetRotX - this.viewmodel.rotation.x) * Math.min(1, dt * 18);
-      this.viewmodel.rotation.y = 0;
+      // Animação de golpe corpo a corpo (slash, thrust, heavy)
+      let swingX = 0, swingY = 0, swingZ = 0, swingRotX = 0, swingRotY = 0, swingRotZ = 0;
+      if (this.meleeSwingTimer > 0) {
+        this.meleeSwingTimer = Math.max(0, this.meleeSwingTimer - dt);
+        const progress = 1 - this.meleeSwingTimer / this.meleeSwingDuration;
+        const arc = Math.sin(progress * Math.PI);
+        const power = this.meleeIsSkill ? 1.35 : 1.0;
+
+        if (this.meleeSwingType === 'thrust') {
+          swingZ = -0.32 * arc * power;
+          swingX = -0.08 * arc;
+          swingRotX = -0.18 * arc;
+        } else if (this.meleeSwingType === 'heavy') {
+          // Ergue e esmaga para baixo
+          const slam = progress < 0.35 ? -(progress / 0.35) * 0.6 : Math.sin(((progress - 0.35) / 0.65) * Math.PI);
+          swingY = -0.16 * slam * power;
+          swingZ = -0.22 * Math.max(0, slam) * power;
+          swingRotX = -0.95 * slam * power;
+          swingRotZ = 0.2 * arc;
+        } else {
+          // Corte diagonal (slash)
+          swingX = -0.34 * arc * power;
+          swingY = -0.08 * arc;
+          swingZ = -0.18 * arc;
+          swingRotY = 0.85 * arc * power;
+          swingRotZ = 0.75 * arc * power;
+          swingRotX = -0.35 * arc;
+        }
+      }
+
+      this.viewmodel.position.x += (baseX + bobX + swayX + swingX - this.viewmodel.position.x) * Math.min(1, dt * 20);
+      this.viewmodel.position.z += (baseZ + this.recoilOffset + swingZ - this.viewmodel.position.z) * Math.min(1, dt * 24);
+      this.viewmodel.position.y += (baseY + bobY + swayY + reloadDrop + swingY - this.viewmodel.position.y) * Math.min(1, dt * 20);
+      const targetRotX = reloadTilt + this.recoilPitch + swingRotX;
+      this.viewmodel.rotation.x += (targetRotX - this.viewmodel.rotation.x) * Math.min(1, dt * 22);
+      this.viewmodel.rotation.y += (swingRotY - this.viewmodel.rotation.y) * Math.min(1, dt * 22);
+      this.viewmodel.rotation.z += (swingRotZ - this.viewmodel.rotation.z) * Math.min(1, dt * 22);
     }
 
     if (this.hitFlashTimer > 0) {
@@ -410,7 +452,13 @@ export class Player {
     this.meshGroup.position.set(this.x, this.y, this.z);
     this.meshGroup.rotation.y = this.yaw;
     if (this.remoteWeaponPivot) {
-      this.remoteWeaponPivot.rotation.x = this.pitch;
+      let swingPitch = 0;
+      if (this.meleeSwingTimer > 0) {
+        this.meleeSwingTimer = Math.max(0, this.meleeSwingTimer - 0.016);
+        const progress = 1 - this.meleeSwingTimer / this.meleeSwingDuration;
+        swingPitch = -Math.sin(progress * Math.PI) * 1.1;
+      }
+      this.remoteWeaponPivot.rotation.x = this.pitch + swingPitch;
     }
   }
 

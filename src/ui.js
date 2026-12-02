@@ -50,6 +50,11 @@ export class UI {
       weaponName: document.getElementById('hud-weapon-name'),
       weaponSlots: document.getElementById('hud-weapon-slots'),
       ammo: document.getElementById('hud-ammo'),
+      ammoReserve: document.getElementById('hud-ammo-reserve'),
+      skillWrap: document.getElementById('hud-skill-wrap'),
+      skillName: document.getElementById('hud-skill-name'),
+      skillState: document.getElementById('hud-skill-state'),
+      skillBar: document.getElementById('hud-skill-bar'),
       reloadWrap: document.getElementById('hud-reload-wrap'),
       reloadBar: document.getElementById('hud-reload-bar'),
 
@@ -62,6 +67,7 @@ export class UI {
 
       arsenalOverlay: document.getElementById('arsenal-overlay'),
       arsenalGrid: document.getElementById('arsenal-grid'),
+      arsenalMeleeGrid: document.getElementById('arsenal-melee-grid'),
       btnCloseArsenal: document.getElementById('btn-close-arsenal'),
 
       pauseOverlay: document.getElementById('pause-overlay'),
@@ -202,11 +208,13 @@ export class UI {
     this.el.btnPauseArsenal?.addEventListener('click', () => onOpenArsenal && onOpenArsenal());
     this.el.btnCloseArsenal?.addEventListener('click', () => onCloseArsenal && onCloseArsenal());
 
-    this.el.arsenalGrid?.addEventListener('click', (e) => {
+    const onArsenalClick = (e) => {
       const card = e.target.closest('[data-arsenal]');
       if (!card) return;
       if (onSelectArsenalWeapon) onSelectArsenalWeapon(card.dataset.arsenal);
-    });
+    };
+    this.el.arsenalGrid?.addEventListener('click', onArsenalClick);
+    this.el.arsenalMeleeGrid?.addEventListener('click', onArsenalClick);
 
     this.el.btnCopyCode.addEventListener('click', () => {
       this._copyText(this._currentRoomCode, this.el.btnCopyCode, 'COPIADO');
@@ -306,12 +314,41 @@ export class UI {
         el.classList.toggle('active', Number(el.dataset.slot) === weaponConfig.slot);
       }
     }
-    if (this.el.arsenalGrid) {
-      for (const el of this.el.arsenalGrid.querySelectorAll('[data-arsenal]')) {
+    for (const grid of [this.el.arsenalGrid, this.el.arsenalMeleeGrid]) {
+      if (!grid) continue;
+      for (const el of grid.querySelectorAll('[data-arsenal]')) {
         el.classList.toggle('selected', el.dataset.arsenal === weaponConfig.id);
       }
     }
+    const isMelee = Boolean(weaponConfig.melee);
+    if (this.el.ammoReserve) {
+      this.el.ammoReserve.classList.toggle('hidden', isMelee);
+    }
+    if (this.el.skillWrap) {
+      this.el.skillWrap.classList.toggle('hidden', !isMelee);
+      if (isMelee && weaponConfig.skill) {
+        this.el.skillName.textContent = `[DIR] ${weaponConfig.skill.name}`;
+      }
+    }
+    this._lastAmmo = null;
     this._setWeaponSpriteState(weaponConfig.id, false);
+  }
+
+  updateMeleeHud(skillRemaining = 0, skillCooldown = 1) {
+    if (this._lastAmmo !== 'MELEE') {
+      this._lastAmmo = 'MELEE';
+      this.el.ammo.textContent = 'MELEE';
+    }
+    if (this._lastReloading !== false) {
+      this._lastReloading = false;
+      this.el.reloadWrap.classList.add('hidden');
+    }
+    if (!this.el.skillState || !this.el.skillBar) return;
+    const ready = skillRemaining <= 0.01;
+    this.el.skillState.textContent = ready ? 'PRONTA' : `${skillRemaining.toFixed(1)}s`;
+    const pct = ready ? 100 : Math.max(0, Math.min(100, (1 - skillRemaining / skillCooldown) * 100));
+    this.el.skillBar.style.width = `${pct.toFixed(0)}%`;
+    this.el.skillBar.style.background = ready ? '#38bdf8' : '#64748b';
   }
 
   setScoped(scoped) {

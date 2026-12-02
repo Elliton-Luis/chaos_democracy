@@ -72,6 +72,7 @@ export class Weapon {
   }
 
   startReload() {
+    if (this.config.melee) return false;
     if (this.reloading || this.ammo >= this.config.magSize) {
       return false;
     }
@@ -87,6 +88,11 @@ export class Weapon {
     if (!triggerHeld) return { fired: false };
     if (!this.config.automatic && !justPressed) return { fired: false };
     if (this.reloading || this.fireCooldown > 0) return { fired: false };
+
+    if (this.config.melee) {
+      this.fireCooldown = this.fireInterval;
+      return { fired: true, autoReload: false };
+    }
 
     if (this.ammo <= 0) {
       const startedReload = this.startReload();

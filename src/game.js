@@ -87,6 +87,7 @@ export class Game {
     this._hostLastShotTime = new Map();
     this._hostAmmo = new Map();
     this._rocketSeq = 0;
+    this._skillCooldowns = new Map();
 
     // Animação da arma em primeira pessoa, mira (ADS/Scope), tremor de tela e câmera de morte
     this._cameraKick = 0;
@@ -195,6 +196,10 @@ export class Game {
 
     this.input.onScopeToggle = () => {
       if (!this.localPlayer?.alive || this.weapon.reloading) return;
+      if (this.weapon.config.melee) {
+        this._performMeleeSkill();
+        return;
+      }
       this._setAiming(!this._isAiming);
     };
 
@@ -630,6 +635,11 @@ export class Game {
 
       case MSG.SHOT: {
         this._handleIncomingShot(peerId, msg);
+        break;
+      }
+
+      case MSG.MELEE_ATTACK: {
+        this._handleIncomingMelee(peerId, msg);
         break;
       }
 
@@ -1111,6 +1121,13 @@ export class Game {
     const local = this.localPlayer;
     if (!local) return;
 
+    // Decrementa cooldowns de habilidades de armas brancas
+    for (const [wId, rem] of this._skillCooldowns.entries()) {
+      if (rem > 0) {
+        this._skillCooldowns.set(wId, Math.max(0, rem - dt));
+      }
+    }
+
     // Decrementa proteção de respawn para todos os jogadores
     for (const p of this.players.values()) {
       if (p.spawnProtectionTimer > 0) {
@@ -1138,10 +1155,16 @@ export class Game {
         this.audio.playEmptyClick();
       }
 
-      const reloadProgress = this.weapon.reloading
-        ? 1 - this.weapon.reloadTimer / this.weapon.config.reloadTime
-        : 0;
-      this.ui.updateWeapon(this.weapon.ammo, this.weapon.reloading, reloadProgress);
+      if (this.weapon.config.melee) {
+        const sk = this.weapon.config.skill;
+        const rem = this._skillCooldowns.get(this.weapon.config.id) || 0;
+        this.ui.updateMeleeHud(rem, sk?.cooldown || 1);
+      } else {
+        const reloadProgress = this.weapon.reloading
+          ? 1 - this.weapon.reloadTimer / this.weapon.config.reloadTime
+          : 0;
+        this.ui.updateWeapon(this.weapon.ammo, this.weapon.reloading, reloadProgress);
+      }
     } else if (!this.isHost && local.respawnTimer > 0) {
       local.respawnTimer = Math.max(0, local.respawnTimer - dt);
       this.ui.updateRespawnCountdown(local.respawnTimer);
@@ -1200,9 +1223,246 @@ export class Game {
     }
   }
 
+  _performMeleeSkill() {
+    const cfg = this.weapon.config;
+    if (!cfg?.melee || !cfg.skill) return;
+    const rem = this._skillCooldowns.get(cfg.id) || 0;
+    if (rem > 0) {
+      this.audio.playEmptyClick();
+      return;
+    }
+    this._skillCooldowns.set(cfg.id, cfg.skill.cooldown);
+    this._performLocalMelee(true);
+  }
+
+  _performLocalMelee(isSkill) {
+    const local = this.localPlayer;
+    const cfg = this.weapon.config;
+    const skill = cfg.skill;
+    if (!local || !cfg?.melee) return;
+
+    // Atacar encerra proteção de respawn
+    local.spawnProtectionTimer = 0;
+
+    const isHeavy = cfg.swingType === 'heavy';
+    local.triggerMeleeSwing(cfg.swingType, isSkill);
+    this._cameraKick = Math.min(0.1, this._cameraKick + (cfg.cameraKick || 0.02) * (isSkill ? 1.5 : 1));
+
+    if (isSkill) {
+      this.audio.playMeleeSkill();
+      if (skill.shake) this._addScreenShake(skill.shake);
+    } else {
+      this.audio.playMeleeSwing(isHeavy);
+      if (cfg.fireShake) this._addScreenShake(cfg.fireShake);
+    }
+
+    this._syncCamera(true);
+    this.camera.updateMatrixWorld();
+    const origin = local.getEyePosition();
+    _shotDir.set(0, 0, -1).applyQuaternion(this.camera.quaternion).normalize();
+
+    // Movimento de Dash / Investida da Skill (Faca, Katana, Lança)
+    if (isSkill && skill.dashSpeed) {
+      const fwdX = -Math.sin(local.yaw);
+      const fwdZ = -Math.cos(local.yaw);
+      local.vx = fwdX * skill.dashSpeed;
+      local.vz = fwdZ * skill.dashSpeed;
+      if (skill.type === 'pierce_lunge' && local.grounded) {
+        local.vy = 3.2;
+        local.grounded = false;
+      }
+    }
+
+    // Efeitos visuais da Skill
+    if (isSkill) {
+      this._spawnMeleeSkillVfx(local, cfg, origin, _shotDir);
+    }
+
+    // Detecção de alvos atingidos (cone frontal ou 360° em área)
+    const isAoE = isSkill && (skill.type === 'ground_slam' || skill.type === 'reap_spin');
+    const maxRange = isSkill ? (skill.radius || skill.range || cfg.range) : cfg.range;
+    const hits = [];
+
+    for (const target of this.players.values()) {
+      if (target.isLocal || !target.alive) continue;
+
+      const dx = target.x - local.x;
+      const dy = (target.y + 1.0) - (local.y + 1.0);
+      const dz = target.z - local.z;
+      const dist = Math.hypot(dx, dy, dz);
+      if (dist > maxRange + 0.35) continue;
+
+      if (!isAoE) {
+        // Verifica se está dentro do cone frontal da câmera
+        const inv = dist > 0.001 ? 1 / dist : 1;
+        const dot = (dx * _shotDir.x + dy * _shotDir.y + dz * _shotDir.z) * inv;
+        const minDot = cfg.swingType === 'thrust' ? 0.72 : 0.42;
+        if (dot < minDot) continue;
+      }
+
+      // Verifica Backstab (atacante atrás da vítima, olhando na mesma direção)
+      const targetFwdX = -Math.sin(target.yaw);
+      const targetFwdZ = -Math.cos(target.yaw);
+      const toTargetLen = Math.hypot(dx, dz) || 1;
+      const backDot = (dx / toTargetLen) * targetFwdX + (dz / toTargetLen) * targetFwdZ;
+      const isBackstab = backDot > 0.45;
+
+      // Headshot corpo a corpo (útil na Lança)
+      const isHead = !isAoE && Math.abs((origin.y + _shotDir.y * dist) - (target.y + 1.6)) < 0.32;
+
+      hits.push({
+        victimId: target.id,
+        isBackstab,
+        isHead,
+        point: { x: target.x, y: target.y + 1.1, z: target.z },
+      });
+    }
+
+    if (hits.length > 0) {
+      this.audio.playMeleeHit(isHeavy || isSkill);
+      for (const h of hits) {
+        this.world.addImpactSparks(h.point, null, isSkill ? skill.color : 0xef4444, isSkill ? 8 : 4);
+      }
+    }
+
+    const meleeMsg = {
+      type: MSG.MELEE_ATTACK,
+      attackerId: local.id,
+      weaponId: cfg.id,
+      isSkill,
+      origin: { x: origin.x, y: origin.y, z: origin.z },
+      dir: { x: _shotDir.x, y: _shotDir.y, z: _shotDir.z },
+      hits,
+    };
+    this.net.broadcastEvent(meleeMsg);
+
+    if (this.isHost) {
+      this._hostResolveMelee(local.id, cfg, isSkill, hits);
+    }
+  }
+
+  _spawnMeleeSkillVfx(attacker, cfg, origin, dir) {
+    const skill = cfg.skill;
+    if (!skill) return;
+
+    if (skill.type === 'ground_slam') {
+      // Onda de choque da Marreta: fumaça suave + faíscas em anel no chão
+      const center = { x: attacker.x, y: attacker.y + 0.15, z: attacker.z };
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2;
+        this.world.addSmokePuff(
+          { x: center.x + Math.cos(ang) * 1.1, y: center.y + 0.2, z: center.z + Math.sin(ang) * 1.1 },
+          {
+            color: 0x9ca3af,
+            startScale: 0.6,
+            endScale: 2.2,
+            duration: 0.9,
+            maxOpacity: 0.6,
+            vx: Math.cos(ang) * 2.5,
+            vy: 0.9,
+            vz: Math.sin(ang) * 2.5,
+          }
+        );
+      }
+      this.world.addImpactSparks(center, { x: 0, y: 1, z: 0 }, skill.color, 18);
+    } else if (skill.type === 'reap_spin') {
+      // Anel roxo da Ceifa Sombria da Foice
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2;
+        const p1 = { x: attacker.x + Math.cos(ang) * 2.2, y: attacker.y + 1.1, z: attacker.z + Math.sin(ang) * 2.2 };
+        const p2 = { x: attacker.x + Math.cos(ang + 1.0) * 2.2, y: attacker.y + 1.1, z: attacker.z + Math.sin(ang + 1.0) * 2.2 };
+        this.world.addTracer(p1, p2, skill.color, 0.14, 60);
+      }
+    } else {
+      // Rastro de corte / investida frontal (Katana, Faca, Machado, Lança)
+      const end = {
+        x: origin.x + dir.x * (skill.range || 3.5),
+        y: origin.y + dir.y * (skill.range || 3.5),
+        z: origin.z + dir.z * (skill.range || 3.5),
+      };
+      this.world.addTracer(origin, end, skill.color, 0.14, 80);
+    }
+  }
+
+  _handleIncomingMelee(peerId, msg) {
+    const attackerId = this.isHost ? peerId : msg.attackerId;
+    const attacker = this.players.get(attackerId);
+    if (!attacker || !attacker.alive) return;
+
+    const cfg = WEAPONS[msg.weaponId];
+    if (!cfg?.melee) return;
+
+    attacker.spawnProtectionTimer = 0;
+    attacker.triggerMeleeSwing(cfg.swingType, Boolean(msg.isSkill));
+
+    if (msg.isSkill) {
+      this.audio.playMeleeSkill();
+      this._spawnMeleeSkillVfx(attacker, cfg, msg.origin, msg.dir);
+    } else {
+      this.audio.playMeleeSwing(cfg.swingType === 'heavy');
+    }
+
+    if (this.isHost) {
+      this.net.broadcastEvent({ ...msg, attackerId }, peerId);
+      this._hostResolveMelee(attackerId, cfg, Boolean(msg.isSkill), msg.hits || []);
+    }
+  }
+
+  _hostResolveMelee(attackerId, cfg, isSkill, hits) {
+    if (!this.isHost) return;
+    const attacker = this.players.get(attackerId);
+    if (!attacker || !attacker.alive) return;
+    const skill = cfg.skill;
+
+    let totalHeal = 0;
+    for (const h of hits) {
+      const victim = this.players.get(h.victimId);
+      if (!victim || !victim.alive || victim.id === attackerId) continue;
+
+      let dmg = isSkill ? skill.damage : cfg.damage;
+      let isSpecial = Boolean(h.isHead);
+
+      // Faca: Hitkill pelas costas (Backstab)
+      if (h.isBackstab && (isSkill ? skill.backstabDamage : cfg.backstabDamage)) {
+        dmg = isSkill ? skill.backstabDamage : cfg.backstabDamage;
+        isSpecial = true;
+      }
+      // Machado (Skill Executor): executa alvos com <= 50 HP
+      else if (isSkill && skill.executeDamage && victim.health <= skill.executeThreshold) {
+        dmg = skill.executeDamage;
+        isSpecial = true;
+      }
+      // Lança (Skill Investida): headshot letal
+      else if (isSkill && h.isHead && skill.headshotDamage) {
+        dmg = skill.headshotDamage;
+        isSpecial = true;
+      } else if (!isSkill && h.isHead && cfg.headshotMultiplier) {
+        dmg = Math.round(cfg.damage * cfg.headshotMultiplier);
+      }
+
+      this._hostProcessHit(attackerId, victim.id, dmg, isSpecial);
+
+      // Foice: Roubo de vida (Lifesteal)
+      const healAmount = isSkill ? (skill.lifesteal || 0) : (cfg.lifesteal || 0);
+      if (healAmount > 0) totalHeal += healAmount;
+    }
+
+    if (totalHeal > 0 && attacker.alive) {
+      attacker.health = Math.min(PLAYER.MAX_HEALTH, attacker.health + totalHeal);
+      if (attacker.id === this.localPlayer?.id) {
+        this.ui.updateHealth(attacker.health, PLAYER.MAX_HEALTH);
+      }
+    }
+  }
+
   _performLocalShot() {
     const local = this.localPlayer;
     const cfg = this.weapon.config;
+
+    if (cfg.melee) {
+      this._performLocalMelee(false);
+      return;
+    }
 
     // Disparar encerra imediatamente a proteção de respawn
     local.spawnProtectionTimer = 0;

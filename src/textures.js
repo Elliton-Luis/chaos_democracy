@@ -452,6 +452,78 @@ function drawWeaponPixelArt64(weaponId) {
     px(51, 12, 7, 3, '#6c855e');
     px(58, 14, 4, 6, '#36442f');
     px(62, 16, 2, 2, '#cbd5e1'); // Ponta detonadora
+  } else if (weaponId === 'knife') {
+    // Faca tática 64px: cabo emborrachado, guarda metálica, lâmina afiada
+    px(10, 17, 16, 5, '#27272a');
+    px(12, 18, 12, 2, '#3f454c');
+    px(26, 14, 3, 11, '#525860'); // Guarda
+    px(29, 15, 24, 5, '#94a3b8'); // Lâmina
+    px(29, 15, 20, 2, '#e2e8f0'); // Fio brilhante
+    px(53, 16, 5, 3, '#cbd5e1');
+    px(58, 17, 3, 2, '#f8fafc');
+    // Serrilha no dorso
+    px(31, 20, 3, 1, '#475569');
+    px(36, 20, 3, 1, '#475569');
+  } else if (weaponId === 'katana') {
+    // Katana 64px: cabo tsuka, tsuba dourada e lâmina longa levemente curva
+    px(2, 18, 14, 4, '#1f2326');
+    px(4, 19, 2, 2, '#991b1b');
+    px(8, 19, 2, 2, '#991b1b');
+    px(12, 19, 2, 2, '#991b1b');
+    px(16, 14, 3, 12, '#d97706'); // Tsuba dourada
+    px(19, 17, 16, 3, '#cbd5e1');
+    px(35, 16, 15, 3, '#e2e8f0');
+    px(50, 15, 10, 3, '#f1f5f9');
+    px(60, 14, 3, 2, '#ffffff');
+    // Dorso escuro da lâmina
+    px(19, 19, 16, 1, '#64748b');
+    px(35, 18, 15, 1, '#64748b');
+    px(50, 17, 10, 1, '#64748b');
+  } else if (weaponId === 'axe') {
+    // Machado 64px: cabo longo de madeira + cabeça pesada de aço com fio claro
+    px(4, 17, 46, 4, '#7c4a26');
+    px(4, 17, 46, 1, '#a46538');
+    px(6, 17, 4, 4, '#27272a'); // Ponteira do cabo
+    // Cabeça do machado
+    px(42, 13, 12, 12, '#475569');
+    px(44, 8, 13, 19, '#64748b');
+    px(46, 6, 12, 22, '#94a3b8');
+    px(56, 7, 4, 20, '#e2e8f0'); // Fio afiado
+    px(46, 16, 6, 6, '#334155');
+  } else if (weaponId === 'sledgehammer') {
+    // Marreta 64px: cabo reforçado + bloco maciço de ferro cinza escuro
+    px(3, 17, 48, 4, '#8b532b');
+    px(3, 17, 48, 1, '#b06a38');
+    px(3, 16, 12, 6, '#1f2326'); // Empunhadura borracha
+    // Cabeça pesada da marreta
+    px(45, 7, 14, 22, '#334155');
+    px(46, 8, 12, 20, '#475569');
+    px(47, 7, 10, 3, '#94a3b8'); // Topo chanfrado
+    px(47, 26, 10, 3, '#1e293b'); // Base sombreada
+    px(44, 10, 2, 16, '#64748b');
+    px(58, 10, 2, 16, '#64748b');
+  } else if (weaponId === 'scythe') {
+    // Foice 64px: cabo longo sombrio + lâmina longa curva para baixo/frente
+    px(2, 15, 52, 4, '#3b2f2f');
+    px(2, 15, 52, 1, '#6b5344');
+    px(48, 13, 8, 7, '#475569'); // Encaixe metálico
+    // Lâmina curva descendente
+    px(52, 14, 7, 7, '#64748b');
+    px(50, 20, 8, 6, '#94a3b8');
+    px(45, 24, 9, 5, '#cbd5e1');
+    px(38, 27, 9, 4, '#e2e8f0');
+    px(32, 29, 7, 3, '#c084fc'); // Brilho roxo sutil na ponta
+  } else if (weaponId === 'spear') {
+    // Lança 64px: haste longa de madeira + anel dourado + ponta afiada de aço
+    px(1, 17, 44, 3, '#7c4a26');
+    px(1, 17, 44, 1, '#a86432');
+    px(43, 16, 3, 5, '#d97706'); // Anel dourado
+    // Ponta de lança longa
+    px(46, 15, 6, 7, '#64748b');
+    px(52, 16, 6, 5, '#94a3b8');
+    px(58, 17, 4, 3, '#e2e8f0');
+    px(62, 18, 2, 1, '#ffffff');
+    px(47, 16, 10, 2, '#cbd5e1');
   } else {
     // SMG (Metralhadora) 64px: coronha retrátil, corpo compacto, trilho superior, carregador vertical, cano + supressor curto
     // Coronha metálica retrátil
@@ -507,10 +579,21 @@ export function createExtrudedWeaponGeometry(weaponId) {
     return data[(y * w + x) * 4 + 3] > 128;
   };
 
-  // Escala em metros: 64px ≈ 0.78m de comprimento (bazuca/sniper um pouco mais longas)
-  const scaleMult = (weaponId === 'bazooka' || weaponId === 'rpg' || weaponId === 'sniper') ? 1.25 : 1.0;
+  // Escala em metros: 64px ≈ 0.78m de comprimento (armas longas um pouco maiores)
+  const scaleMult =
+    weaponId === 'bazooka' || weaponId === 'rpg' || weaponId === 'sniper' ||
+    weaponId === 'spear' || weaponId === 'scythe' || weaponId === 'katana'
+      ? 1.25
+      : weaponId === 'knife'
+      ? 0.78
+      : 1.0;
   const pixelSize = 0.0122 * scaleMult;
-  const halfDepth = (weaponId === 'bazooka' || weaponId === 'rpg' ? 0.045 : 0.028);
+  const halfDepth =
+    weaponId === 'bazooka' || weaponId === 'rpg' || weaponId === 'sledgehammer'
+      ? 0.045
+      : weaponId === 'knife' || weaponId === 'katana'
+      ? 0.016
+      : 0.028;
 
   const positions = [];
   const normals = [];
