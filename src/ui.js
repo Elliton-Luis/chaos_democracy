@@ -58,6 +58,9 @@ export class UI {
       hudLoadoutHint: document.getElementById('hud-loadout-hint'),
       onlineHeads: document.getElementById('hud-online-heads'),
       onlineCount: document.getElementById('hud-online-count'),
+      hudOnFire: document.getElementById('hud-on-fire'),
+      hudOnFireName: document.getElementById('hud-on-fire-name'),
+      hudComboBanner: document.getElementById('hud-combo-banner'),
       killFeed: document.getElementById('kill-feed'),
       hitmarker: document.getElementById('hitmarker'),
       critIndicator: document.getElementById('crit-indicator'),
@@ -138,6 +141,7 @@ export class UI {
     };
 
     this._hitmarkerTimeout = null;
+    this._comboTimeout = null;
     this._damageFlashTimeout = null;
     this._currentRoomCode = '';
     const saved = this._loadProfile();
@@ -1111,6 +1115,43 @@ export class UI {
     }, isHead ? 390 : 200);
   }
 
+  showCombo(streak) {
+    const el = this.el.hudComboBanner;
+    if (!el || streak < 2) return;
+    el.classList.remove('hidden', 'anim-combo', 'is-fire');
+    void el.offsetWidth;
+    if (streak > 5) {
+      el.classList.add('is-fire');
+      el.textContent = `🔥 ON FIRE · COMBO x${streak}`;
+    } else {
+      el.textContent = `COMBO x${streak}`;
+    }
+    el.classList.add('anim-combo');
+    clearTimeout(this._comboTimeout);
+    this._comboTimeout = setTimeout(() => {
+      el.classList.add('hidden');
+      el.classList.remove('anim-combo', 'is-fire');
+    }, 1600);
+  }
+
+  updateOnFire(players) {
+    if (!this.el.hudOnFire || !this.el.hudOnFireName) return;
+    let topPlayer = null;
+    for (const p of players) {
+      if (p.alive && (p.killStreak || 0) > 5) {
+        if (!topPlayer || p.killStreak > topPlayer.killStreak) {
+          topPlayer = p;
+        }
+      }
+    }
+    if (topPlayer) {
+      this.el.hudOnFireName.textContent = `${topPlayer.name} (${topPlayer.killStreak}x)`;
+      this.el.hudOnFire.classList.remove('hidden');
+    } else {
+      this.el.hudOnFire.classList.add('hidden');
+    }
+  }
+
   showDamageFlash() {
     this.el.damageFlash.classList.add('active');
     clearTimeout(this._damageFlashTimeout);
@@ -1195,6 +1236,7 @@ export class UI {
   updateScoreboard(players, localId) {
     const list = [...players];
     this.updateOnlinePlayers(list, localId);
+    this.updateOnFire(list);
 
     const sorted = list.sort(
       (a, b) =>

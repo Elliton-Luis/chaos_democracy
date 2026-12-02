@@ -121,6 +121,7 @@ export class Player {
     this.kills = 0;
     this.deaths = 0;
     this.damageDealt = 0;
+    this.killStreak = 0;
 
     // Animação e feedback visual
     this.recoilOffset = 0;

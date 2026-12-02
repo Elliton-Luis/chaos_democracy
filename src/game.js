@@ -1675,8 +1675,10 @@ export class Game {
     if (victim.health <= 0) {
       if (attackerId !== victimId) {
         attacker.kills += 1;
+        attacker.killStreak = (attacker.killStreak || 0) + 1;
       }
       victim.deaths += 1;
+      victim.killStreak = 0;
       victim.setAlive(false);
       victim.respawnTimer = PLAYER.RESPAWN_TIME;
       this._hostAmmo.delete(victimId);
@@ -1686,6 +1688,7 @@ export class Game {
         attackerId,
         victimId,
         attackerKills: attacker.kills,
+        attackerStreak: attacker.killStreak || 0,
         victimDeaths: victim.deaths,
         respawnTime: PLAYER.RESPAWN_TIME,
         isHead,
@@ -1740,14 +1743,27 @@ export class Game {
     if (attacker && msg.attackerKills !== undefined) {
       attacker.kills = msg.attackerKills;
     }
+    if (attacker && msg.attackerStreak !== undefined) {
+      attacker.killStreak = msg.attackerStreak;
+    }
     if (msg.victimDeaths !== undefined) {
       victim.deaths = msg.victimDeaths;
     }
+    victim.killStreak = 0;
 
     victim.health = 0;
     victim.spawnProtectionTimer = 0;
     victim.setAlive(false);
     victim.respawnTimer = msg.respawnTime ?? PLAYER.RESPAWN_TIME;
+
+    if (
+      attacker &&
+      attacker.id === this.localPlayer?.id &&
+      victim.id !== this.localPlayer?.id &&
+      (attacker.killStreak || 0) > 1
+    ) {
+      this.ui.showCombo(attacker.killStreak);
+    }
 
     const weaponName = msg.weaponName || WEAPONS[msg.weaponId]?.name || 'Arma';
     this.ui.addKillFeed(attacker?.name || 'Jogador', victim.name, Boolean(msg.isHead), weaponName);
