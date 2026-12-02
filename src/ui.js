@@ -10,6 +10,7 @@ export class UI {
       playerName: document.getElementById('player-name'),
       roomCodeInput: document.getElementById('room-code-input'),
       btnCreate: document.getElementById('btn-create'),
+      btnTestRange: document.getElementById('btn-test-range'),
       btnJoin: document.getElementById('btn-join'),
       btnOpenSettings: document.getElementById('btn-open-settings'),
       menuStatus: document.getElementById('menu-status'),
@@ -153,13 +154,23 @@ export class UI {
     this.el.btnCloseSettings?.addEventListener('click', closeSettings);
   }
 
-  bindCallbacks({ onCreateRoom, onJoinRoom, onResume, onLeave, onToggleMusic, onSettingsChange, onSelectArsenalWeapon, onOpenArsenal, onCloseArsenal }) {
+  bindCallbacks({ onCreateRoom, onJoinRoom, onStartTestRange, onResume, onLeave, onToggleMusic, onSettingsChange, onSelectArsenalWeapon, onOpenArsenal, onCloseArsenal }) {
     this.el.btnCreate.addEventListener('click', () => {
       onCreateRoom({
         name: this.getPlayerName(),
         skinId: this.selectedSkin,
         weaponId: this.selectedWeapon,
       });
+    });
+
+    this.el.btnTestRange?.addEventListener('click', () => {
+      if (onStartTestRange) {
+        onStartTestRange({
+          name: this.getPlayerName(),
+          skinId: this.selectedSkin,
+          weaponId: this.selectedWeapon,
+        });
+      }
     });
 
     this.el.btnJoin.addEventListener('click', () => {
@@ -433,6 +444,18 @@ export class UI {
 
   updateRespawnCountdown(countdown) {
     this.el.respawnCountdown.textContent = Math.max(0, countdown).toFixed(1);
+  }
+
+  addDamageFeed(targetName, damage, remainingHp, isHead = false) {
+    const item = document.createElement('div');
+    item.className = 'kill-item';
+    const tag = isHead ? ' [HS]' : '';
+    item.textContent = `${targetName}: -${damage} HP${tag} (${remainingHp} HP)`;
+    this.el.killFeed.prepend(item);
+
+    setTimeout(() => {
+      item.remove();
+    }, 2800);
   }
 
   addKillFeed(killerName, victimName, isHead = false) {

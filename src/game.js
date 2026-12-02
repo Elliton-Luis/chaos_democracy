@@ -147,6 +147,7 @@ export class Game {
     this.ui.bindCallbacks({
       onCreateRoom: (opts) => this._createRoom(opts),
       onJoinRoom: (opts) => this._joinRoom(opts),
+      onStartTestRange: (opts) => this._startTestRange(opts),
       onResume: () => {
         this.ui.setPaused(false);
         this.input.requestPointerLock();
@@ -245,7 +246,53 @@ export class Game {
     this.camera.lookAt(0, 1, 0);
   }
 
+  _loadMap(mapId) {
+    const nextMap = MAPS[mapId] || MAPS[MATCH.DEFAULT_MAP];
+    if (this.mapData?.id === nextMap.id) return;
+    if (this.world) {
+      this.world.dispose();
+    }
+    this.mapData = nextMap;
+    this.world = new World(this.scene, this.mapData);
+  }
+
+  _startTestRange({ name, skinId, weaponId }) {
+    this.net.disconnect();
+    this.isHost = true;
+    this._isTestMode = true;
+    this._loadMap('shooting_range');
+    this._enterMatch({
+      localId: 'local-tester',
+      playerName: name,
+      skinId,
+      weaponId,
+      roomCode: 'TESTE',
+      spawnIndex: 0,
+    });
+    this.localPlayer.spawnProtectionTimer = 0;
+    this.ui.setSpawnProtection(false);
+    this.ui.setNetworkStatus('Estande de Tiro Offline · Dummies: 12m, 24m e 36m');
+
+    // Spawna os dummies de teste definidos pelo mapa
+    for (const d of this.mapData.dummies || []) {
+      const dummy = this._addRemotePlayer({
+        id: d.id,
+        name: d.name,
+        skinId: d.skinId,
+        weaponId: d.weaponId,
+        spawnIndex: 0,
+      });
+      dummy.isDummy = true;
+      dummy.dummySpawn = { x: d.x, y: d.y, z: d.z, yaw: d.yaw };
+      dummy.spawnAt(dummy.dummySpawn);
+      dummy.spawnProtectionTimer = 0;
+      dummy.syncVisuals();
+    }
+  }
+
   async _createRoom({ name, skinId, weaponId }) {
+    this._isTestMode = false;
+    this._loadMap(MATCH.DEFAULT_MAP);
     this.ui.setMenuBusy(true, 'Criando sala P2P...');
     try {
       const { roomCode, peerId } = await this.net.createRoom();
@@ -258,6 +305,8 @@ export class Game {
   }
 
   async _joinRoom({ name, skinId, weaponId, code }) {
+    this._isTestMode = false;
+    this._loadMap(MATCH.DEFAULT_MAP);
     if (!code) {
       this.ui.setMenuBusy(false, 'Digite o código da sala.', true);
       return;
@@ -369,6 +418,7 @@ export class Game {
 
   _leaveMatch() {
     this.inMatch = false;
+    this._isTestMode = false;
     this._setScoped(false);
     this._arsenalOpen = false;
     this.ui.setArsenalVisible(false);
@@ -378,6 +428,7 @@ export class Game {
     this._clearPlayers();
     this.interpolator.clearAll();
     this._lastPingMs = null;
+    this._loadMap(MATCH.DEFAULT_MAP);
     this.ui.showMenu();
     this._positionMenuCamera();
   }
@@ -857,6 +908,9 @@ export class Game {
     if (msg.attackerId === this.localPlayer?.id && msg.victimId !== this.localPlayer?.id) {
       this.ui.showHitmarker(Boolean(msg.isHead));
       this.audio.playHitmarker(Boolean(msg.isHead));
+      if (this._isTestMode) {
+        this.ui.addDamageFeed(victim.name, msg.damage, victim.health, Boolean(msg.isHead));
+      }
     }
 
     if (msg.victimId === this.localPlayer?.id) {
@@ -1086,13 +1140,18 @@ export class Game {
             this.ui.updateRespawnCountdown(player.respawnTimer);
           }
           if (player.respawnTimer <= 0) {
-            const spawn = this.world.getSpawnPoint(player.spawnIndex);
+            const spawn = player.isDummy
+              ? player.dummySpawn
+              : this.world.getSpawnPoint(player.spawnIndex);
             const respawnEvent = {
               type: MSG.RESPAWN,
               playerId: player.id,
               spawn,
             };
             this._applyRespawnEvent(respawnEvent);
+            if (player.isDummy) {
+              player.spawnProtectionTimer = 0;
+            }
             this.net.broadcastEvent(respawnEvent);
           }
         }

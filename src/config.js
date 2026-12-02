@@ -295,6 +295,35 @@ export const MAPS = {
       { x: 16.8, y: 0, z: 0, yaw: Math.PI / 2 },
     ],
   },
+  shooting_range: {
+    id: 'shooting_range',
+    name: 'Estande de Tiro (Teste)',
+    size: 44, // 44 x 44 m (permite testar sniper acima de 32 m)
+    wallHeight: 4.4,
+    wallThickness: 1,
+    skyColor: 0x3b4248,
+    fogColor: 0x3b4248,
+    floorColor: 0xffffff,
+    wallColor: 0xffffff,
+    obstacles: [
+      // Paredes laterais de proteção do estande + caixas de teste de marcas de tiro
+      { x: -12, y: 1.5, z: 6, w: 2.4, h: 3.0, d: 2.4, mat: 'crate' },
+      { x: 12, y: 1.5, z: 6, w: 2.4, h: 3.0, d: 2.4, mat: 'crate' },
+      { x: -12, y: 1.2, z: -6, w: 3.0, h: 2.4, d: 2.0, mat: 'rust' },
+      { x: 12, y: 1.2, z: -6, w: 3.0, h: 2.4, d: 2.0, mat: 'rust' },
+      // Parede alvo dedicada ao lado para testar marcas de tiro (10s) e explosões
+      { x: -14, y: 1.8, z: 14, w: 1.2, h: 3.6, d: 6.0, mat: 'concrete' },
+    ],
+    spawns: [
+      { x: 0, y: 0, z: 18, yaw: 0 },
+    ],
+    // 3 Dummies em distâncias diferentes (12m, 24m e 36m na outra ponta do mapa)
+    dummies: [
+      { id: 'dummy-12m', name: 'Dummy 12m', skinId: 'casual', weaponId: 'smg', x: -3.5, y: 0, z: 6, yaw: Math.PI },
+      { id: 'dummy-24m', name: 'Dummy 24m', skinId: 'urbano', weaponId: 'ak47', x: 0, y: 0, z: -6, yaw: Math.PI },
+      { id: 'dummy-36m', name: 'Dummy 36m (Longe)', skinId: 'casual', weaponId: 'sniper', x: 3.5, y: 0, z: -18, yaw: Math.PI },
+    ],
+  },
 };
 
 export const MATCH = {
