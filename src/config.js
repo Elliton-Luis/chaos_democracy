@@ -33,7 +33,9 @@ export const PLAYER = {
   EYE_HEIGHT: 1.6, // m
   CROUCH_EYE_HEIGHT: 1.05, // m (abaixa atrás de coberturas baixas)
   RESPAWN_TIME: 3, // segundos
-  RESPAWN_PROTECTION_TIME: 2.0, // proteção breve de respawn (encerra ao disparar)
+  RESPAWN_PROTECTION_TIME: 10.0, // 10s de invulnerabilidade ao nascer (cai para 2s ao andar)
+  RESPAWN_MOVE_PROTECTION_TIME: 2.0, // 2s após começar a andar (quebra com 1 dano)
+  LOADOUT_WINDOW_TIME: 10.0, // tempo para escolher armas no menu (M)
   MOUSE_SENSITIVITY: 0.0022,
   GROUND_ACCEL: 16,
   AIR_ACCEL: 4,
@@ -744,6 +746,17 @@ export const MAPS = {
 
 export const MATCH = {
   DEFAULT_MAP: 'arena_01',
-  DEFAULT_WEAPON: 'smg',
+  DEFAULT_WEAPON: 'ak47',
+  DEFAULT_LOADOUT: {
+    primary: 'ak47',
+    secondary: 'pistol9mm',
+    melee: 'knife',
+  },
   DEFAULT_SKIN: 'urbano',
+};
+
+export const WEAPON_CATEGORIES = {
+  primary: ['smg', 'shotgun', 'sniper', 'ak47', 'bazooka', 'rpg', 'minigun'],
+  secondary: ['shorty', 'revolver', 'deagle', 'pistol9mm', 'uzi', 'tec9'],
+  melee: ['knife', 'katana', 'axe', 'sledgehammer', 'scythe', 'spear'],
 };

@@ -3,7 +3,7 @@
 // rede P2P a 30 Hz, proteção de respawn, validação no host, sprite 2.5D, áudio e diagnóstico F3.
 
 import * as THREE from 'three';
-import { GRAPHICS_PRESETS, GRENADES, MAPS, MATCH, PLAYER, SIMULATION, WEAPONS, WEAPON_LIST } from './config.js';
+import { GRAPHICS_PRESETS, GRENADES, MAPS, MATCH, PLAYER, SIMULATION, WEAPONS, WEAPON_CATEGORIES } from './config.js';
 import { World } from './world.js';
 import { Player } from './player.js';
 import { Weapon } from './weapon.js';
@@ -68,7 +68,10 @@ export class Game {
 
     this.players = new Map();
     this.localPlayer = null;
-    this.weapon = new Weapon(WEAPONS[MATCH.DEFAULT_WEAPON]);
+    this.loadout = { ...MATCH.DEFAULT_LOADOUT };
+    this.activeLoadoutSlot = 'primary';
+    this._loadoutTimer = 0;
+    this.weapon = new Weapon(WEAPONS[MATCH.DEFAULT_LOADOUT.primary]);
 
     // Configurações persistentes do usuário
     this.settings = this._loadSettings();
@@ -194,15 +197,22 @@ export class Game {
         this._applySettings({ musicEnabled: !this.settings.musicEnabled });
       },
       onSettingsChange: (s) => this._applySettings(s),
-      onOpenArsenal: () => this._setArsenalOpen(true),
+      onOpenArsenal: () => {
+        if (this._isTestMode || this._loadoutTimer > 0) {
+          this._setArsenalOpen(true);
+        }
+      },
       onCloseArsenal: () => {
         this._setArsenalOpen(false);
         this.input.requestPointerLock();
       },
-      onSelectArsenalWeapon: (weaponId) => {
+      onSelectArsenalWeapon: (cat, weaponId) => {
+        if (!this._isTestMode && this._loadoutTimer <= 0) return;
+        if (!WEAPON_CATEGORIES[cat]?.includes(weaponId)) return;
+        this.loadout[cat] = weaponId;
+        this.activeLoadoutSlot = cat;
         this._switchLocalWeapon(weaponId);
-        this._setArsenalOpen(false);
-        this.input.requestPointerLock();
+        this.ui.updateLoadoutDisplay(this.loadout, this.activeLoadoutSlot);
       },
     });
 
@@ -238,11 +248,11 @@ export class Game {
     };
 
     this.input.onArsenalTogglePressed = () => {
-      if (!this.inMatch) return;
+      if (!this.inMatch || !this.localPlayer?.alive) return;
       if (this._arsenalOpen) {
         this._setArsenalOpen(false);
         this.input.requestPointerLock();
-      } else {
+      } else if (this._isTestMode || this._loadoutTimer > 0) {
         this._setArsenalOpen(true);
       }
     };
@@ -252,19 +262,30 @@ export class Game {
       this._throwGrenade(grenadeId);
     };
 
+    const SLOT_ORDER = ['primary', 'secondary', 'melee'];
     this.input.onWeaponSlotPressed = (slot) => {
       if (!this.localPlayer?.alive) return;
-      const target = WEAPON_LIST.find((w) => w.slot === slot);
-      if (!target || target.id === this.weapon.config.id) return;
-      this._switchLocalWeapon(target.id);
+      const cat = SLOT_ORDER[slot - 1];
+      if (!cat) return;
+      this.activeLoadoutSlot = cat;
+      const targetId = this.loadout[cat];
+      if (targetId && targetId !== this.weapon.config.id) {
+        this._switchLocalWeapon(targetId);
+      }
+      this.ui.updateLoadoutDisplay(this.loadout, this.activeLoadoutSlot);
     };
 
     this.input.onWeaponScroll = (delta) => {
       if (!this.localPlayer?.alive) return;
-      const idx = WEAPON_LIST.findIndex((w) => w.id === this.weapon.config.id);
-      if (idx === -1) return;
-      const nextIdx = (idx + delta + WEAPON_LIST.length) % WEAPON_LIST.length;
-      this._switchLocalWeapon(WEAPON_LIST[nextIdx].id);
+      const idx = SLOT_ORDER.indexOf(this.activeLoadoutSlot);
+      const nextIdx = (idx + delta + SLOT_ORDER.length) % SLOT_ORDER.length;
+      const nextCat = SLOT_ORDER[nextIdx];
+      this.activeLoadoutSlot = nextCat;
+      const targetId = this.loadout[nextCat];
+      if (targetId && targetId !== this.weapon.config.id) {
+        this._switchLocalWeapon(targetId);
+      }
+      this.ui.updateLoadoutDisplay(this.loadout, this.activeLoadoutSlot);
     };
 
     this.input.onScoreboardToggle = (visible) => {
@@ -394,7 +415,15 @@ export class Game {
     this.ui.setFlashBlind(0);
     this.ui.updateGrenadeCooldowns(this._grenadeCooldowns);
 
-    const chosenWeapon = WEAPONS[weaponId] || WEAPONS[MATCH.DEFAULT_WEAPON];
+    // Padrão: AK-47 (Grande), Pistola 9mm (Pequena) e Faca (Arma Branca)
+    this.loadout = { ...MATCH.DEFAULT_LOADOUT };
+    if (weaponId && WEAPON_CATEGORIES.primary.includes(weaponId)) {
+      this.loadout.primary = weaponId;
+    }
+    this.activeLoadoutSlot = 'primary';
+    this._loadoutTimer = PLAYER.LOADOUT_WINDOW_TIME;
+
+    const chosenWeapon = WEAPONS[this.loadout.primary];
     this.weapon.setWeapon(chosenWeapon, true);
     this.syncScheduler.reset();
     this.interpolator.clearAll();
@@ -415,9 +444,11 @@ export class Game {
 
     this.ui.setMenuBusy(false, '');
     this.ui.showGame(roomCode, chosenWeapon);
+    this.ui.updateLoadoutDisplay(this.loadout, this.activeLoadoutSlot);
+    this.ui.updateLoadoutWindow(this._loadoutTimer, this._isTestMode);
     this.ui.updateHealth(local.health, PLAYER.MAX_HEALTH);
     this.ui.updateWeapon(this.weapon.ammo, false, 0);
-    this.ui.setSpawnProtection(true);
+    this.ui.setSpawnProtection(true, local.spawnProtectionTimer);
     this._refreshScoreboard();
 
     this.input.setActive(true);
@@ -706,6 +737,18 @@ export class Game {
         break;
       }
 
+      case MSG.SHIELD_BREAK: {
+        const target = this.players.get(msg.playerId);
+        if (target) {
+          target.spawnProtectionTimer = 0;
+          this.world.addImpactSparks({ x: target.x, y: target.y + 1.1, z: target.z }, null, 0x38bdf8, 12);
+          if (target.id === this.localPlayer?.id) {
+            this.ui.setSpawnProtection(false);
+          }
+        }
+        break;
+      }
+
       case MSG.DAMAGE: {
         this._applyDamageEvent(msg);
         break;
@@ -947,8 +990,20 @@ export class Game {
     const attacker = this.players.get(attackerId);
     if (!victim || !attacker || !victim.alive) return;
 
-    // Respeita proteção temporária de respawn
-    if (victim.spawnProtectionTimer > 0) return;
+    // Respeita proteção temporária de respawn:
+    // - Se ainda não andou (parado nos 10s iniciais), permanece invulnerável.
+    // - Se já andou, 1 tiro ou dano qualquer destrói o círculo de proteção imediatamente!
+    if (victim.spawnProtectionTimer > 0) {
+      if (victim.hasMovedSinceSpawn) {
+        victim.spawnProtectionTimer = 0;
+        this.world.addImpactSparks({ x: victim.x, y: victim.y + 1.1, z: victim.z }, null, 0x38bdf8, 12);
+        this.net.broadcastEvent({ type: MSG.SHIELD_BREAK, playerId: victim.id });
+        if (victim.id === this.localPlayer?.id) {
+          this.ui.setSpawnProtection(false);
+        }
+      }
+      return;
+    }
 
     victim.health = Math.max(0, victim.health - damage);
 
@@ -1049,10 +1104,12 @@ export class Game {
 
     if (player.id === this.localPlayer?.id) {
       this._deathCamRise = 0;
+      this._loadoutTimer = PLAYER.LOADOUT_WINDOW_TIME;
       this.weapon.reset();
       this.ui.updateHealth(player.health, PLAYER.MAX_HEALTH);
       this.ui.updateWeapon(this.weapon.ammo, false, 0);
-      this.ui.setSpawnProtection(true);
+      this.ui.setSpawnProtection(true, player.spawnProtectionTimer);
+      this.ui.updateLoadoutWindow(this._loadoutTimer, this._isTestMode);
       this.ui.setDeathState(false);
       this.audio.playRespawn();
     }
@@ -1206,17 +1263,40 @@ export class Game {
     }
     this.ui.updateGrenadeCooldowns(this._grenadeCooldowns);
 
+    // Janela de 10s para escolher armas no Hub (M); se o tempo acabar, fecha automaticamente!
+    if (!this._isTestMode && this._loadoutTimer > 0) {
+      this._loadoutTimer = Math.max(0, this._loadoutTimer - dt);
+      if (this._loadoutTimer === 0 && this._arsenalOpen) {
+        this._setArsenalOpen(false);
+        this.input.requestPointerLock();
+      }
+    }
+    this.ui.updateLoadoutWindow(this._loadoutTimer, this._isTestMode);
+
     // Decrementa proteção de respawn para todos os jogadores
     for (const p of this.players.values()) {
       if (p.spawnProtectionTimer > 0) {
+        // Detecta movimento em jogadores remotos para reduzir proteção para 2s
+        if (!p.isLocal && !p.hasMovedSinceSpawn && Math.hypot(p.vx, p.vz) > 0.35) {
+          p.hasMovedSinceSpawn = true;
+          p.spawnProtectionTimer = Math.min(p.spawnProtectionTimer, PLAYER.RESPAWN_MOVE_PROTECTION_TIME);
+        }
         p.spawnProtectionTimer = Math.max(0, p.spawnProtectionTimer - dt);
       }
     }
-    this.ui.setSpawnProtection(local.alive && local.spawnProtectionTimer > 0);
+    this.ui.setSpawnProtection(local.alive && local.spawnProtectionTimer > 0, local.spawnProtectionTimer);
 
     if (local.alive) {
       const moveInput = this.input.getMoveInput();
       moveInput.speedMult = this.weapon.config.moveSpeedMult ?? 1;
+
+      // Assim que o jogador anda pela primeira vez após nascer, a proteção cai para 2s (e quebra com 1 dano)
+      if (!local.hasMovedSinceSpawn && (moveInput.moveX !== 0 || moveInput.moveZ !== 0 || moveInput.jump)) {
+        local.hasMovedSinceSpawn = true;
+        if (local.spawnProtectionTimer > PLAYER.RESPAWN_MOVE_PROTECTION_TIME) {
+          local.spawnProtectionTimer = PLAYER.RESPAWN_MOVE_PROTECTION_TIME;
+        }
+      }
       local.crouching = Boolean(moveInput.crouch);
       const targetEye = local.crouching ? PLAYER.CROUCH_EYE_HEIGHT : PLAYER.EYE_HEIGHT;
       local.currentEyeHeight += (targetEye - local.currentEyeHeight) * Math.min(1, dt * 14);
@@ -1896,6 +1976,8 @@ export class Game {
         p.x = sampled.x;
         p.y = sampled.y;
         p.z = sampled.z;
+        p.vx = sampled.vx ?? 0;
+        p.vz = sampled.vz ?? 0;
         p.yaw = sampled.yaw;
         p.pitch = sampled.pitch;
         p.crouching = Boolean(sampled.crouching);

@@ -18,6 +18,7 @@ export const MSG = {
   ROCKET_EXPLODE: 'rocket_explode',
   GRENADE_THROW: 'grenade_throw',
   GRENADE_EXPLODE: 'grenade_explode',
+  SHIELD_BREAK: 'shield_break',
   DAMAGE: 'damage',
   DEATH: 'death',
   RESPAWN: 'respawn',

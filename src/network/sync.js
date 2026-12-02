@@ -83,6 +83,8 @@ export class StateInterpolator {
           x: lerp(a.x, b.x, alpha),
           y: lerp(a.y, b.y, alpha),
           z: lerp(a.z, b.z, alpha),
+          vx: b.vx,
+          vz: b.vz,
           yaw: lerpAngle(a.yaw, b.yaw, alpha),
           pitch: lerp(a.pitch, b.pitch, alpha),
           crouching: b.crouching,

@@ -758,6 +758,18 @@ export function createExtrudedWeaponGeometry(weaponId) {
   return geo;
 }
 
+// Gera ícone PNG (DataURL) da pixel-art 64x36 da arma para o Hub de Armas (M)
+const _weaponIconCache = new Map();
+
+export function createWeaponIconDataURL(weaponId) {
+  if (_weaponIconCache.has(weaponId)) return _weaponIconCache.get(weaponId);
+  if (typeof document === 'undefined') return '';
+  const c = drawWeaponPixelArt64(weaponId);
+  const url = c.toDataURL('image/png');
+  _weaponIconCache.set(weaponId, url);
+  return url;
+}
+
 // Mantido para compatibilidade caso algum módulo chame diretamente
 export function createWeaponSpriteDataURL() {
   return '';

@@ -47,11 +47,11 @@ export class InputManager {
         this.onReloadPressed();
       }
 
-      if (e.code === 'KeyM' && !e.repeat && this.onMusicTogglePressed) {
+      if (e.code === 'KeyN' && !e.repeat && this.onMusicTogglePressed) {
         this.onMusicTogglePressed();
       }
 
-      if (e.code === 'KeyB' && !e.repeat && this.onArsenalTogglePressed) {
+      if ((e.code === 'KeyM' || e.code === 'KeyB') && !e.repeat && this.onArsenalTogglePressed) {
         this.onArsenalTogglePressed();
       }
 

@@ -83,6 +83,7 @@ export class Player {
     this.alive = true;
     this.respawnTimer = 0;
     this.spawnProtectionTimer = 0;
+    this.hasMovedSinceSpawn = false;
     this.kills = 0;
     this.deaths = 0;
 
@@ -268,6 +269,34 @@ export class Player {
     }
 
     this.meshGroup.add(headGroup);
+
+    // Círculo / domo de proteção transparente (visível durante invulnerabilidade de spawn)
+    const shieldGroup = new THREE.Group();
+    const domeMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const dome = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 1.9, 14, 1, true), domeMat);
+    dome.position.y = 0.95;
+
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x7dd3fc,
+      transparent: true,
+      opacity: 0.6,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.68, 18), ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.04;
+
+    shieldGroup.add(dome, ring);
+    shieldGroup.visible = false;
+    this.shieldMesh = shieldGroup;
+    this.meshGroup.add(shieldGroup);
   }
 
   _attachRemoteWeapon(weaponId) {
@@ -324,6 +353,7 @@ export class Player {
     this.alive = true;
     this.respawnTimer = 0;
     this.spawnProtectionTimer = PLAYER.RESPAWN_PROTECTION_TIME;
+    this.hasMovedSinceSpawn = false;
     this.syncVisuals();
   }
 
@@ -483,6 +513,12 @@ export class Player {
     this.meshGroup.rotation.y = this.yaw;
     const targetScaleY = this.crouching ? 0.72 : 1.0;
     this.meshGroup.scale.y += (targetScaleY - this.meshGroup.scale.y) * 0.25;
+    if (this.shieldMesh) {
+      this.shieldMesh.visible = this.alive && this.spawnProtectionTimer > 0;
+      if (this.shieldMesh.visible) {
+        this.shieldMesh.rotation.y += 0.03;
+      }
+    }
     if (this.remoteWeaponPivot) {
       let swingPitch = 0;
       if (this.meleeSwingTimer > 0) {

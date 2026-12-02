@@ -1,7 +1,8 @@
 // Controle de Menu, HUD retrô, sprite 2.5D da arma em 1ª pessoa, Configurações e Diagnóstico F3.
 // Inclui cache de valores para evitar atualizações redundantes de DOM.
 
-import { createWeaponSpriteDataURL } from './textures.js';
+import { WEAPONS, WEAPON_CATEGORIES } from './config.js';
+import { createWeaponIconDataURL, createWeaponSpriteDataURL } from './textures.js';
 
 export class UI {
   constructor() {
@@ -35,6 +36,7 @@ export class UI {
       hud: document.getElementById('hud'),
       canvasContainer: document.getElementById('canvas-container'),
       lowHealthOverlay: document.getElementById('low-health-overlay'),
+      spawnShieldOverlay: document.getElementById('spawn-shield-overlay'),
       flashbangOverlay: document.getElementById('flashbang-overlay'),
       sniperScope: document.getElementById('sniper-scope'),
       bazookaSight: document.getElementById('bazooka-sight'),
@@ -51,6 +53,7 @@ export class UI {
       btnCopyCode: document.getElementById('btn-copy-code'),
       hudNetStatus: document.getElementById('hud-net-status'),
       hudSpawnShield: document.getElementById('hud-spawn-shield'),
+      hudLoadoutHint: document.getElementById('hud-loadout-hint'),
       killFeed: document.getElementById('kill-feed'),
       hitmarker: document.getElementById('hitmarker'),
       critIndicator: document.getElementById('crit-indicator'),
@@ -76,9 +79,12 @@ export class UI {
       respawnCountdown: document.getElementById('respawn-countdown'),
 
       arsenalOverlay: document.getElementById('arsenal-overlay'),
-      arsenalGrid: document.getElementById('arsenal-grid'),
-      arsenalPistolGrid: document.getElementById('arsenal-pistol-grid'),
-      arsenalMeleeGrid: document.getElementById('arsenal-melee-grid'),
+      hubTimer: document.getElementById('hub-timer'),
+      hubTabs: document.getElementById('hub-tabs'),
+      hubWeaponsGrid: document.getElementById('hub-weapons-grid'),
+      hubPickPrimary: document.getElementById('hub-pick-primary'),
+      hubPickSecondary: document.getElementById('hub-pick-secondary'),
+      hubPickMelee: document.getElementById('hub-pick-melee'),
       btnCloseArsenal: document.getElementById('btn-close-arsenal'),
 
       pauseOverlay: document.getElementById('pause-overlay'),
@@ -99,7 +105,10 @@ export class UI {
     this._damageFlashTimeout = null;
     this._currentRoomCode = '';
     this.selectedSkin = 'urbano';
-    this.selectedWeapon = 'smg';
+    this.selectedWeapon = 'ak47';
+    this._hubCategory = 'primary';
+    this._hubLoadout = { primary: 'ak47', secondary: 'pistol9mm', melee: 'knife' };
+    this._onSelectLoadoutWeapon = null;
 
     // Cache de sprites 2.5D (idle e firing) por arma
     this._weaponSprites = {
@@ -220,14 +229,29 @@ export class UI {
     this.el.btnPauseArsenal?.addEventListener('click', () => onOpenArsenal && onOpenArsenal());
     this.el.btnCloseArsenal?.addEventListener('click', () => onCloseArsenal && onCloseArsenal());
 
-    const onArsenalClick = (e) => {
-      const card = e.target.closest('[data-arsenal]');
+    this._onSelectLoadoutWeapon = onSelectArsenalWeapon;
+
+    this.el.hubTabs?.addEventListener('click', (e) => {
+      const tab = e.target.closest('[data-cat]');
+      if (!tab) return;
+      this._hubCategory = tab.dataset.cat;
+      for (const btn of this.el.hubTabs.querySelectorAll('.hub-tab')) {
+        btn.classList.toggle('active', btn === tab);
+      }
+      this.renderHubWeapons();
+    });
+
+    this.el.hubWeaponsGrid?.addEventListener('click', (e) => {
+      const card = e.target.closest('[data-hub-weapon]');
       if (!card) return;
-      if (onSelectArsenalWeapon) onSelectArsenalWeapon(card.dataset.arsenal);
-    };
-    this.el.arsenalGrid?.addEventListener('click', onArsenalClick);
-    this.el.arsenalPistolGrid?.addEventListener('click', onArsenalClick);
-    this.el.arsenalMeleeGrid?.addEventListener('click', onArsenalClick);
+      const cat = card.dataset.hubCat;
+      const weaponId = card.dataset.hubWeapon;
+      if (this._onSelectLoadoutWeapon) {
+        this._onSelectLoadoutWeapon(cat, weaponId);
+      }
+    });
+
+    this.renderHubWeapons();
 
     this.el.btnCopyCode.addEventListener('click', () => {
       this._copyText(this._currentRoomCode, this.el.btnCopyCode, 'COPIADO');
@@ -331,19 +355,77 @@ export class UI {
     this.el.deathOverlay.classList.add('hidden');
   }
 
+  renderHubWeapons() {
+    const grid = this.el.hubWeaponsGrid;
+    if (!grid) return;
+    const cat = this._hubCategory;
+    const ids = WEAPON_CATEGORIES[cat] || [];
+    grid.innerHTML = '';
+
+    for (const id of ids) {
+      const cfg = WEAPONS[id];
+      if (!cfg) continue;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'hub-card' + (this._hubLoadout[cat] === id ? ' selected' : '');
+      btn.dataset.hubWeapon = id;
+      btn.dataset.hubCat = cat;
+
+      const img = document.createElement('img');
+      img.src = createWeaponIconDataURL(id);
+      img.alt = cfg.name;
+
+      const nameEl = document.createElement('span');
+      nameEl.className = 'hub-name';
+      nameEl.textContent = cfg.name;
+
+      const descEl = document.createElement('span');
+      descEl.className = 'hub-desc';
+      descEl.textContent = cfg.summary || '';
+
+      btn.append(img, nameEl, descEl);
+      grid.appendChild(btn);
+    }
+  }
+
+  updateLoadoutDisplay(loadout, activeCategory) {
+    this._hubLoadout = { ...loadout };
+    const pCfg = WEAPONS[loadout.primary];
+    const sCfg = WEAPONS[loadout.secondary];
+    const mCfg = WEAPONS[loadout.melee];
+
+    if (this.el.hubPickPrimary && pCfg) this.el.hubPickPrimary.textContent = pCfg.name;
+    if (this.el.hubPickSecondary && sCfg) this.el.hubPickSecondary.textContent = sCfg.name;
+    if (this.el.hubPickMelee && mCfg) this.el.hubPickMelee.textContent = mCfg.name;
+
+    if (this.el.weaponSlots) {
+      const map = { primary: `1 ${pCfg?.shortName || ''}`, secondary: `2 ${sCfg?.shortName || ''}`, melee: `3 ${mCfg?.shortName || ''}` };
+      for (const el of this.el.weaponSlots.querySelectorAll('[data-loadout-slot]')) {
+        const slotCat = el.dataset.loadoutSlot;
+        el.textContent = map[slotCat] || '';
+        el.classList.toggle('active', slotCat === activeCategory);
+      }
+    }
+    this.renderHubWeapons();
+  }
+
+  updateLoadoutWindow(remainingSec, unlimited = false) {
+    const openable = unlimited || remainingSec > 0.05;
+    if (this.el.hudLoadoutHint) {
+      this.el.hudLoadoutHint.classList.toggle('hidden', !openable);
+      if (openable) {
+        this.el.hudLoadoutHint.textContent = unlimited
+          ? '[M] Hub de Armas (Livre no Teste)'
+          : `[M] Trocar Loadout (${remainingSec.toFixed(1)}s)`;
+      }
+    }
+    if (this.el.hubTimer) {
+      this.el.hubTimer.textContent = unlimited ? 'LIVRE' : `${Math.max(0, remainingSec).toFixed(1)}s`;
+    }
+  }
+
   setActiveWeapon(weaponConfig) {
     this.el.weaponName.textContent = weaponConfig.name;
-    if (this.el.weaponSlots) {
-      for (const el of this.el.weaponSlots.querySelectorAll('.w-slot')) {
-        el.classList.toggle('active', Number(el.dataset.slot) === weaponConfig.slot);
-      }
-    }
-    for (const grid of [this.el.arsenalGrid, this.el.arsenalPistolGrid, this.el.arsenalMeleeGrid]) {
-      if (!grid) continue;
-      for (const el of grid.querySelectorAll('[data-arsenal]')) {
-        el.classList.toggle('selected', el.dataset.arsenal === weaponConfig.id);
-      }
-    }
     const isMelee = Boolean(weaponConfig.melee);
     if (this.el.ammoReserve) {
       this.el.ammoReserve.classList.toggle('hidden', isMelee);
@@ -407,17 +489,19 @@ export class UI {
 
   setMusicEnabled(enabled) {
     if (this.el.btnToggleMusic) {
-      this.el.btnToggleMusic.textContent = enabled ? 'Música: Ligada (M)' : 'Música: Desligada (M)';
+      this.el.btnToggleMusic.textContent = enabled ? 'Música: Ligada (N)' : 'Música: Desligada (N)';
     }
     if (this.el.setMusicEnabled) {
       this.el.setMusicEnabled.checked = Boolean(enabled);
     }
   }
 
-  setSpawnProtection(active) {
-    if (active === this._lastShield) return;
-    this._lastShield = active;
+  setSpawnProtection(active, remainingSec = 0) {
     this.el.hudSpawnShield?.classList.toggle('hidden', !active);
+    this.el.spawnShieldOverlay?.classList.toggle('hidden', !active);
+    if (active && this.el.hudSpawnShield) {
+      this.el.hudSpawnShield.textContent = `ESCUDO DE PROTEÇÃO · ${Math.max(0, remainingSec).toFixed(1)}s`;
+    }
   }
 
   setFlashBlind(opacity) {
