@@ -79,6 +79,23 @@ function buildWeaponMesh(weaponId) {
     group.add(receiver, barrel, mag, grip, sight);
   }
 
+  const flashGeo = new THREE.OctahedronGeometry(0.065, 0);
+  const flashMat = new THREE.MeshBasicMaterial({ color: 0xffdd55 });
+  const muzzleFlash = new THREE.Mesh(flashGeo, flashMat);
+  muzzleFlash.visible = false;
+  if (weaponId === 'shotgun') {
+    muzzleFlash.position.set(0, 0.028, -0.68);
+    muzzleFlash.scale.set(1.5, 1.5, 1.9);
+  } else if (weaponId === 'rifle') {
+    muzzleFlash.position.set(0, 0.02, -0.75);
+    muzzleFlash.scale.set(1.2, 1.2, 1.6);
+  } else {
+    muzzleFlash.position.set(0, 0.02, -0.46);
+    muzzleFlash.scale.set(0.95, 0.95, 1.25);
+  }
+  group.add(muzzleFlash);
+  group.userData.muzzleFlash = muzzleFlash;
+
   return group;
 }
 
@@ -118,6 +135,8 @@ export class Player {
 
     // Animação e feedback visual
     this.recoilOffset = 0;
+    this.recoilPitch = 0;
+    this.muzzleFlashTimer = 0;
     this.hitFlashTimer = 0;
     this.walkPhase = 0;
     this._prevX = 0;
@@ -336,17 +355,40 @@ export class Player {
   }
 
   triggerRecoil(amount) {
-    this.recoilOffset = Math.min(0.11, this.recoilOffset + amount);
+    this.recoilOffset = Math.min(0.14, this.recoilOffset + amount);
+    this.recoilPitch = Math.min(0.28, this.recoilPitch + amount * 2.1);
+    this.triggerMuzzleFlash();
+  }
+
+  triggerMuzzleFlash() {
+    this.muzzleFlashTimer = 0.048;
+    const flash = this.viewmodelWeapon?.userData?.muzzleFlash || this.remoteWeaponMesh?.userData?.muzzleFlash;
+    if (flash) {
+      flash.visible = true;
+      flash.rotation.z = Math.random() * Math.PI * 2;
+    }
   }
 
   updateVisuals(dt, isReloading = false) {
+    if (this.muzzleFlashTimer > 0) {
+      this.muzzleFlashTimer -= dt;
+      if (this.muzzleFlashTimer <= 0) {
+        const vmFlash = this.viewmodelWeapon?.userData?.muzzleFlash;
+        const rmFlash = this.remoteWeaponMesh?.userData?.muzzleFlash;
+        if (vmFlash) vmFlash.visible = false;
+        if (rmFlash) rmFlash.visible = false;
+      }
+    }
+
     if (this.viewmodel) {
-      this.recoilOffset = Math.max(0, this.recoilOffset - dt * 0.28);
+      this.recoilOffset = Math.max(0, this.recoilOffset - dt * 0.42);
+      this.recoilPitch = Math.max(0, this.recoilPitch - dt * 1.15);
       const reloadDrop = isReloading ? -0.14 : 0;
       const reloadTilt = isReloading ? -0.5 : 0;
       this.viewmodel.position.z = -0.44 + this.recoilOffset;
       this.viewmodel.position.y += (-0.22 + reloadDrop - this.viewmodel.position.y) * Math.min(1, dt * 12);
-      this.viewmodel.rotation.x += (reloadTilt - this.viewmodel.rotation.x) * Math.min(1, dt * 12);
+      const targetRotX = reloadTilt + this.recoilPitch;
+      this.viewmodel.rotation.x += (targetRotX - this.viewmodel.rotation.x) * Math.min(1, dt * 18);
     }
 
     if (this.hitFlashTimer > 0) {

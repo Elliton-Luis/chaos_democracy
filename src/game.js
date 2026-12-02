@@ -14,6 +14,11 @@ import { PeerNetwork } from './network/peer.js';
 import { MSG, createShotMessage, createStateMessage } from './network/protocol.js';
 import { StateInterpolator, SyncScheduler } from './network/sync.js';
 
+// Vetores reutilizáveis para evitar alocações por tiro/frame
+const _shotDir = new THREE.Vector3();
+const _muzzleOffset = new THREE.Vector3();
+const _tracerStart = new THREE.Vector3();
+
 export class Game {
   constructor(container) {
     this.container = container;
@@ -31,9 +36,12 @@ export class Game {
     this.camera.rotation.order = 'YXZ';
     this.scene.add(this.camera);
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance',
+    });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.BasicShadowMap;
     this.container.appendChild(this.renderer.domElement);
@@ -55,6 +63,7 @@ export class Game {
     this._lastPingMs = null;
     this._nextSpawnSlot = 0;
     this._hostLastShotTime = new Map();
+    this._cameraKick = 0;
 
     this._setupBindings();
     this._positionMenuCamera();
@@ -463,9 +472,23 @@ export class Game {
     }
 
     const pellets = Array.isArray(msg.pellets) ? msg.pellets.slice(0, weaponCfg.pellets) : [];
+    const sparkPerPellet = weaponCfg.pellets > 1 ? 1 : 3;
     for (const p of pellets) {
-      this.world.addTracer(msg.origin, p.hitPoint, weaponCfg.tracerColor, weaponCfg.tracerDuration);
+      this.world.addTracer(
+        msg.origin,
+        p.hitPoint,
+        weaponCfg.tracerColor,
+        weaponCfg.tracerDuration,
+        weaponCfg.tracerSpeed
+      );
+      if (p.hitNormal) {
+        this.world.addBulletHole(p.hitPoint, p.hitNormal);
+        this.world.addImpactSparks(p.hitPoint, p.hitNormal, 0xfde047, sparkPerPellet);
+      } else if (p.hitPlayerId) {
+        this.world.addImpactSparks(p.hitPoint, null, 0xef4444, sparkPerPellet);
+      }
     }
+    shooter.triggerMuzzleFlash();
     this.audio.playShoot(false, weaponCfg.soundProfile);
 
     if (this.isHost) {
@@ -608,6 +631,7 @@ export class Game {
         }
 
         this._updateRemotePlayers(now, frameDt);
+        this._cameraKick = Math.max(0, this._cameraKick - frameDt * 0.24);
         this._syncCamera();
         this.localPlayer.updateVisuals(frameDt, this.weapon.reloading);
         this.world.updateEffects(frameDt);
@@ -711,10 +735,11 @@ export class Game {
 
     this.audio.playShoot(true, cfg.soundProfile);
     local.triggerRecoil(cfg.recoilKick);
+    this._cameraKick = Math.min(0.08, this._cameraKick + (cfg.cameraKick ?? 0.012));
 
     this._syncCamera();
     const origin = local.getEyePosition();
-    const direction = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
+    _shotDir.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
 
     const targetMeshes = [];
     for (const p of this.players.values()) {
@@ -725,19 +750,26 @@ export class Game {
 
     const pellets = this.weapon.performHitscan(
       origin,
-      direction,
+      _shotDir,
       this.world.getSolidMeshes(),
       targetMeshes
     );
 
-    const muzzleOffset = new THREE.Vector3(0.16, -0.12, -0.45).applyQuaternion(this.camera.quaternion);
-    const tracerStart = origin.clone().add(muzzleOffset);
+    _muzzleOffset.set(0.16, -0.12, -0.45).applyQuaternion(this.camera.quaternion);
+    _tracerStart.copy(origin).add(_muzzleOffset);
 
+    const sparkPerPellet = cfg.pellets > 1 ? 1 : 3;
     for (const p of pellets) {
-      this.world.addTracer(tracerStart, p.hitPoint, cfg.tracerColor, cfg.tracerDuration);
+      this.world.addTracer(_tracerStart, p.hitPoint, cfg.tracerColor, cfg.tracerDuration, cfg.tracerSpeed);
+      if (p.hitNormal) {
+        this.world.addBulletHole(p.hitPoint, p.hitNormal);
+        this.world.addImpactSparks(p.hitPoint, p.hitNormal, 0xfde047, sparkPerPellet);
+      } else if (p.hitPlayerId) {
+        this.world.addImpactSparks(p.hitPoint, null, 0xef4444, sparkPerPellet);
+      }
     }
 
-    const shotMsg = createShotMessage(local.id, cfg.id, tracerStart, pellets);
+    const shotMsg = createShotMessage(local.id, cfg.id, _tracerStart, pellets);
     this.net.broadcastEvent(shotMsg);
 
     if (this.isHost) {
@@ -773,7 +805,7 @@ export class Game {
     if (!local) return;
     this.camera.position.set(local.x, local.y + PLAYER.EYE_HEIGHT, local.z);
     this.camera.rotation.y = local.yaw;
-    this.camera.rotation.x = local.pitch;
+    this.camera.rotation.x = Math.min(Math.PI / 2 - 0.02, local.pitch + this._cameraKick);
     this.camera.rotation.z = 0;
   }
 }

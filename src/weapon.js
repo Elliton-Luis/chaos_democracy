@@ -1,9 +1,17 @@
-// Lógica de arma e disparo hitscan com THREE.Raycaster (suporta múltiplos projéteis/escopeta e troca de arma).
+// Lógica de arma e disparo hitscan com THREE.Raycaster.
+// Otimizada para zero alocação extra de vetores por pellet e espalhamento em cone circular real.
 // Não conhece a camada de rede.
 
 import * as THREE from 'three';
 
 const raycaster = new THREE.Raycaster();
+const _dir = new THREE.Vector3();
+const _right = new THREE.Vector3();
+const _up = new THREE.Vector3();
+const _worldUp = new THREE.Vector3(0, 1, 0);
+const _altUp = new THREE.Vector3(1, 0, 0);
+const _normalMatrix = new THREE.Matrix3();
+const _worldNormal = new THREE.Vector3();
 
 export class Weapon {
   constructor(weaponConfig) {
@@ -24,7 +32,7 @@ export class Weapon {
       this.ammo = this.ammoByWeapon.get(weaponConfig.id);
     }
 
-    this.fireCooldown = 0.15; // pequeno tempo de saque ao trocar
+    this.fireCooldown = 0.15;
     this.reloading = false;
     this.reloadTimer = 0;
     this._wasTriggerHeld = false;
@@ -95,27 +103,43 @@ export class Weapon {
     };
   }
 
-  // Retorna lista de resultados hitscan (1 para SMG/Carabina, N para Escopeta)
+  // Retorna lista de impactos hitscan (com normal da parede para marcas de tiro)
   performHitscan(origin, baseDirection, worldMeshes, playerMeshes) {
     const pelletCount = this.config.pellets ?? 1;
+    const spread = this.config.spread ?? 0;
     const results = [];
 
-    for (let i = 0; i < pelletCount; i++) {
-      const dir = baseDirection.clone().normalize();
+    // Base ortonormal perpendicular à mira para espalhamento circular real (cone)
+    const refUp = Math.abs(baseDirection.y) > 0.98 ? _altUp : _worldUp;
+    _right.crossVectors(baseDirection, refUp).normalize();
+    _up.crossVectors(_right, baseDirection).normalize();
 
-      if (this.config.spread > 0) {
-        dir.x += (Math.random() - 0.5) * this.config.spread * 2;
-        dir.y += (Math.random() - 0.5) * this.config.spread * 2;
-        dir.z += (Math.random() - 0.5) * this.config.spread * 2;
-        dir.normalize();
+    for (let i = 0; i < pelletCount; i++) {
+      _dir.copy(baseDirection).normalize();
+
+      if (spread > 0) {
+        // Para escopeta (múltiplos pellets), distribui em anel + centro para cobrir bem a área
+        let angle;
+        let radius;
+        if (pelletCount > 1) {
+          angle = (i / pelletCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
+          radius = i === 0 ? Math.random() * spread * 0.35 : spread * (0.45 + Math.random() * 0.55);
+        } else {
+          angle = Math.random() * Math.PI * 2;
+          radius = Math.sqrt(Math.random()) * spread;
+        }
+        _dir.addScaledVector(_right, Math.cos(angle) * radius);
+        _dir.addScaledVector(_up, Math.sin(angle) * radius);
+        _dir.normalize();
       }
 
-      raycaster.set(origin, dir);
+      raycaster.set(origin, _dir);
       raycaster.near = 0.05;
       raycaster.far = this.config.maxRange;
 
       const worldHits = raycaster.intersectObjects(worldMeshes, false);
-      const closestWorldDist = worldHits.length > 0 ? worldHits[0].distance : this.config.maxRange;
+      const closestWorldHit = worldHits.length > 0 ? worldHits[0] : null;
+      const closestWorldDist = closestWorldHit ? closestWorldHit.distance : this.config.maxRange;
 
       const playerHits = playerMeshes.length > 0 ? raycaster.intersectObjects(playerMeshes, false) : [];
       const closestPlayerHit = playerHits.length > 0 ? playerHits[0] : null;
@@ -127,18 +151,38 @@ export class Weapon {
             y: closestPlayerHit.point.y,
             z: closestPlayerHit.point.z,
           },
+          hitNormal: null,
           hitPlayerId: closestPlayerHit.object.userData.playerId ?? null,
           distance: closestPlayerHit.distance,
         });
-      } else {
-        const endPoint = worldHits.length > 0
-          ? worldHits[0].point
-          : origin.clone().addScaledVector(dir, this.config.maxRange);
-
+      } else if (closestWorldHit) {
+        // Calcula normal em coordenadas do mundo para orientar a marca de tiro na parede
+        let hitNormal = null;
+        if (closestWorldHit.face) {
+          _normalMatrix.getNormalMatrix(closestWorldHit.object.matrixWorld);
+          _worldNormal.copy(closestWorldHit.face.normal).applyMatrix3(_normalMatrix).normalize();
+          hitNormal = { x: _worldNormal.x, y: _worldNormal.y, z: _worldNormal.z };
+        }
         results.push({
-          hitPoint: { x: endPoint.x, y: endPoint.y, z: endPoint.z },
+          hitPoint: {
+            x: closestWorldHit.point.x,
+            y: closestWorldHit.point.y,
+            z: closestWorldHit.point.z,
+          },
+          hitNormal,
           hitPlayerId: null,
           distance: closestWorldDist,
+        });
+      } else {
+        results.push({
+          hitPoint: {
+            x: origin.x + _dir.x * this.config.maxRange,
+            y: origin.y + _dir.y * this.config.maxRange,
+            z: origin.z + _dir.z * this.config.maxRange,
+          },
+          hitNormal: null,
+          hitPlayerId: null,
+          distance: this.config.maxRange,
         });
       }
     }

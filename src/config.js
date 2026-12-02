@@ -80,9 +80,11 @@ export const WEAPONS = {
     maxRange: 110,
     automatic: true,
     spread: 0.008,
-    tracerDuration: 0.055,
+    tracerDuration: 0.07,
+    tracerSpeed: 190,
     tracerColor: 0xfef08a,
-    recoilKick: 0.018,
+    recoilKick: 0.022,
+    cameraKick: 0.009,
     soundProfile: 'smg',
   },
   shotgun: {
@@ -90,16 +92,18 @@ export const WEAPONS = {
     slot: 2,
     name: 'Escopeta',
     rpm: 75, // ~0.8s entre disparos
-    damage: 11, // 8 projéteis x 11 = até 88 dano de perto
+    damage: 13, // 8 projéteis x 13 = 104 HP (mata em 1 tiro se todos acertarem)
     pellets: 8,
     magSize: 6,
     reloadTime: 2.0,
-    maxRange: 38,
+    maxRange: 42,
     automatic: false,
-    spread: 0.065,
-    tracerDuration: 0.07,
+    spread: 0.105, // Cone amplo de espalhamento
+    tracerDuration: 0.09,
+    tracerSpeed: 150,
     tracerColor: 0xfdba74,
-    recoilKick: 0.065,
+    recoilKick: 0.085,
+    cameraKick: 0.045,
     soundProfile: 'shotgun',
   },
   rifle: {
@@ -114,11 +118,20 @@ export const WEAPONS = {
     maxRange: 150,
     automatic: false,
     spread: 0.0015,
-    tracerDuration: 0.08,
+    tracerDuration: 0.1,
+    tracerSpeed: 240,
     tracerColor: 0x93c5fd,
-    recoilKick: 0.042,
+    recoilKick: 0.055,
+    cameraKick: 0.026,
     soundProfile: 'rifle',
   },
+};
+
+export const EFFECTS = {
+  BULLET_HOLE_LIFETIME: 10, // Marcas de tiro somem em 10 segundos
+  BULLET_HOLE_POOL_SIZE: 96,
+  TRACER_POOL_SIZE: 64,
+  SPARK_POOL_SIZE: 72,
 };
 
 export const WEAPON_LIST = [WEAPONS.smg, WEAPONS.shotgun, WEAPONS.rifle];

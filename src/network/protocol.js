@@ -57,6 +57,9 @@ export function createShotMessage(shooterId, weaponId, origin, pellets) {
     origin: { x: round3(origin.x), y: round3(origin.y), z: round3(origin.z) },
     pellets: pellets.map((p) => ({
       hitPoint: { x: round3(p.hitPoint.x), y: round3(p.hitPoint.y), z: round3(p.hitPoint.z) },
+      hitNormal: p.hitNormal
+        ? { x: round3(p.hitNormal.x), y: round3(p.hitNormal.y), z: round3(p.hitNormal.z) }
+        : null,
       hitPlayerId: p.hitPlayerId || null,
     })),
   };
