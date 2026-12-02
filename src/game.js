@@ -1645,8 +1645,9 @@ export class Game {
       const backDot = (dx / toTargetLen) * targetFwdX + (dz / toTargetLen) * targetFwdZ;
       const isBackstab = backDot > 0.45;
 
-      // Headshot corpo a corpo (útil na Lança)
-      const isHead = !isAoE && Math.abs((origin.y + _shotDir.y * dist) - (target.y + 1.6)) < 0.32;
+      // Headshot corpo a corpo (qualquer arma branca na cabeça é Hitkill!)
+      const aimYAtTarget = origin.y + _shotDir.y * dist;
+      const isHead = !isAoE && Math.abs(aimYAtTarget - (target.y + 1.6)) < 0.36;
 
       hits.push({
         victimId: target.id,
@@ -1760,8 +1761,13 @@ export class Game {
       let dmg = isSkill ? skill.damage : cfg.damage;
       let isSpecial = Boolean(h.isHead);
 
+      // Qualquer arma branca na cabeça é HITKILL!
+      if (h.isHead) {
+        dmg = Math.max(dmg, PLAYER.MAX_HEALTH);
+        isSpecial = true;
+      }
       // Faca: Hitkill pelas costas (Backstab)
-      if (h.isBackstab && (isSkill ? skill.backstabDamage : cfg.backstabDamage)) {
+      else if (h.isBackstab && (isSkill ? skill.backstabDamage : cfg.backstabDamage)) {
         dmg = isSkill ? skill.backstabDamage : cfg.backstabDamage;
         isSpecial = true;
       }
@@ -1769,13 +1775,6 @@ export class Game {
       else if (isSkill && skill.executeDamage && victim.health <= skill.executeThreshold) {
         dmg = skill.executeDamage;
         isSpecial = true;
-      }
-      // Lança (Skill Investida): headshot letal
-      else if (isSkill && h.isHead && skill.headshotDamage) {
-        dmg = skill.headshotDamage;
-        isSpecial = true;
-      } else if (!isSkill && h.isHead && cfg.headshotMultiplier) {
-        dmg = Math.round(cfg.damage * cfg.headshotMultiplier);
       }
 
       this._hostProcessHit(attackerId, victim.id, dmg, isSpecial);

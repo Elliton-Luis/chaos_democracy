@@ -77,6 +77,7 @@ export class UI {
 
       arsenalOverlay: document.getElementById('arsenal-overlay'),
       arsenalGrid: document.getElementById('arsenal-grid'),
+      arsenalPistolGrid: document.getElementById('arsenal-pistol-grid'),
       arsenalMeleeGrid: document.getElementById('arsenal-melee-grid'),
       btnCloseArsenal: document.getElementById('btn-close-arsenal'),
 
@@ -225,6 +226,7 @@ export class UI {
       if (onSelectArsenalWeapon) onSelectArsenalWeapon(card.dataset.arsenal);
     };
     this.el.arsenalGrid?.addEventListener('click', onArsenalClick);
+    this.el.arsenalPistolGrid?.addEventListener('click', onArsenalClick);
     this.el.arsenalMeleeGrid?.addEventListener('click', onArsenalClick);
 
     this.el.btnCopyCode.addEventListener('click', () => {
@@ -336,7 +338,7 @@ export class UI {
         el.classList.toggle('active', Number(el.dataset.slot) === weaponConfig.slot);
       }
     }
-    for (const grid of [this.el.arsenalGrid, this.el.arsenalMeleeGrid]) {
+    for (const grid of [this.el.arsenalGrid, this.el.arsenalPistolGrid, this.el.arsenalMeleeGrid]) {
       if (!grid) continue;
       for (const el of grid.querySelectorAll('[data-arsenal]')) {
         el.classList.toggle('selected', el.dataset.arsenal === weaponConfig.id);

@@ -477,6 +477,70 @@ function drawWeaponPixelArt64(weaponId) {
     px(36, 12, 3, 13, '#1f2326');
     px(48, 12, 3, 13, '#1f2326');
     px(59, 12, 4, 13, '#27272a');
+  } else if (weaponId === 'shorty') {
+    // Shorty (doze curtinha cano serrado): cabo de madeira curto, receptor escuro, 2 canos curtos + telha madeira
+    px(10, 19, 10, 6, '#7c4a26');
+    px(12, 18, 9, 4, '#9e6236');
+    px(20, 14, 14, 7, '#343a40');
+    px(21, 14, 12, 2, '#64748b');
+    px(34, 14, 18, 4, '#475569'); // Cano curto
+    px(34, 14, 18, 1, '#94a3b8');
+    px(34, 18, 14, 4, '#8b532b'); // Telha curta de madeira
+    px(35, 19, 12, 1, '#b06a38');
+    px(50, 12, 2, 2, '#f59e0b');
+  } else if (weaponId === 'revolver') {
+    // Revólver .357: cabo de madeira curvo, tambor giratório cinza, cão atrás e cano cromado/aço
+    px(14, 20, 7, 10, '#7c4a26');
+    px(12, 24, 6, 7, '#9e6236');
+    px(18, 15, 16, 7, '#475569');
+    px(22, 14, 9, 8, '#64748b'); // Tambor
+    px(24, 15, 5, 2, '#94a3b8');
+    px(24, 19, 5, 2, '#334155');
+    px(17, 12, 3, 3, '#cbd5e1'); // Cão
+    px(34, 14, 21, 4, '#94a3b8'); // Cano .357
+    px(34, 14, 21, 1, '#e2e8f0');
+    px(34, 18, 14, 2, '#475569');
+    px(52, 12, 3, 2, '#f59e0b');
+  } else if (weaponId === 'deagle') {
+    // Desert Eagle: ferrolho largo prateado/aço, cano pesado triangular, punho preto grosso
+    px(15, 20, 8, 11, '#1f2326');
+    px(16, 21, 5, 9, '#334155');
+    px(16, 13, 38, 7, '#94a3b8'); // Ferrolho pesado prateado
+    px(17, 13, 36, 2, '#e2e8f0'); // Topo brilhante
+    px(20, 18, 30, 2, '#475569');
+    px(34, 14, 18, 3, '#cbd5e1');
+    px(23, 20, 6, 4, '#27272a'); // Guarda-mato
+    px(51, 11, 3, 2, '#f59e0b');
+  } else if (weaponId === 'pistol9mm') {
+    // Pistola 9mm (Glock): design compacto escuro/fosco, ferrolho reto e punho ergonômico
+    px(18, 19, 7, 11, '#1e293b');
+    px(19, 20, 4, 9, '#334155');
+    px(18, 13, 28, 6, '#334155'); // Ferrolho
+    px(19, 13, 26, 2, '#64748b');
+    px(25, 19, 6, 4, '#1e293b'); // Guarda-mato
+    px(20, 14, 4, 3, '#1e293b'); // Ranhuras
+    px(44, 12, 2, 1, '#f8fafc');
+  } else if (weaponId === 'uzi') {
+    // Uzi: corpo quadrado compacto, punho central com carregador longo reto saindo do cabo, cano curto
+    px(14, 12, 30, 8, '#2b3036'); // Corpo retangular clássico
+    px(15, 12, 28, 2, '#525860');
+    px(24, 20, 7, 9, '#1f2326'); // Punho central
+    px(25, 29, 5, 6, '#3f454c'); // Carregador longo saindo do cabo
+    px(44, 14, 10, 4, '#1f2326'); // Cano
+    px(44, 14, 10, 1, '#64748b');
+    px(16, 10, 3, 2, '#475569');
+    px(40, 10, 3, 2, '#475569');
+  } else if (weaponId === 'tec9') {
+    // TEC-9: corpo cilíndrico escuro, cano perfurado ventilado longo e carregador frontal comprido
+    px(14, 13, 24, 7, '#27272a');
+    px(15, 13, 22, 2, '#525860');
+    px(15, 20, 6, 10, '#1f2326'); // Punho traseiro
+    px(30, 20, 5, 13, '#334155'); // Carregador longo frontal
+    px(31, 21, 2, 11, '#64748b');
+    px(38, 14, 18, 5, '#3f454c'); // Sobrecano perfurado
+    px(41, 15, 2, 2, '#111315'); // Furos de ventilação
+    px(46, 15, 2, 2, '#111315');
+    px(51, 15, 2, 2, '#111315');
   } else if (weaponId === 'knife') {
     // Faca tática 64px: cabo emborrachado, guarda metálica, lâmina afiada
     px(10, 17, 16, 5, '#27272a');
@@ -609,8 +673,10 @@ export function createExtrudedWeaponGeometry(weaponId) {
     weaponId === 'bazooka' || weaponId === 'rpg' || weaponId === 'sniper' ||
     weaponId === 'spear' || weaponId === 'scythe' || weaponId === 'katana' || weaponId === 'minigun'
       ? 1.25
-      : weaponId === 'knife'
-      ? 0.78
+      : weaponId === 'knife' || weaponId === 'pistol9mm' || weaponId === 'revolver' || weaponId === 'deagle'
+      ? 0.76
+      : weaponId === 'shorty' || weaponId === 'uzi' || weaponId === 'tec9'
+      ? 0.85
       : 1.0;
   const pixelSize = 0.0122 * scaleMult;
   const halfDepth =
@@ -618,6 +684,8 @@ export function createExtrudedWeaponGeometry(weaponId) {
       ? 0.048
       : weaponId === 'knife' || weaponId === 'katana'
       ? 0.016
+      : weaponId === 'pistol9mm' || weaponId === 'revolver' || weaponId === 'deagle'
+      ? 0.022
       : 0.028;
 
   const positions = [];
