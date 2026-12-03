@@ -14,6 +14,12 @@ import { UI } from './ui.js';
 import { PeerNetwork } from './network/peer.js';
 import { MSG, createShotMessage, createStateMessage } from './network/protocol.js';
 import { StateInterpolator, SyncScheduler } from './network/sync.js';
+import { getChaosEffects, RuleVoteRound } from './rule_vote.js';
+
+const EVENTS_DURING_RULE_VOTE = new Set([
+  MSG.HELLO, MSG.WELCOME, MSG.PLAYER_JOINED, MSG.PLAYER_LEFT,
+  MSG.RULE_VOTE_REQUEST, MSG.RULE_VOTE_CAST, MSG.RULE_VOTE_STATE, MSG.PING, MSG.PONG,
+]);
 
 const SETTINGS_KEY = 'arena97_settings_v1';
 const BASE_FOV = 75;
@@ -103,6 +109,14 @@ export class Game {
     // Timers de simulação, ping e diagnóstico
     this._lastTime = performance.now();
     this._accumulator = 0;
+    this._gameTimeMs = 0;
+    this._ruleRound = new RuleVoteRound();
+    this._ruleVoteOpen = false;
+    this._ruleVoteState = null;
+    this._ruleVoteDeadline = 0;
+    this._ruleVoteTimeout = null;
+    this._chaosEffects = {};
+    this._chaosPhysics = PLAYER;
     this._pingTimer = 0;
     this._lastPingMs = null;
     this._nextSpawnSlot = 0;
@@ -263,6 +277,7 @@ export class Game {
       },
       onSettingsChange: (s) => this._applySettings(s),
       onOpenArsenal: () => {
+        if (this._chaosEffects.forcedWeapon) return;
         if (this._isTestMode || this._loadoutTimer > 0) {
           this._setArsenalOpen(true);
         }
@@ -282,7 +297,10 @@ export class Game {
       onCastMapVote: (mapId) => {
         this._castMapVote(mapId);
       },
+      onRequestRuleVote: () => this._requestRuleVote(),
+      onCastRuleVote: (slot) => this._castRuleVote(slot),
       onSelectArsenalWeapon: (cat, weaponId) => {
+        if (this._ruleVoteOpen || this._chaosEffects.forcedWeapon) return;
         if (!this._isTestMode && this._loadoutTimer <= 0) return;
         if (!WEAPON_CATEGORIES[cat]?.includes(weaponId)) return;
         this.loadout[cat] = weaponId;
@@ -293,7 +311,7 @@ export class Game {
     });
 
     this.input.onLockChange = (locked) => {
-      if (!this.inMatch) return;
+      if (!this.inMatch || this._ruleVoteOpen) return;
       if (!locked) {
         this._setScoped(false);
         if (!this._arsenalOpen && !this._mapVoteOpen) {
@@ -316,6 +334,9 @@ export class Game {
       }
     };
 
+    this.input.onRequestRuleVote = () => this._requestRuleVote();
+    this.input.onCastRuleVote = (slot) => this._castRuleVote(slot);
+
     this.input.onScopeToggle = () => {
       if (!this.localPlayer?.alive || this.weapon.reloading) return;
       if (this.weapon.config.melee) {
@@ -326,7 +347,7 @@ export class Game {
     };
 
     this.input.onArsenalTogglePressed = () => {
-      if (!this.inMatch || !this.localPlayer?.alive) return;
+      if (!this.inMatch || !this.localPlayer?.alive || this._chaosEffects.forcedWeapon) return;
       if (this._arsenalOpen) {
         this._setArsenalOpen(false);
         this.input.requestPointerLock();
@@ -352,7 +373,7 @@ export class Game {
 
     const SLOT_ORDER = ['primary', 'secondary', 'melee'];
     this.input.onWeaponSlotPressed = (slot) => {
-      if (!this.localPlayer?.alive) return;
+      if (!this.localPlayer?.alive || this._chaosEffects.forcedWeapon) return;
       const cat = SLOT_ORDER[slot - 1];
       if (!cat) return;
       this.activeLoadoutSlot = cat;
@@ -364,7 +385,7 @@ export class Game {
     };
 
     this.input.onWeaponScroll = (delta) => {
-      if (!this.localPlayer?.alive) return;
+      if (!this.localPlayer?.alive || this._chaosEffects.forcedWeapon) return;
       const idx = SLOT_ORDER.indexOf(this.activeLoadoutSlot);
       const nextIdx = (idx + delta + SLOT_ORDER.length) % SLOT_ORDER.length;
       const nextCat = SLOT_ORDER[nextIdx];
@@ -553,6 +574,7 @@ export class Game {
       dummy.spawnProtectionTimer = 0;
       dummy.syncVisuals();
     }
+    this._hostStartRuleVote();
   }
 
   async _createRoom({ name, skinId, appearance, weaponId }) {
@@ -712,6 +734,8 @@ export class Game {
   _enterMatch({ localId, playerName, skinId, appearance, weaponId, roomCode, spawnIndex }) {
     this._clearPlayers();
     this.inMatch = true;
+    this._resetRuleRound();
+    this._gameTimeMs = 0;
     this._nextSpawnSlot = 1;
     this._hostLastShotTime.clear();
     this._hostAmmo.clear();
@@ -770,13 +794,14 @@ export class Game {
 
     this.localPlayer = local;
     this.players.set(localId, local);
+    this._syncCamera(true);
 
     this.ui.setMenuBusy(false, '');
     this.ui.showGame(roomCode, chosenWeapon);
     this.ui.updateLoadoutDisplay(this.loadout, this.activeLoadoutSlot);
     this.ui.updateLoadoutWindow(this._loadoutTimer, this._isTestMode);
     this.ui.updateHealth(local.health, PLAYER.MAX_HEALTH);
-    this.ui.updateWeapon(this.weapon.ammo, false, 0);
+    this.ui.updateWeapon(this.weapon.hudAmmo, false, 0);
     this.ui.setSpawnProtection(true, local.spawnProtectionTimer);
     this._refreshScoreboard();
 
@@ -960,15 +985,18 @@ export class Game {
       };
       this._startMatchFromLobby(targetMapId, wasRandom, playersList);
       this.net.broadcastEvent(startMsg);
+      this._hostStartRuleVote();
       return;
     }
 
     const msg = { type: MSG.MAP_CHANGE, mapId: targetMapId, wasRandom };
     this._applyMapChange(targetMapId, wasRandom);
     this.net.broadcastEvent(msg);
+    this._hostStartRuleVote();
   }
 
   _applyMapChange(mapId, wasRandom = false) {
+    this._resetRuleRound();
     this._mapVoteActive = false;
     this._mapVoteTimer = 0;
     this._mapVotes.clear();
@@ -991,7 +1019,7 @@ export class Game {
         this._loadoutTimer = PLAYER.LOADOUT_WINDOW_TIME;
         this.weapon.reset();
         this.ui.updateHealth(p.health, PLAYER.MAX_HEALTH);
-        this.ui.updateWeapon(this.weapon.ammo, false, 0);
+        this.ui.updateWeapon(this.weapon.hudAmmo, false, 0);
         this.ui.setSpawnProtection(true, p.spawnProtectionTimer);
         this.ui.updateLoadoutWindow(this._loadoutTimer, this._isTestMode);
         this.ui.setDeathState(false);
@@ -1006,7 +1034,7 @@ export class Game {
     this.input.requestPointerLock();
   }
 
-  _switchLocalWeapon(weaponId) {
+  _switchLocalWeapon(weaponId, broadcast = true) {
     const cfg = WEAPONS[weaponId];
     if (!cfg || !this.localPlayer) return;
 
@@ -1014,10 +1042,10 @@ export class Game {
     this.weapon.setWeapon(cfg, false);
     this.localPlayer.setWeaponModel(cfg.id);
     this.ui.setActiveWeapon(cfg);
-    this.ui.updateWeapon(this.weapon.ammo, false, 0);
+    this.ui.updateWeapon(this.weapon.hudAmmo, false, 0);
     this.audio.playWeaponSwitch();
 
-    if (this.net.hasConnectedPeers()) {
+    if (broadcast && this.net.hasConnectedPeers()) {
       this.net.broadcastEvent({
         type: MSG.WEAPON_CHANGE,
         playerId: this.localPlayer.id,
@@ -1028,6 +1056,7 @@ export class Game {
 
   _leaveMatch() {
     this.inMatch = false;
+    this._resetRuleRound();
     this._isTestMode = false;
     this._setScoped(false);
     this._arsenalOpen = false;
@@ -1048,6 +1077,133 @@ export class Game {
     this._loadMap(MATCH.DEFAULT_MAP);
     this.ui.showMenu();
     this._positionMenuCamera();
+  }
+
+  _resetRuleRound() {
+    clearTimeout(this._ruleVoteTimeout);
+    this._ruleRound.reset();
+    this._ruleVoteOpen = false;
+    this._ruleVoteState = null;
+    this._ruleVoteDeadline = 0;
+    this._applyChaosEffects([]);
+    this.input.setRuleVoteOpen(false);
+    this.ui.setRuleVoteState(null);
+  }
+
+  _ruleVoters() {
+    return new Set([...this.players.values()].filter((p) => !p.isDummy).map((p) => p.id));
+  }
+
+  _requestRuleVote() {
+    if (!this.inMatch || this._ruleVoteOpen) return;
+    if (this.isHost) this._hostStartRuleVote();
+    else this.net.broadcastEvent({ type: MSG.RULE_VOTE_REQUEST });
+  }
+
+  _castRuleVote(slot) {
+    const state = this._ruleVoteState;
+    const choice = state?.options[slot];
+    if (!choice || !this.localPlayer || state.votes.some(([id]) => id === this.localPlayer.id)) return;
+    if (this.isHost) this._hostCastRuleVote(this.localPlayer.id, state.id, choice);
+    else this.net.broadcastEvent({ type: MSG.RULE_VOTE_CAST, id: state.id, choice });
+  }
+
+  _hostStartRuleVote(now = performance.now()) {
+    if (!this.inMatch || !this.isHost || !this._ruleRound.start(now)) return;
+    this._publishRuleVoteState(now);
+    this._ruleVoteTimeout = setTimeout(() => this._hostUpdateRuleVote(), Math.max(0, this._ruleRound.deadline - performance.now()));
+  }
+
+  _hostCastRuleVote(voterId, id, choice) {
+    const now = performance.now();
+    if (this._ruleRound.cast(id, voterId, choice, now, this._ruleVoters())) this._hostUpdateRuleVote(now);
+  }
+
+  _hostUpdateRuleVote(now = performance.now()) {
+    if (!this.isHost || !this._ruleRound.open) return;
+    if (this._ruleRound.shouldFinish(now, this._ruleVoters())) {
+      clearTimeout(this._ruleVoteTimeout);
+      this._ruleRound.finish(now);
+    }
+    this._publishRuleVoteState(now);
+  }
+
+  _publishRuleVoteState(now) {
+    const state = this._ruleRound.snapshot(now, this._ruleVoters().size);
+    this._applyRuleVoteState(state, now);
+    this.net.broadcastEvent({ type: MSG.RULE_VOTE_STATE, state });
+  }
+
+  _applyRuleVoteState(state, now = performance.now()) {
+    const wasOpen = this._ruleVoteOpen;
+    this._ruleVoteOpen = state.options.length > 0;
+    this._ruleVoteState = state;
+    this._ruleVoteDeadline = now + state.remainingMs;
+    this._applyChaosEffects(state.activeRules);
+
+    if (this._ruleVoteOpen !== wasOpen) {
+      this._accumulator = 0;
+      this.input.setRuleVoteOpen(this._ruleVoteOpen);
+      if (this._ruleVoteOpen) {
+        this.ui.setPaused(false);
+      } else {
+        this.interpolator.clearAll();
+        if (!this.input.isLocked && !this._arsenalOpen && !this._mapVoteOpen) this.ui.setPaused(true);
+      }
+    }
+    this.ui.setRuleVoteState(state, this.localPlayer?.id);
+    this.ui.updateRuleVoteClock(state.remainingMs);
+  }
+
+  _applyChaosEffects(activeRules) {
+    const previous = this._chaosEffects;
+    const effects = getChaosEffects(activeRules);
+    this._chaosEffects = effects;
+    this._chaosPhysics = {
+      ...PLAYER,
+      GRAVITY: PLAYER.GRAVITY * (effects.gravity ?? 1),
+      MOVE_SPEED: PLAYER.MOVE_SPEED * (effects.speed ?? 1),
+      JUMP_SPEED: PLAYER.JUMP_SPEED * (effects.jump ?? 1),
+    };
+    this.world.setChaosIce(Boolean(effects.ice));
+    if (previous.infiniteAmmo !== effects.infiniteAmmo) {
+      this.weapon.setInfiniteAmmo(Boolean(effects.infiniteAmmo));
+      if (this.localPlayer && !this.weapon.config.melee) this.ui.updateWeapon(this.weapon.hudAmmo, false, 0);
+    }
+    if (previous.forcedWeapon !== effects.forcedWeapon) {
+      if (this._arsenalOpen) this._setArsenalOpen(false);
+      const weaponId = effects.forcedWeapon || this.loadout[this.activeLoadoutSlot];
+      if (this.localPlayer && weaponId !== this.weapon.config.id) this._switchLocalWeapon(weaponId, false);
+      this.ui.setChaosWeaponRestriction(Boolean(effects.forcedWeapon));
+    }
+    for (const player of this.players.values()) this._applyPlayerChaosEffects(player);
+    if (this._localDeathRagdoll?.meshGroup) this._localDeathRagdoll.meshGroup.visible = !effects.invisible;
+  }
+
+  _applyPlayerChaosEffects(player) {
+    if (player.isLocal) return;
+    const { forcedWeapon, invisible } = this._chaosEffects;
+    player.chaosInvisible = Boolean(invisible);
+    player.meshGroup.visible = !player.chaosInvisible && (player.alive || Boolean(player.ragdoll?.active));
+    if (forcedWeapon) {
+      player.weaponBeforeChaos ??= player.weaponId;
+      if (player.weaponId !== forcedWeapon) player.setWeaponModel(forcedWeapon);
+    } else if (player.weaponBeforeChaos) {
+      player.setWeaponModel(player.weaponBeforeChaos);
+      player.weaponBeforeChaos = null;
+    }
+  }
+
+  _allowsChaosWeapon(weaponId) {
+    return !this._chaosEffects.forcedWeapon || this._chaosEffects.forcedWeapon === weaponId;
+  }
+
+  _stepRuleVote(now) {
+    if (this.isHost) {
+      if (this._ruleRound.open && now >= this._ruleRound.deadline) this._hostUpdateRuleVote(now);
+      if (!this._ruleRound.open && this._ruleRound.nextVoteAt > 0 && now >= this._ruleRound.nextVoteAt) this._hostStartRuleVote(now);
+    }
+    if (this._ruleVoteState) this.ui.updateRuleVoteClock(Math.max(0, this._ruleVoteDeadline - now));
   }
 
   _clearPlayers() {
@@ -1093,6 +1249,7 @@ export class Game {
 
     this.scene.add(remote.meshGroup);
     this.players.set(id, remote);
+    this._applyPlayerChaosEffects(remote);
     this._refreshScoreboard();
     return remote;
   }
@@ -1132,6 +1289,10 @@ export class Game {
 
     if (this.isHost) {
       this.net.broadcastEvent({ type: MSG.PLAYER_LEFT, id: peerId });
+      if (this._ruleRound.open) {
+        this._ruleRound.votes.delete(peerId);
+        this._hostUpdateRuleVote();
+      }
       this.ui.setNetworkStatus(
         this.net.hasConnectedPeers() ? 'Adversário conectado' : 'Adversário saiu. Aguardando...'
       );
@@ -1142,6 +1303,7 @@ export class Game {
 
   _onStateMessage(peerId, msg) {
     if (!this.inMatch || !msg || msg.type !== MSG.STATE) return;
+    if (this._ruleVoteOpen || msg.ruleVoteId !== this._ruleVoteState?.id) return;
 
     const targetId = this.isHost ? peerId : msg.id;
     if (targetId === this.localPlayer?.id) return;
@@ -1156,6 +1318,7 @@ export class Game {
 
   _onEventMessage(peerId, msg) {
     if ((!this.inMatch && !this._lobbyPhase) || !msg) return;
+    if (this._ruleVoteOpen && !EVENTS_DURING_RULE_VOTE.has(msg.type)) return;
 
     switch (msg.type) {
       case MSG.HELLO: {
@@ -1193,7 +1356,7 @@ export class Game {
           name: p.name,
           skinId: p.skinId,
           appearance: p.appearance,
-          weaponId: p.weaponId,
+          weaponId: p.isLocal ? this.loadout[this.activeLoadoutSlot] : p.weaponBeforeChaos ?? p.weaponId,
           spawnIndex: p.spawnIndex,
           kills: p.kills,
           deaths: p.deaths,
@@ -1209,6 +1372,7 @@ export class Game {
           yourSpawnIndex: spawnIndex,
           players: playersPayload,
           firePatches: [...this._firePatches].map(([id, { point, remaining }]) => ({ id, point, duration: remaining })),
+          ruleVote: this._ruleRound.snapshot(performance.now(), this._ruleVoters().size),
         });
 
         this.net.broadcastEvent(
@@ -1219,7 +1383,7 @@ export class Game {
               name: remote.name,
               skinId: remote.skinId,
               appearance: remote.appearance,
-              weaponId: remote.weaponId,
+              weaponId: remote.weaponBeforeChaos ?? remote.weaponId,
               spawnIndex: remote.spawnIndex,
               kills: 0,
               deaths: 0,
@@ -1230,6 +1394,7 @@ export class Game {
           },
           peerId
         );
+        if (this._ruleRound.open) this._hostUpdateRuleVote();
         break;
       }
 
@@ -1299,9 +1464,17 @@ export class Game {
         for (const pData of msg.players) {
           if (pData.id === this.localPlayer.id) continue;
           const remote = this._addRemotePlayer(pData);
+          // Quem chega durante a pausa precisa ver as posições sem depender da simulação.
+          remote.x = pData.x;
+          remote.y = pData.y;
+          remote.z = pData.z;
+          remote.yaw = pData.yaw;
+          remote.pitch = pData.pitch;
+          remote.syncVisuals();
           this.interpolator.pushSnapshot(remote.id, pData, performance.now());
         }
         for (const patch of msg.firePatches || []) this._addFirePatch(patch);
+        if (msg.ruleVote) this._applyRuleVoteState(msg.ruleVote);
         this._refreshScoreboard();
         break;
       }
@@ -1327,7 +1500,7 @@ export class Game {
       case MSG.WEAPON_CHANGE: {
         const playerId = this.isHost ? peerId : msg.playerId;
         const player = this.players.get(playerId);
-        if (player && WEAPONS[msg.weaponId]) {
+        if (player && WEAPONS[msg.weaponId] && !this._chaosEffects.forcedWeapon) {
           player.setWeaponModel(msg.weaponId);
           if (this.isHost) {
             this.net.broadcastEvent({ type: MSG.WEAPON_CHANGE, playerId, weaponId: msg.weaponId }, peerId);
@@ -1389,6 +1562,21 @@ export class Game {
         break;
       }
 
+      case MSG.RULE_VOTE_REQUEST: {
+        if (this.isHost && this.inMatch && this._ruleVoters().has(peerId)) this._hostStartRuleVote();
+        break;
+      }
+
+      case MSG.RULE_VOTE_CAST: {
+        if (this.isHost && this.inMatch) this._hostCastRuleVote(peerId, msg.id, msg.choice);
+        break;
+      }
+
+      case MSG.RULE_VOTE_STATE: {
+        if (!this.isHost && this.inMatch) this._applyRuleVoteState(msg.state);
+        break;
+      }
+
       case MSG.GRENADE_EXPLODE: {
         if (!this.isHost) this._applyGrenadeExplode(msg);
         break;
@@ -1441,10 +1629,15 @@ export class Game {
   }
 
   _hostValidateAmmoAndCadence(shooterId, weaponCfg) {
-    const now = performance.now();
-    const last = this._hostLastShotTime.get(shooterId) || 0;
+    if (!this._allowsChaosWeapon(weaponCfg.id)) return false;
+    const now = this._gameTimeMs;
+    const last = this._hostLastShotTime.get(shooterId) ?? -Infinity;
     const minIntervalMs = (60 / weaponCfg.rpm) * 750;
     if (now - last < minIntervalMs) return false;
+    if (this._chaosEffects.infiniteAmmo) {
+      this._hostLastShotTime.set(shooterId, now);
+      return true;
+    }
 
     let state = this._hostAmmo.get(shooterId);
     if (!state || state.weaponId !== weaponCfg.id) {
@@ -1480,7 +1673,7 @@ export class Game {
     if (!shooter || !shooter.alive) return;
 
     const weaponCfg = WEAPONS[msg.weaponId] || WEAPONS[shooter.weaponId] || WEAPONS[MATCH.DEFAULT_WEAPON];
-    if (weaponCfg.windImpulse) return; // O vento só existe como projétil físico.
+    if (weaponCfg.melee || weaponCfg.windImpulse || !this._allowsChaosWeapon(weaponCfg.id)) return;
 
     if (this.isHost && !this._hostValidateAmmoAndCadence(shooterId, weaponCfg)) {
       return;
@@ -1528,7 +1721,7 @@ export class Game {
     if (!shooter || !shooter.alive) return;
 
     const weaponCfg = WEAPONS[msg.weaponId] || WEAPONS.bazooka;
-    if (!weaponCfg.explosive) return;
+    if (!weaponCfg.explosive || !this._allowsChaosWeapon(weaponCfg.id)) return;
     if (this.isHost && !this._hostValidateAmmoAndCadence(shooterId, weaponCfg)) {
       return;
     }
@@ -1730,6 +1923,7 @@ export class Game {
       return;
     }
 
+    damage *= this._chaosEffects.damage ?? 1;
     const prevHealth = victim.health;
     victim.health = Math.max(0, victim.health - damage);
     victim.healthRegenTimer = PLAYER.HEALTH_REGEN_DELAY;
@@ -1801,7 +1995,7 @@ export class Game {
   }
 
   _hostStepHealthRegen(player, dt) {
-    if (!player.alive || player.health >= PLAYER.MAX_HEALTH) return;
+    if (this._chaosEffects.disableRegen || !player.alive || player.health >= PLAYER.MAX_HEALTH) return;
     player.healthRegenTimer -= dt;
     if (player.healthRegenTimer > 1e-9) return;
     player.healthRegenTimer += PLAYER.HEALTH_REGEN_INTERVAL;
@@ -1882,7 +2076,7 @@ export class Game {
       const isIce = Boolean(this.mapData?.icePhysics);
       if (victim.id !== this.localPlayer?.id) {
         victim.startRagdoll(pushDir, ragdollPower, isIce);
-      } else {
+      } else if (!this._chaosEffects.invisible) {
         this._spawnLocalDeathRagdoll(victim, pushDir, ragdollPower, isIce);
       }
     }
@@ -1934,7 +2128,7 @@ export class Game {
       this._loadoutTimer = PLAYER.LOADOUT_WINDOW_TIME;
       this.weapon.reset();
       this.ui.updateHealth(player.health, PLAYER.MAX_HEALTH);
-      this.ui.updateWeapon(this.weapon.ammo, false, 0);
+      this.ui.updateWeapon(this.weapon.hudAmmo, false, 0);
       this.ui.setSpawnProtection(true, player.spawnProtectionTimer);
       this.ui.updateLoadoutWindow(this._loadoutTimer, this._isTestMode);
       this.ui.setDeathState(false);
@@ -1957,30 +2151,34 @@ export class Game {
       const frameDt = Math.min(SIMULATION.MAX_FRAME_DT, (now - this._lastTime) / 1000);
       this._lastTime = now;
 
-      if (this.inMatch) {
+      const wasVoting = this._ruleVoteOpen;
+      if (this.inMatch) this._stepRuleVote(now);
+      if (this.inMatch && !this._ruleVoteOpen && !wasVoting) {
         this._updateLook(frameDt);
 
         this._accumulator += frameDt;
-        while (this._accumulator >= SIMULATION.FIXED_DT) {
-          this._fixedUpdate(SIMULATION.FIXED_DT);
+        while (this._accumulator >= SIMULATION.FIXED_DT && !this._ruleVoteOpen) {
           this._accumulator -= SIMULATION.FIXED_DT;
+          this._fixedUpdate(SIMULATION.FIXED_DT);
         }
 
-        this._updateRemotePlayers(now, frameDt);
-        this._cameraKick = Math.max(0, this._cameraKick - frameDt * 0.28);
-        this._screenShake = Math.max(0, this._screenShake - frameDt * 2.4);
-        if (this._flashBlind > 0) {
-          this._flashBlind = Math.max(0, this._flashBlind - frameDt / GRENADES.flash.blindDuration);
-          this.ui.setFlashBlind(this._flashBlind);
+        if (!this._ruleVoteOpen) {
+          this._updateRemotePlayers(now, frameDt);
+          this._cameraKick = Math.max(0, this._cameraKick - frameDt * 0.28);
+          this._screenShake = Math.max(0, this._screenShake - frameDt * 2.4);
+          if (this._flashBlind > 0) {
+            this._flashBlind = Math.max(0, this._flashBlind - frameDt / GRENADES.flash.blindDuration);
+            this.ui.setFlashBlind(this._flashBlind);
+          }
+          if (this.localPlayer && !this.localPlayer.alive) {
+            this._deathCamRise = Math.min(7.5, this._deathCamRise + frameDt * 2.2);
+          }
+          this._updateScopeFov(frameDt);
+          this._syncCamera();
+          this._updateFirstPersonWeaponSprite(frameDt);
+          this.world.updateEffects(frameDt);
         }
-        if (this.localPlayer && !this.localPlayer.alive) {
-          this._deathCamRise = Math.min(7.5, this._deathCamRise + frameDt * 2.2);
-        }
-        this._updateScopeFov(frameDt);
-        this._syncCamera();
-        this._updateFirstPersonWeaponSprite(frameDt);
-        this.world.updateEffects(frameDt);
-      } else {
+      } else if (!this.inMatch) {
         const angle = now * 0.00018;
         this.camera.position.set(Math.sin(angle) * 24, 12, Math.cos(angle) * 24);
         this.camera.lookAt(0, 1, 0);
@@ -2091,8 +2289,13 @@ export class Game {
 
   _fixedUpdate(dt) {
     const local = this.localPlayer;
-    if (!local) return;
-    const surfaceOpts = { friction: this.mapData.groundFriction ?? 1, arenaHalfSize: this.mapData.size / 2 };
+    if (!local || this._ruleVoteOpen) return;
+    this._gameTimeMs += dt * 1000;
+    const surfaceOpts = {
+      friction: Math.min(this.mapData.groundFriction ?? 1, this._chaosEffects.friction ?? 1),
+      arenaHalfSize: this.mapData.size / 2,
+      stickyWalls: this._chaosEffects.stickyWalls,
+    };
 
     // Decrementa cooldowns de habilidades de armas brancas e granadas
     for (const [wId, rem] of this._skillCooldowns.entries()) {
@@ -2132,6 +2335,10 @@ export class Game {
 
     if (local.alive) {
       const moveInput = this.input.getMoveInput();
+      if (this._chaosEffects.invertMovement) {
+        moveInput.moveX *= -1;
+        moveInput.moveZ *= -1;
+      }
       moveInput.speedMult = this.weapon.config.moveSpeedMult ?? 1;
 
       // Assim que o jogador anda pela primeira vez após nascer, a proteção cai para 2s (e quebra com 1 dano)
@@ -2149,7 +2356,7 @@ export class Game {
         moveInput,
         this.world.getColliders(),
         dt,
-        PLAYER,
+        this._chaosPhysics,
         this.world.getRamps(),
         surfaceOpts
       );
@@ -2222,7 +2429,7 @@ export class Game {
         const reloadProgress = this.weapon.reloading
           ? 1 - this.weapon.reloadTimer / this.weapon.config.reloadTime
           : 0;
-        this.ui.updateWeapon(this.weapon.ammo, this.weapon.reloading, reloadProgress);
+        this.ui.updateWeapon(this.weapon.hudAmmo, this.weapon.reloading, reloadProgress);
       }
     } else if (!this.isHost && local.respawnTimer > 0) {
       local.respawnTimer = Math.max(0, local.respawnTimer - dt);
@@ -2234,13 +2441,14 @@ export class Game {
       this.ui.updateMapVoteTimer(this._mapVoteTimer);
       if (this.isHost && this._mapVoteTimer <= 0) {
         this._hostFinishMapVote();
+        if (this._ruleVoteOpen) return;
       }
     }
 
     if (this.isHost) {
       for (const player of this.players.values()) {
         if (player.isDummy && player.alive && (!player.grounded || Math.hypot(player.vx, player.vz) > 0.01)) {
-          stepPlayerPhysics(player, { moveX: 0, moveZ: 0 }, this.world.getColliders(), dt, PLAYER, this.world.getRamps(), surfaceOpts);
+          stepPlayerPhysics(player, { moveX: 0, moveZ: 0 }, this.world.getColliders(), dt, this._chaosPhysics, this.world.getRamps(), surfaceOpts);
         }
         if (player.alive) {
           if (player === local || player.isDummy) this._hostCheckVoidFall(player, player.y);
@@ -2314,6 +2522,7 @@ export class Game {
 
     if (this.syncScheduler.shouldSend(dt) && this.net.hasConnectedPeers()) {
       const stateMsg = createStateMessage(local.id, local.getStateSnapshot());
+      stateMsg.ruleVoteId = this._ruleVoteState?.id;
       this.net.broadcastState(stateMsg);
     }
 
@@ -2329,6 +2538,7 @@ export class Game {
   // ---- Granada (G), Flashbang (F), Bomba de Recursão (Q) e Molotov (C) ----
 
   _throwGrenade(grenadeId) {
+    if (this._chaosEffects.forcedWeapon) return;
     const cfg = GRENADES[grenadeId];
     const local = this.localPlayer;
     if (!cfg || !local?.alive) return;
@@ -2381,6 +2591,7 @@ export class Game {
   }
 
   _handleIncomingGrenadeThrow(peerId, msg) {
+    if (this._chaosEffects.forcedWeapon) return;
     const shooterId = this.isHost ? peerId : msg.shooterId;
     const cfg = GRENADES[msg.grenadeType];
     if (!cfg) return;
@@ -2388,7 +2599,7 @@ export class Game {
       const shooter = this.players.get(shooterId);
       if (!shooter?.alive) return;
       if (this.isHost) {
-        const now = performance.now();
+        const now = this._gameTimeMs;
         if (now < (shooter.nextMolotovAt ?? 0)) return;
         shooter.nextMolotovAt = now + cfg.cooldown * 1000;
       }
@@ -2867,7 +3078,7 @@ export class Game {
     if (!attacker || !attacker.alive) return;
 
     const cfg = WEAPONS[msg.weaponId];
-    if (!cfg?.melee) return;
+    if (!cfg?.melee || !this._allowsChaosWeapon(cfg.id)) return;
 
     attacker.spawnProtectionTimer = 0;
     attacker.triggerMeleeSwing(cfg.swingType, Boolean(msg.isSkill));

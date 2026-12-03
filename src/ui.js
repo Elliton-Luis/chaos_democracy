@@ -2,6 +2,7 @@
 // Inclui cache de valores para evitar atualizações redundantes de DOM.
 
 import { COSMETICS, DEFAULT_APPEARANCE, MAPS, PLAYABLE_MAP_IDS, SKINS, WEAPONS, WEAPON_CATEGORIES } from './config.js';
+import { ACCUMULATE_RULE, CHAOS_RULES } from './rule_vote.js';
 import { createCosmeticIconDataURL, createMapPreviewDataURL, createWeaponIconDataURL, createWeaponSpriteDataURL } from './textures.js';
 
 const PROFILE_KEY = 'arena97_profile_v1';
@@ -108,6 +109,15 @@ export class UI {
       mapVoteGrid: document.getElementById('map-vote-grid'),
       mapVoteTimer: document.getElementById('map-vote-timer'),
       mapVoteStatus: document.getElementById('map-vote-status'),
+      ruleVoteOverlay: document.getElementById('rule-vote-overlay'),
+      ruleVoteGrid: document.getElementById('rule-vote-grid'),
+      ruleVoteTimer: document.getElementById('rule-vote-timer'),
+      ruleVoteStatus: document.getElementById('rule-vote-status'),
+      hudRuleState: document.getElementById('hud-rule-state'),
+      hudRuleActive: document.getElementById('hud-rule-active'),
+      hudRuleResult: document.getElementById('hud-rule-result'),
+      hudRuleTimer: document.getElementById('hud-rule-timer'),
+      btnPauseRuleVote: document.getElementById('btn-pause-rule-vote'),
       btnCloseMapVote: document.getElementById('btn-close-map-vote'),
       btnVoteLeave: document.getElementById('btn-vote-leave'),
 
@@ -453,6 +463,8 @@ export class UI {
     onOpenMapVote,
     onCloseMapVote,
     onCastMapVote,
+    onRequestRuleVote,
+    onCastRuleVote,
   }) {
     this._onCustomizeToggle = onCustomizeToggle;
     this._onAppearanceChange = onAppearanceChange;
@@ -524,6 +536,11 @@ export class UI {
     this.el.btnPauseArsenal?.addEventListener('click', () => onOpenArsenal && onOpenArsenal());
     this.el.btnCloseArsenal?.addEventListener('click', () => onCloseArsenal && onCloseArsenal());
     this.el.btnPauseMapVote?.addEventListener('click', () => onOpenMapVote && onOpenMapVote());
+    this.el.btnPauseRuleVote.addEventListener('click', () => onRequestRuleVote?.());
+    this.el.ruleVoteGrid.addEventListener('click', (e) => {
+      const card = e.target.closest('[data-rule-slot]');
+      if (card) onCastRuleVote?.(Number(card.dataset.ruleSlot));
+    });
     this.el.btnCloseMapVote?.addEventListener('click', () => onCloseMapVote && onCloseMapVote());
     this.el.mapVoteGrid?.addEventListener('click', (e) => {
       const card = e.target.closest('[data-vote-map]');
@@ -728,6 +745,11 @@ export class UI {
     if (this.el.hubTimer) {
       this.el.hubTimer.textContent = unlimited ? 'LIVRE' : `${Math.max(0, remainingSec).toFixed(1)}s`;
     }
+  }
+
+  setChaosWeaponRestriction(active) {
+    this.el.weaponSlots.classList.toggle('hidden', active);
+    document.getElementById('hud-util-slots').classList.toggle('hidden', active);
   }
 
   setActiveWeapon(weaponConfig) {
@@ -1034,6 +1056,55 @@ export class UI {
         item.slot.classList.toggle('ready', ready);
       }
     }
+  }
+
+  setRuleVoteState(state, localId) {
+    const open = Boolean(state?.options.length);
+    this.el.ruleVoteOverlay.classList.toggle('hidden', !open);
+    this.el.hudRuleState.classList.toggle('hidden', !state);
+    this._ruleVoteClockKey = null;
+    if (!state) return;
+
+    const names = state.activeRules.map((id) => CHAOS_RULES[id].name);
+    this.el.hudRuleActive.textContent = [state.accumulating ? 'Acúmulo ativo' : '', names.join(' + ')].filter(Boolean).join(' · ') || 'Sem regra de caos';
+    const result = state.result;
+    this.el.hudRuleResult.textContent = result
+      ? result.winner
+        ? `${result.tie ? 'Desempate por sorteio' : 'Vencedora'}: ${result.winner === ACCUMULATE_RULE ? 'Acumular regras' : CHAOS_RULES[result.winner].name}`
+        : 'Sem votos · Regras mantidas'
+      : '';
+    if (!open) return;
+
+    const votes = new Map(state.votes);
+    const picked = votes.get(localId);
+    const counts = new Map(state.options.map((id) => [id, 0]));
+    for (const id of votes.values()) counts.set(id, counts.get(id) + 1);
+    this.el.ruleVoteStatus.textContent = `${votes.size}/${state.eligibleCount} votaram${picked ? ' · Seu voto foi registrado' : ' · Um voto por jogador'}`;
+    this.el.ruleVoteGrid.replaceChildren(...state.options.map((id, index) => {
+      const rule = CHAOS_RULES[id];
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'rule-vote-card';
+      button.classList.toggle('selected', id === picked);
+      button.dataset.ruleSlot = index;
+      button.disabled = Boolean(picked);
+      const title = document.createElement('strong');
+      title.textContent = `${index + 1}. ${rule.name}`;
+      const description = document.createElement('span');
+      description.textContent = rule.description;
+      const votesLabel = document.createElement('small');
+      votesLabel.textContent = `${counts.get(id)} voto(s)${state.activeRules.includes(id) ? ' · Já ativa' : ''}`;
+      button.append(title, description, votesLabel);
+      return button;
+    }));
+  }
+
+  updateRuleVoteClock(remainingMs) {
+    const seconds = Math.ceil(remainingMs / 1000);
+    if (this._ruleVoteClockKey === seconds) return;
+    this._ruleVoteClockKey = seconds;
+    this.el.ruleVoteTimer.textContent = `${seconds}s`;
+    this.el.hudRuleTimer.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   }
 
   setPaused(paused) {

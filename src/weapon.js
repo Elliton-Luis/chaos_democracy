@@ -16,6 +16,7 @@ const _worldNormal = new THREE.Vector3();
 export class Weapon {
   constructor(weaponConfig) {
     this.ammoByWeapon = new Map();
+    this.infiniteAmmo = false;
     this.setWeapon(weaponConfig, true);
   }
 
@@ -72,13 +73,25 @@ export class Weapon {
   }
 
   startReload() {
-    if (this.config.melee) return false;
+    if (this.config.melee || this.infiniteAmmo) return false;
     if (this.reloading || this.ammo >= this.config.magSize) {
       return false;
     }
     this.reloading = true;
     this.reloadTimer = this.config.reloadTime;
     return true;
+  }
+
+  setInfiniteAmmo(active) {
+    this.infiniteAmmo = active;
+    if (active) {
+      this.reloading = false;
+      this.reloadTimer = 0;
+    }
+  }
+
+  get hudAmmo() {
+    return this.infiniteAmmo ? '∞' : this.ammo;
   }
 
   tryFire(triggerHeld) {
@@ -89,7 +102,7 @@ export class Weapon {
     if (!this.config.automatic && !justPressed) return { fired: false };
     if (this.reloading || this.fireCooldown > 0) return { fired: false };
 
-    if (this.config.melee) {
+    if (this.config.melee || this.infiniteAmmo) {
       this.fireCooldown = this.fireInterval;
       return { fired: true, autoReload: false };
     }

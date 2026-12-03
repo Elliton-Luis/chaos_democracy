@@ -114,7 +114,8 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
   // Integração horizontal + colisão cilindro vs AABB (com step-up automático em degraus <= 0.42m)
   state.x += state.vx * dt;
   state.z += state.vz * dt;
-  resolveHorizontalCollisions(state, radius, height, colliders);
+  const touchingWall = resolveHorizontalCollisions(state, radius, height, colliders, surfaceOpts?.stickyWalls);
+  if (touchingWall && !state.grounded) state.vy = Math.max(state.vy, -0.4);
 
   // Integração vertical + colisão chão, topo de blocos e rampas inclinadas
   const wasGrounded = state.grounded;
@@ -137,9 +138,10 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
 
 const MAX_STEP_HEIGHT = 0.42;
 
-function resolveHorizontalCollisions(state, radius, height, colliders) {
+function resolveHorizontalCollisions(state, radius, height, colliders, stickyWalls) {
   const playerBottom = state.y;
   const playerTop = state.y + height;
+  let touchingWall = false;
 
   for (const box of colliders) {
     // Ignora se não há sobreposição vertical
@@ -152,6 +154,7 @@ function resolveHorizontalCollisions(state, radius, height, colliders) {
     const dx = state.x - closestX;
     const dz = state.z - closestZ;
     const distSq = dx * dx + dz * dz;
+    if (stickyWalls && box.maxY - state.y > MAX_STEP_HEIGHT && distSq <= (radius + 0.04) ** 2) touchingWall = true;
 
     if (distSq < radius * radius) {
       // Step-up automático para escadas e degraus baixos (<= 0.42m)
@@ -199,6 +202,7 @@ function resolveHorizontalCollisions(state, radius, height, colliders) {
       }
     }
   }
+  return touchingWall;
 }
 
 function resolveVerticalCollisions(state, prevY, radius, height, colliders, ramps, arenaHalfSize) {

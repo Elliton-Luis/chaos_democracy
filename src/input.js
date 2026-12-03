@@ -20,6 +20,9 @@ export class InputManager {
     this.onScopeToggle = null;
     this.onArsenalTogglePressed = null;
     this.onMapVoteTogglePressed = null;
+    this.onRequestRuleVote = null;
+    this.onCastRuleVote = null;
+    this.ruleVoteOpen = false;
     this.onGrenadePressed = null;
     this._lastWheelTime = 0;
     this.crouchToggled = false;
@@ -36,6 +39,14 @@ export class InputManager {
       }
 
       if (!this.active) return;
+
+      if (this.ruleVoteOpen) {
+        if (/^Digit[1-4]$/.test(e.code)) {
+          e.preventDefault();
+          if (!e.repeat) this.onCastRuleVote?.(Number(e.code.at(-1)) - 1);
+        }
+        return;
+      }
 
       if (e.code === 'Tab') {
         e.preventDefault();
@@ -58,6 +69,10 @@ export class InputManager {
 
       if (e.code === 'KeyV' && !e.repeat && this.onMapVoteTogglePressed) {
         this.onMapVoteTogglePressed();
+      }
+      if (e.code === 'KeyT' && !e.repeat) {
+        this.onRequestRuleVote?.();
+        return;
       }
 
       // Z alterna agachamento (toggle); correr com Shift desativa o agachamento
@@ -102,7 +117,7 @@ export class InputManager {
     });
 
     window.addEventListener('mousedown', (e) => {
-      if (!this.active || !this.isLocked) return;
+      if (!this.active || !this.isLocked || this.ruleVoteOpen) return;
       if (e.button === 0) this.mouseDown = true;
       if (e.button === 2 && this.onScopeToggle) this.onScopeToggle();
     });
@@ -112,7 +127,7 @@ export class InputManager {
     });
 
     window.addEventListener('wheel', (e) => {
-      if (!this.active || !this.isLocked || !this.onWeaponScroll) return;
+      if (!this.active || !this.isLocked || this.ruleVoteOpen || !this.onWeaponScroll) return;
       if (Math.abs(e.deltaY) < 4) return;
       const now = performance.now();
       if (now - this._lastWheelTime < 85) return;
@@ -125,7 +140,7 @@ export class InputManager {
     });
 
     window.addEventListener('mousemove', (e) => {
-      if (!this.active || !this.isLocked) return;
+      if (!this.active || !this.isLocked || this.ruleVoteOpen) return;
       this.lookDeltaX += e.movementX || 0;
       this.lookDeltaY += e.movementY || 0;
     });
@@ -155,13 +170,23 @@ export class InputManager {
     }
   }
 
+  setRuleVoteOpen(open) {
+    this.ruleVoteOpen = open;
+    if (open) {
+      this.keys.clear();
+      this.mouseDown = false;
+      this.consumeLookDelta();
+      this.onScoreboardToggle?.(false);
+    }
+  }
+
   resetCrouch() {
     this.crouchToggled = false;
   }
 
   requestPointerLock() {
     if (this.domElement.requestPointerLock) {
-      this.domElement.requestPointerLock();
+      this.domElement.requestPointerLock()?.catch(() => this.onLockChange?.(false));
     }
   }
 

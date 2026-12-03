@@ -191,6 +191,8 @@ export class World {
     const floorGeo = new THREE.PlaneGeometry(size, size);
     const floorMat = this.materials[this.mapData.floorMat] || this.materials.floor;
     const floor = new THREE.Mesh(floorGeo, floorMat);
+    this.floor = floor;
+    this.baseFloorMaterial = floorMat;
     floor.rotation.x = -Math.PI / 2;
     this._freezeStatic(floor);
     this.group.add(floor);
@@ -533,6 +535,10 @@ export class World {
 
   getColliders() {
     return this.colliders;
+  }
+
+  setChaosIce(active) {
+    this.floor.material = active ? this.materials.ice : this.baseFloorMaterial;
   }
 
   getRamps() {

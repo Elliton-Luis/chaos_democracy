@@ -30,6 +30,9 @@ export const MSG = {
   MAP_VOTE_CAST: 'map_vote_cast',
   MAP_VOTE_STATE: 'map_vote_state',
   MAP_CHANGE: 'map_change',
+  RULE_VOTE_REQUEST: 'rule_vote_request',
+  RULE_VOTE_CAST: 'rule_vote_cast',
+  RULE_VOTE_STATE: 'rule_vote_state',
   PING: 'ping',
   PONG: 'pong',
 };

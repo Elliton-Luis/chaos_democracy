@@ -197,6 +197,20 @@
     </div>
   </div>
 
+  <div id="rule-vote-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="rule-vote-title">
+    <div class="panel rule-vote-panel">
+      <div class="hub-header">
+        <div>
+          <h2 id="rule-vote-title">VOTAÇÃO DE CAOS</h2>
+          <p class="subtitle">Partida congelada · Vote com 1–4 ou solte o mouse com Esc e clique.</p>
+        </div>
+        <div class="hub-timer" id="rule-vote-timer">20s</div>
+      </div>
+      <div id="rule-vote-grid" class="rule-vote-grid"></div>
+      <p id="rule-vote-status" class="status-text" aria-live="polite"></p>
+    </div>
+  </div>
+
   <!-- Modal de Configurações -->
   <div id="settings-overlay" class="overlay hidden">
     <div class="panel panel-compact">
@@ -284,6 +298,11 @@
       <div id="hud-net-status" class="net-status">Aguardando adversário...</div>
       <div id="hud-spawn-shield" class="shield-badge hidden">ESCUDO DE PROTEÇÃO · 10.0s</div>
       <div id="hud-loadout-hint" class="loadout-hint hidden">Pressione [M] para escolher armas (10.0s)</div>
+      <div id="hud-rule-state" class="rule-hud hidden">
+        <strong id="hud-rule-active"></strong>
+        <span id="hud-rule-result"></span>
+        <span>[T] Chamar votação · Próxima em <b id="hud-rule-timer">3:00</b></span>
+      </div>
     </div>
 
     <div class="hud-top-center" id="hud-online-bar">
@@ -312,7 +331,7 @@
       </div>
     </div>
 
-    <div class="hud-bottom-center">
+    <div id="hud-util-slots" class="hud-bottom-center">
       <div class="util-slot ready" id="util-frag">
         <span>[G] GRANADA</span>
         <strong id="util-frag-cd">PRONTA</strong>
@@ -410,6 +429,7 @@
       <button id="btn-resume" class="btn btn-primary">Voltar ao Jogo</button>
       <button id="btn-pause-arsenal" class="btn btn-secondary">Hub de Armas (M)</button>
       <button id="btn-pause-map-vote" class="btn btn-secondary">Votar Mapa (V)</button>
+      <button id="btn-pause-rule-vote" class="btn btn-secondary">Chamar Votação de Regras (T)</button>
       <button id="btn-pause-settings" class="btn btn-secondary">Configurações</button>
       <button id="btn-toggle-music" class="btn btn-secondary">Música: Ligada (N)</button>
       <button id="btn-copy-link" class="btn btn-secondary">Copiar Link de Convite</button>

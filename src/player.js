@@ -958,8 +958,9 @@ export class Player {
 
   syncVisuals() {
     if (!this.meshGroup) return;
+    if (this.chaosInvisible) this.meshGroup.visible = false;
     if (this.ragdoll?.active) return;
-    this.meshGroup.visible = this.alive;
+    this.meshGroup.visible = this.alive && !this.chaosInvisible;
     this.meshGroup.position.set(this.x, this.y + (this._runBounce || 0), this.z);
     this.meshGroup.rotation.y = this.yaw;
     const sqY = this._squashY ?? (this.crouching ? 0.72 : 1.0);
