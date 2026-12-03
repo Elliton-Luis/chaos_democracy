@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { MAPS, PLAYER, WEAPONS, WEAPON_CATEGORIES, WEAPON_LIST } from '../src/config.js';
+import { MAPS, PLAYABLE_MAP_IDS, PLAYER, WEAPONS, WEAPON_CATEGORIES, WEAPON_LIST } from '../src/config.js';
+import { addFlagTower, FlagRound, normalizeMatchObjective, rankMatchPlayers } from '../src/flag_mode.js';
 import { ODD_WEAPONS } from '../src/odd_weapons.js';
 import { ODD_WEAPON_ART } from '../src/odd_weapon_art.js';
 import { Weapon } from '../src/weapon.js';
@@ -17,6 +18,49 @@ import { CompanyEncounter, CRYSTAL_BOSS_HEALTH, CRYSTAL_BOSS_ID, GHOST_ID } from
 import { StateInterpolator } from '../src/network/sync.js';
 import { Game } from '../src/game.js';
 import { EXTRA_CHAOS_RULES, adjustChaosMovement, modifyChaosDamage } from '../src/extra_chaos.js';
+
+test('Rei da Torre tem uma rota de subida acessível em cada arena', () => {
+  assert.equal(normalizeMatchObjective('chaos', 'ctf'), 'ctf');
+  assert.equal(normalizeMatchObjective('democracy', 'ctf'), 'ctf');
+  assert.equal(normalizeMatchObjective('normal', 'ctf'), 'deathmatch');
+  for (const id of PLAYABLE_MAP_IDS) {
+    const map = addFlagTower(MAPS[id]);
+    const { x, y, z } = map.flagTower;
+    const body = { x, y: 0, z: z - 10.45, yaw: Math.PI, grounded: true, vx: 0, vy: 0, vz: 0 };
+    const colliders = buildCollidersFromMap(map);
+    for (let i = 0; i < 180 && body.z < z - 0.5; i++) {
+      stepPlayerPhysics(body, { moveX: 0, moveZ: 1 }, colliders, 1 / 60, PLAYER, map.ramps);
+    }
+    assert.ok(Math.abs(body.y - y) < 0.15 && Math.abs(body.z - z) < 1, id);
+  }
+});
+
+test('posse da bandeira pontua por segundo, a queda interrompe a posse e a bandeira retorna', () => {
+  const flag = new FlagRound({ x: 0, y: 4.7, z: 0 });
+  const a = { id: 'a', alive: true, x: 0, y: 0, z: 0 };
+  const b = { id: 'b', alive: true, x: 10, y: 0, z: 0 };
+  const players = new Map([[a.id, a], [b.id, b]]);
+  const ground = ({ x, z }) => ({ x, y: 0, z });
+  assert.equal(flag.step(players, 0, ground), false);
+  a.y = 4.7;
+  assert.equal(flag.step(players, 100, ground), true);
+  assert.equal(flag.step(players, 1099, ground), false);
+  flag.step(players, 2100, ground);
+  assert.equal(flag.scores.get('a'), 2);
+  assert.equal(flag.drop(a, 2200, ground), true);
+  a.alive = false;
+  b.x = 0;
+  assert.equal(flag.step(players, 2400, ground), true);
+  assert.equal(flag.carrierId, 'b');
+  flag.drop(b, 2600, ground);
+  b.alive = false;
+  assert.equal(flag.step(players, 12599, ground), false);
+  assert.equal(flag.step(players, 12600, ground), true);
+  assert.deepEqual(flag.snapshot().position, flag.home);
+  const entries = [{ id: 'a', flagPoints: 2, kills: 0 }, { id: 'b', flagPoints: 0, kills: 5 }];
+  assert.equal(rankMatchPlayers(entries, 'ctf')[0].id, 'a');
+  assert.equal(rankMatchPlayers(entries, 'deathmatch')[0].id, 'b');
+});
 
 test('as plataformas dos dois percursos podem ser alcançadas com saltos normais', () => {
   const colliders = buildCollidersFromMap(MAPS.shooting_range);

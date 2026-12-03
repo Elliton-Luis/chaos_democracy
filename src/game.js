@@ -8,6 +8,7 @@ import { World } from './world.js';
 import { Player } from './player.js';
 import { PracticeBot } from './practice_bot.js';
 import { PracticeChallenges } from './practice_challenges.js';
+import { addFlagTower, FlagRound, normalizeMatchObjective, rankMatchPlayers } from './flag_mode.js';
 import { adjustChaosMovement, modifyChaosDamage } from './extra_chaos.js';
 import { Weapon } from './weapon.js';
 import { HUNTER_ID, HUNTER_NAME } from './hunter.js';
@@ -25,7 +26,7 @@ const INFINITE_THROW_INTERVAL = 0.35;
 
 const EVENTS_DURING_RULE_VOTE = new Set([
   MSG.HELLO, MSG.WELCOME, MSG.PLAYER_JOINED, MSG.PLAYER_LEFT,
-  MSG.RULE_VOTE_REQUEST, MSG.RULE_VOTE_CAST, MSG.RULE_VOTE_STATE, MSG.PING, MSG.PONG,
+  MSG.RULE_VOTE_REQUEST, MSG.RULE_VOTE_CAST, MSG.RULE_VOTE_STATE, MSG.FLAG_STATE, MSG.PING, MSG.PONG,
 ]);
 
 const SETTINGS_KEY = 'arena97_settings_v1';
@@ -83,6 +84,7 @@ export class Game {
     this._pendingWeaponChoice = null;
     this._weaponRequestSeq = 0;
     this._roomMode = 'democracy';
+    this._matchObjective = 'deathmatch';
     this._chaosIntervalSeconds = DEFAULT_CHAOS_INTERVAL_SECONDS;
     this._bannedWeapons = new Set();
     this.weapon = new Weapon(WEAPONS[MATCH.DEFAULT_LOADOUT.primary]);
@@ -536,8 +538,10 @@ export class Game {
   }
 
   _loadMap(mapId) {
-    const nextMap = MAPS[mapId] || MAPS[MATCH.DEFAULT_MAP];
-    if (this.mapData?.id === nextMap.id) return;
+    const baseMap = MAPS[mapId] || MAPS[MATCH.DEFAULT_MAP];
+    const withFlag = this._matchObjective === 'ctf' && baseMap.id !== 'shooting_range';
+    if (this.mapData?.id === baseMap.id && Boolean(this.mapData.flagTower) === withFlag) return;
+    const nextMap = withFlag ? addFlagTower(baseMap) : baseMap;
     if (this.world) {
       this.world.dispose();
     }
@@ -554,6 +558,7 @@ export class Game {
     this.isHost = true;
     this._isTestMode = true;
     this._roomMode = 'normal';
+    this._matchObjective = 'deathmatch';
     this._loadMap('shooting_range');
     this._enterMatch({
       localId: 'local-tester',
@@ -591,7 +596,7 @@ export class Game {
     }
   }
 
-  async _createRoom({ name, skinId, appearance, weaponId, mode, matchMinutes, chaosIntervalSeconds }) {
+  async _createRoom({ name, skinId, appearance, weaponId, mode, matchMinutes, chaosIntervalSeconds, objective }) {
     this._setCustomizePreview(false);
     this._isTestMode = false;
     this._chaosIntervalSeconds = normalizeChaosIntervalSeconds(chaosIntervalSeconds);
@@ -603,6 +608,7 @@ export class Game {
       const { roomCode, peerId, mode: roomMode } = await this.net.createRoom(mode);
       this.isHost = true;
       this._roomMode = roomMode;
+      this._matchObjective = normalizeMatchObjective(roomMode, objective);
       this._hostId = peerId;
       this._roomCode = roomCode;
       this._nextSpawnSlot = 1;
@@ -627,7 +633,7 @@ export class Game {
         spawnIndex: 0,
       });
       this.ui.setMenuBusy(false, '');
-      this.ui.showLobby(roomCode, true, this._roomMode, this._matchDurationMin);
+      this.ui.showLobby(roomCode, true, this._roomMode, this._matchDurationMin, this._matchObjective);
       this.ui.updateLobbyPlayers(this._lobbyPlayers.values(), peerId, this._hostId);
     } catch (err) {
       this.ui.setMenuBusy(false, `Não foi possível criar sala: ${err.message || err.type}`, true);
@@ -646,6 +652,7 @@ export class Game {
       const { roomCode, peerId, mode } = await this.net.joinRoom(code);
       this.isHost = false;
       this._roomMode = mode;
+      this._matchObjective = 'deathmatch';
       this._roomCode = roomCode;
       this._lobbyPhase = 'waiting';
       this._lobbyPlayers.clear();
@@ -688,6 +695,7 @@ export class Game {
     if (!this.isHost || !this._lobbyPhase) return;
     const payload = {
       type: MSG.LOBBY_STATE,
+      objective: this._matchObjective,
       hostId: this._hostId,
       phase: this._lobbyPhase,
       matchMinutes: this._matchDurationMin,
@@ -779,8 +787,6 @@ export class Game {
     this._lobbyPlayers = new Map();
     this._hostId = null;
     this._roomCode = '';
-    this._matchDurationMin = 5;
-    this._matchRemainingSec = 300;
     this._matchEnded = false;
     this._localPendingInfo = null;
     this._previewPlayer = null;
@@ -827,7 +833,8 @@ export class Game {
     this._syncCamera(true);
 
     this.ui.setMenuBusy(false, '');
-    this.ui.showGame(roomCode, chosenWeapon, this._roomMode, this._isTestMode);
+    this.ui.showGame(roomCode, chosenWeapon, this._roomMode, this._isTestMode, this._matchObjective);
+    this._resetFlagRound();
     this.ui.updateLoadoutDisplay(this.loadout, this.activeLoadoutSlot);
     this._updateWeaponSwitchHud();
     this.ui.updateHealth(local.health, PLAYER.MAX_HEALTH);
@@ -1010,6 +1017,7 @@ export class Game {
       const playersList = [...this._lobbyPlayers.values()];
       const startMsg = {
         type: MSG.MATCH_START,
+        objective: this._matchObjective,
         mapId: targetMapId,
         wasRandom,
         matchMinutes: this._matchDurationMin,
@@ -1042,6 +1050,7 @@ export class Game {
     this._setMapVoteOpen(false);
 
     this._loadMap(mapId);
+    this._resetFlagRound();
     this._pendingExplosions = [];
     this._flashBlind = 0;
     this._secretPortalCooldown = 0;
@@ -1149,7 +1158,7 @@ export class Game {
 
   _hostEndMatch() {
     if (!this.isHost || this._matchEnded) return;
-    const rankings = [...this.players.values()]
+    const entries = [...this.players.values()]
       .filter((p) => !p.isDummy)
       .map((p) => ({
         id: p.id,
@@ -1157,12 +1166,37 @@ export class Game {
         kills: p.kills || 0,
         deaths: p.deaths || 0,
         damageDealt: Math.round(p.damageDealt || 0),
-      }))
-      .sort((a, b) => b.kills - a.kills || b.damageDealt - a.damageDealt || a.deaths - b.deaths);
+        flagPoints: this.flagRound?.scores.get(p.id) ?? 0,
+      }));
+    const rankings = rankMatchPlayers(entries, this._matchObjective);
 
     const msg = { type: MSG.MATCH_END, rankings };
     this._applyMatchEnd(rankings);
     this.net.broadcastEvent(msg);
+  }
+
+  _resetFlagRound() {
+    this.flagRound = this.mapData.flagTower && this.isHost ? new FlagRound(this.mapData.flagTower) : null;
+    this.flagState = this.mapData.flagTower ? { carrierId: null, position: this.mapData.flagTower, dropped: false, scores: [] } : null;
+    this._updateFlagDisplay();
+  }
+
+  _publishFlag() {
+    this.flagState = this.flagRound.snapshot();
+    this.net.broadcastEvent({ type: MSG.FLAG_STATE, mapId: this.mapData.id, state: this.flagState });
+    this._updateFlagDisplay();
+    this._refreshScoreboard();
+  }
+
+  _updateFlagDisplay() {
+    const state = this.flagState;
+    const carrier = state?.carrierId ? this.players.get(state.carrierId) : null;
+    this.world.setFlagPose(state, carrier, this.localPlayer?.id, this._gameTimeMs);
+    this.ui.updateFlagHud(state, carrier, this.localPlayer?.id);
+  }
+
+  _dropFlag(player) {
+    if (this.flagRound?.drop(player, this._gameTimeMs, (p) => this.world.getGroundBelow(p))) this._publishFlag();
   }
 
   _applyMatchEnd(rankings) {
@@ -1178,7 +1212,7 @@ export class Game {
     this.ui.updateMatchTimer(0, true);
     this.input.setActive(false);
     if (document.pointerLockElement) document.exitPointerLock();
-    this.ui.showMatchEnd(rankings, this.localPlayer?.id, this.isHost);
+    this.ui.showMatchEnd(rankings, this.localPlayer?.id, this.isHost, this._matchObjective);
   }
 
   _hostRematchToMapVote() {
@@ -1211,6 +1245,8 @@ export class Game {
     this.ui.hideMatchEnd();
     this._resetRuleRound();
     this._isTestMode = false;
+    this._matchObjective = 'deathmatch';
+    this.flagRound = this.flagState = null;
     this._setScoped(false);
     this._arsenalOpen = false;
     this._mapVoteOpen = false;
@@ -1566,6 +1602,7 @@ export class Game {
 
     const p = this.players.get(peerId);
     if (p) {
+      if (this.isHost) this._dropFlag(p);
       this.ui.addPlayerPresenceCard(p.name, false, p.appearance);
       if (p.meshGroup) this.scene.remove(p.meshGroup);
       this.players.delete(peerId);
@@ -1668,6 +1705,8 @@ export class Game {
 
         this.net.sendEvent(peerId, {
           type: MSG.WELCOME,
+          objective: this._matchObjective,
+          flag: this.flagState,
           mapId: this.mapData.id,
           yourSpawnIndex: spawnIndex,
           matchMinutes: this._matchDurationMin,
@@ -1705,6 +1744,7 @@ export class Game {
 
       case MSG.LOBBY_STATE: {
         if (this.isHost) return;
+        this._matchObjective = normalizeMatchObjective(this._roomMode, msg.objective);
         this._hostId = msg.hostId;
         this._lobbyPhase = msg.phase || 'waiting';
         if (msg.matchMinutes != null) {
@@ -1718,7 +1758,7 @@ export class Game {
           }
         }
         if (this._lobbyPhase === 'waiting') {
-          this.ui.showLobby(this._roomCode, false, this._roomMode, this._matchDurationMin);
+          this.ui.showLobby(this._roomCode, false, this._roomMode, this._matchDurationMin, this._matchObjective);
           this.ui.updateLobbyPlayers(this._lobbyPlayers.values(), this._localPendingInfo?.localId, this._hostId);
         } else if (this._lobbyPhase === 'voting') {
           this.ui.hideLobby();
@@ -1751,6 +1791,7 @@ export class Game {
 
       case MSG.MATCH_START: {
         if (this.isHost) return;
+        this._matchObjective = normalizeMatchObjective(this._roomMode, msg.objective);
         this._startMatchFromLobby(msg.mapId, Boolean(msg.wasRandom), msg.players, msg.matchMinutes);
         break;
       }
@@ -1761,8 +1802,18 @@ export class Game {
         break;
       }
 
+      case MSG.FLAG_STATE: {
+        if (!this.isHost && this.mapData.flagTower && msg.mapId === this.mapData.id) {
+          this.flagState = msg.state;
+          this._updateFlagDisplay();
+          this._refreshScoreboard();
+        }
+        break;
+      }
+
       case MSG.WELCOME: {
         if (this.isHost) return;
+        this._matchObjective = normalizeMatchObjective(this._roomMode, msg.objective);
         if (msg.matchMinutes != null) {
           this._matchDurationMin = Math.max(1, Math.min(60, Math.round(Number(msg.matchMinutes) || 5)));
         }
@@ -1803,6 +1854,8 @@ export class Game {
         if (msg.ruleVote && this._roomMode !== 'normal') this._applyRuleVoteState(msg.ruleVote);
         if (msg.hunterPose) this.world.hunter?.receive(msg.hunterPose);
         if (msg.companyPose) this.world.company?.receive(msg.companyPose);
+        if (this.mapData.flagTower && msg.flag) this.flagState = msg.flag;
+        this._updateFlagDisplay();
         this._refreshScoreboard();
         break;
       }
@@ -2672,6 +2725,7 @@ export class Game {
   }
 
   _hostKillPlayer(victim, attacker, details) {
+    this._dropFlag(victim);
     if (attacker && attacker !== victim) {
       attacker.kills += 1;
       attacker.killStreak = (attacker.killStreak || 0) + 1;
@@ -2890,7 +2944,7 @@ export class Game {
   }
 
   _refreshScoreboard() {
-    this.ui.updateScoreboard(this.players.values(), this.localPlayer?.id);
+    this.ui.updateScoreboard(this.players.values(), this.localPlayer?.id, this.flagState?.scores);
   }
 
   // ---- Loop Principal (Render na taxa do monitor, Simulação a 60 Hz, Rede a 30 Hz) ----
@@ -2929,6 +2983,7 @@ export class Game {
 
         if (!this._ruleVoteOpen) {
           this._updateRemotePlayers(now, frameDt);
+          if (this.flagState) this._updateFlagDisplay();
           this.world.updateConfettiMarkers(this.players, this._gameTimeMs, this._chaosEffects.traceShooter, this.localPlayer?.id);
           this._cameraKick = Math.max(0, this._cameraKick - frameDt * 0.28);
           this._screenShake = Math.max(0, this._screenShake - frameDt * 2.4);
@@ -3307,6 +3362,9 @@ export class Game {
       }
     }
 
+    if (this.isHost && this.flagRound?.step(this.players, this._gameTimeMs, (p) => this.world.getGroundBelow(p))) {
+      this._publishFlag();
+    }
     if (this.isHost && this.world.hunter) {
       const victim = this.world.hunter.step(dt, this.players, this.mapData.size / 2 - 0.6, this.world.getColliders(), this.world.getRamps());
       if (victim) this._hostKillPlayer(victim, null, { cause: 'hunter', weaponName: 'Toque do Caçador' });

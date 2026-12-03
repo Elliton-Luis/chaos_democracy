@@ -39,6 +39,8 @@ A vida começa a se regenerar após 4 segundos sem tomar dano. O Lançador de Ve
 
 Escolha **FPS**, **Democracia** ou **Caos** antes de criar uma sala. Salas **Democracia** (`D-…`) votam nas regras. Salas **Caos** (`C-…`) recebem regras aleatórias anunciadas no HUD, com intervalo em segundos configurado no menu pelo host (60 s por padrão). Salas **FPS** (`N-…`) seguem direto no combate após a escolha do mapa. O código de entrada determina o modo da sala.
 
+Em **Democracia** e **Caos**, o host pode escolher **Mata-mata** ou **CTF — Rei da Torre**. No CTF, pegue a bandeira no topo da torre e ganhe um ponto por segundo de posse. O portador é revelado periodicamente; na morte, a bandeira cai. Se ficar dez segundos sem dono, ela volta ao topo. Pontos de bandeira decidem a partida, e eliminações são o primeiro desempate.
+
 O **Mapa de Teste** é um estande livre com alvos fixos e três bots que patrulham em ritmos diferentes, mudam de direção e pulam. Use **T** para ligar ou desligar regras diretamente, inclusive todas de uma vez, e **M** para trocar de arma a qualquer momento.
 
 - **Arsenal (`M`):** experimente as categorias Secundária e Corpo a Corpo. A Placa PARE vira escudo com o botão direito, o Estilingue atira em arco e pistolas de utilidade podem criar fumaça, curar ou empurrar.

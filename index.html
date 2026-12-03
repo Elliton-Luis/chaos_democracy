@@ -89,6 +89,13 @@
               <span class="duration-unit">s</span>
             </div>
           </div>
+          <div id="match-objective-field" class="duration-bar">
+            <label for="match-objective">Objetivo</label>
+            <select id="match-objective">
+              <option value="deathmatch">Mata-mata</option>
+              <option value="ctf">CTF — Rei da Torre</option>
+            </select>
+          </div>
 
           <button id="btn-create" class="btn btn-primary btn-play-main">▶ Criar Sala (Host)</button>
 
@@ -358,6 +365,7 @@
         <button id="btn-copy-code" class="btn-mini" title="Copiar código">COPIAR</button>
       </div>
       <div id="hud-net-status" class="net-status">Aguardando adversário...</div>
+      <div id="hud-flag-state" class="shield-badge hidden"></div>
       <div id="hud-spawn-shield" class="shield-badge hidden">ESCUDO DE PROTEÇÃO · 10.0s</div>
       <div id="hud-glued" class="shield-badge hidden">COBERTO DE COLA</div>
       <div id="hud-overdrive" class="shield-badge hidden">TURBO FORÇADO</div>
@@ -531,6 +539,7 @@
           <tr>
             <th>#</th>
             <th>Jogador</th>
+            <th id="match-end-flag-column" class="hidden">Bandeira</th>
             <th>Kills</th>
             <th>Dano</th>
             <th>Mortes</th>
@@ -554,6 +563,7 @@
         <thead>
           <tr>
             <th>Jogador</th>
+            <th id="scoreboard-flag-column" class="hidden">Bandeira</th>
             <th>Kills</th>
             <th>Dano</th>
             <th>Mortes</th>

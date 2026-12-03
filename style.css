@@ -641,6 +641,15 @@ h2 {
   letter-spacing: 0.8px;
 }
 
+#match-objective {
+  max-width: 100%;
+  color: #f8fafc;
+  background: #172334;
+  border: 1px solid #475569;
+  border-radius: 6px;
+  padding: 5px 8px;
+}
+
 .mode-options {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

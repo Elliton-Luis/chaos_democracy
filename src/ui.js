@@ -5,6 +5,7 @@ import { COSMETICS, DEFAULT_APPEARANCE, MAPS, PLAYABLE_MAP_IDS, SKINS, WEAPONS, 
 import { ACCUMULATE_RULE, BAN_WEAPON, CHAOS_RULES, CHOOSE_RULE, normalizeChaosIntervalSeconds, REMOVE_RULE } from './rule_vote.js';
 import { ROOM_MODES } from './network/protocol.js';
 import { PRACTICE_ACHIEVEMENTS } from './practice_challenges.js';
+import { rankMatchPlayers } from './flag_mode.js';
 import { createCosmeticIconDataURL, createMapPreviewDataURL, createWeaponIconDataURL, createWeaponSpriteDataURL } from './textures.js';
 
 const PROFILE_KEY = 'arena97_profile_v1';
@@ -69,6 +70,11 @@ export class UI {
       utilRecursion: document.getElementById('util-recursion'),
       utilRecursionCd: document.getElementById('util-recursion-cd'),
       hudRoomCode: document.getElementById('hud-room-code'),
+      objectiveField: document.getElementById('match-objective-field'),
+      objectiveInput: document.getElementById('match-objective'),
+      flagHud: document.getElementById('hud-flag-state'),
+      flagScoreColumn: document.getElementById('scoreboard-flag-column'),
+      flagFinalColumn: document.getElementById('match-end-flag-column'),
       practiceHud: document.getElementById('practice-hud'),
       practiceCount: document.getElementById('practice-count'),
       practiceCourseHint: document.getElementById('practice-course-hint'),
@@ -498,6 +504,7 @@ export class UI {
     this.el.playerName?.addEventListener('input', () => this._saveProfile());
     const updateChaosIntervalVisibility = () => {
       this.el.chaosIntervalField.classList.toggle('hidden', this.getRoomMode() !== 'chaos');
+      this.el.objectiveField.classList.toggle('hidden', this.getRoomMode() === 'normal');
     };
     for (const radio of this.el.menuScreen.querySelectorAll('input[name="room-mode"]')) {
       radio.addEventListener('change', updateChaosIntervalVisibility);
@@ -701,6 +708,7 @@ export class UI {
         appearance: { ...this.selectedAppearance },
         weaponId: this.selectedWeapon,
         mode: this.getRoomMode(),
+        objective: this.el.objectiveInput.value,
         matchMinutes: this.getMatchDurationMinutes(),
         chaosIntervalSeconds: this.getChaosIntervalSeconds(),
       });
@@ -913,10 +921,10 @@ export class UI {
     this._applyLowHealthVisuals(100, 100);
   }
 
-  showGame(roomCode, weaponConfig, mode = 'democracy', testMode = false) {
+  showGame(roomCode, weaponConfig, mode = 'democracy', testMode = false, objective = 'deathmatch') {
     this.setPracticeChallenges(null);
     this._currentRoomCode = roomCode;
-    this.el.hudRoomCode.textContent = `${roomCode} · ${testMode ? 'Modo livre' : ROOM_MODES[mode].label}`;
+    this.el.hudRoomCode.textContent = `${roomCode} · ${testMode ? 'Modo livre' : ROOM_MODES[mode].label}${objective === 'ctf' ? ' · CTF' : ''}`;
     this.el.pauseRoomCode.textContent = this.el.hudRoomCode.textContent;
     this.el.btnPauseRuleVote.classList.toggle('hidden', testMode || mode !== 'democracy');
     this.el.btnPauseRulesCatalog.textContent = testMode ? '📜 Configurar Regras (T)' : '📜 Todas as Regras';
@@ -1051,7 +1059,7 @@ export class UI {
     this.el.arsenalOverlay?.classList.toggle('hidden', !visible);
   }
 
-  showLobby(roomCode, isHost, mode = 'democracy', matchMinutes = null) {
+  showLobby(roomCode, isHost, mode = 'democracy', matchMinutes = null, objective = 'deathmatch') {
     this._currentRoomCode = roomCode;
     this.el.menuScreen.classList.add('hidden');
     this.el.customizeOverlay?.classList.add('hidden');
@@ -1061,7 +1069,7 @@ export class UI {
     this.el.deathOverlay.classList.add('hidden');
     this.el.mapVoteOverlay?.classList.add('hidden');
     this.el.lobbyOverlay?.classList.remove('hidden');
-    if (this.el.lobbyRoomCode) this.el.lobbyRoomCode.textContent = `${roomCode} · ${ROOM_MODES[mode].label}`;
+    if (this.el.lobbyRoomCode) this.el.lobbyRoomCode.textContent = `${roomCode} · ${ROOM_MODES[mode].label}${objective === 'ctf' ? ' · CTF' : ''}`;
     if (matchMinutes != null) this.setMatchDurationMinutes(matchMinutes);
     if (this.el.lobbyDurationInput) this.el.lobbyDurationInput.disabled = !isHost;
     if (this.el.btnLobbyStartVote) {
@@ -1490,7 +1498,7 @@ export class UI {
     el.classList.toggle('is-urgent', secs <= 15);
   }
 
-  showMatchEnd(rankings, localId, isHost) {
+  showMatchEnd(rankings, localId, isHost, objective = 'deathmatch') {
     if (!this.el.matchEndOverlay) return;
     this.el.pauseOverlay?.classList.add('hidden');
     this.el.deathOverlay?.classList.add('hidden');
@@ -1501,13 +1509,18 @@ export class UI {
     const list = Array.isArray(rankings) ? rankings : [];
     const top = list[0];
     const second = list[1];
-    const isTie = top && second && top.kills === second.kills && (top.damageDealt || 0) === (second.damageDealt || 0);
+    const ctf = objective === 'ctf';
+    this.el.flagFinalColumn.classList.toggle('hidden', !ctf);
+    const isTie = top && second && (!ctf || top.flagPoints === second.flagPoints) &&
+      top.kills === second.kills && top.deaths === second.deaths && (top.damageDealt || 0) === (second.damageDealt || 0);
+    const scoreLabel = (p) => ctf ? `${p.flagPoints ?? 0} pontos de bandeira · ${p.kills} kills`
+      : `${p.kills} kills · ${Math.round(p.damageDealt || 0)} dano`;
     if (this.el.matchEndWinner) {
       this.el.matchEndWinner.textContent = !top
         ? 'Partida encerrada'
         : isTie
-          ? `🤝 Empate! (${top.kills} kills)`
-          : `🏆 Vencedor: ${top.name} (${top.kills} kills · ${Math.round(top.damageDealt || 0)} dano)`;
+          ? `🤝 Empate! (${scoreLabel(top)})`
+          : `🏆 Vencedor: ${top.name} (${scoreLabel(top)})`;
     }
 
     if (this.el.matchEndBody) {
@@ -1525,7 +1538,13 @@ export class UI {
         tdDmg.textContent = Math.round(p.damageDealt || 0);
         const tdDeaths = document.createElement('td');
         tdDeaths.textContent = p.deaths;
-        tr.append(tdRank, tdName, tdKills, tdDmg, tdDeaths);
+        tr.append(tdRank, tdName);
+        if (ctf) {
+          const tdFlag = document.createElement('td');
+          tdFlag.textContent = p.flagPoints ?? 0;
+          tr.append(tdFlag);
+        }
+        tr.append(tdKills, tdDmg, tdDeaths);
         this.el.matchEndBody.appendChild(tr);
       });
     }
@@ -1858,17 +1877,25 @@ export class UI {
     this.el.scoreboard.classList.toggle('hidden', !visible);
   }
 
-  updateScoreboard(players, localId) {
+  updateFlagHud(state, carrier, localId) {
+    this.el.flagHud.classList.toggle('hidden', !state);
+    if (!state) return;
+    const score = state.scores.find(([id]) => id === localId)?.[1] ?? 0;
+    const status = carrier?.id === localId ? 'Você carrega a bandeira +1/s'
+      : carrier ? `${carrier.name} carrega a bandeira` : state.dropped ? 'Bandeira no chão' : 'Bandeira no topo da torre';
+    const text = `🚩 ${status} · ${score} pts`;
+    if (this.el.flagHud.textContent !== text) this.el.flagHud.textContent = text;
+  }
+
+  updateScoreboard(players, localId, flagScores) {
     const list = [...players];
     this.updateOnlinePlayers(list, localId);
     this.updateOnFire(list);
 
-    const sorted = list.sort(
-      (a, b) =>
-        b.kills - a.kills ||
-        (b.damageDealt || 0) - (a.damageDealt || 0) ||
-        a.deaths - b.deaths
-    );
+    const scores = new Map(flagScores);
+    this.el.flagScoreColumn.classList.toggle('hidden', !flagScores);
+    const sorted = rankMatchPlayers(list.map((p) => ({ id: p.id, name: p.name, kills: p.kills, deaths: p.deaths,
+      damageDealt: p.damageDealt || 0, flagPoints: scores.get(p.id) ?? 0 })), flagScores ? 'ctf' : 'deathmatch');
     this.el.scoreboardBody.innerHTML = '';
 
     for (const p of sorted) {
@@ -1887,7 +1914,13 @@ export class UI {
       const tdDeaths = document.createElement('td');
       tdDeaths.textContent = p.deaths;
 
-      tr.append(tdName, tdKills, tdDamage, tdDeaths);
+      tr.append(tdName);
+      if (flagScores) {
+        const tdFlag = document.createElement('td');
+        tdFlag.textContent = p.flagPoints;
+        tr.append(tdFlag);
+      }
+      tr.append(tdKills, tdDamage, tdDeaths);
       this.el.scoreboardBody.appendChild(tr);
     }
   }

@@ -365,6 +365,33 @@ export class World {
     return geo;
   }
 
+  setFlagPose(state, carrier, localId, now) {
+    if (!state && !this.flagVisual) return;
+    if (!this.flagVisual) {
+      const group = new THREE.Group();
+      const pole = new THREE.Mesh(new THREE.BoxGeometry(0.055, 1.6, 0.055), new THREE.MeshBasicMaterial({ color: 0xfff1b8 }));
+      const cloth = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.52, 0.055), new THREE.MeshBasicMaterial({ color: 0xffb21e }));
+      pole.position.y = 0.8;
+      cloth.position.set(0.43, 1.29, 0);
+      group.add(pole, cloth);
+      group.renderOrder = 10;
+      this.flagVisual = group;
+      this.group.add(group);
+    }
+    const flag = this.flagVisual;
+    flag.visible = Boolean(state && (!state.carrierId || (carrier?.alive && carrier.id !== localId)));
+    if (!flag.visible) return;
+    const point = carrier || state.position;
+    flag.position.set(point.x, point.y + (carrier ? 1.5 * (carrier.chaosBodyScale ?? 1) : 0.05), point.z);
+    flag.rotation.y = now / 620;
+    const ping = Boolean(carrier && now % 4000 < 900);
+    for (const part of flag.children) {
+      part.material.depthTest = !ping;
+      part.material.depthWrite = !ping;
+      part.renderOrder = ping ? 30 : 0;
+    }
+  }
+
   _initEffectPools() {
     // 1. Pool de Traçadores Animados (InstancedMesh — 1 draw call)
     const tracerCount = EFFECTS.TRACER_POOL_SIZE;
@@ -1677,6 +1704,7 @@ export class World {
   }
 
   dispose() {
+    this.flagVisual?.traverse((obj) => { obj.geometry?.dispose(); obj.material?.dispose(); });
     this.practiceMarkerAssets?.forEach((asset) => asset.dispose());
     this.confettiMarkerGeo?.dispose();
     this.confettiMarkerMat?.dispose();
