@@ -1619,7 +1619,7 @@ export class Game {
       impulses.push({
         playerId: player.id,
         x: (useFlightDir ? rocket.dx : dx / dist) * push,
-        y: Math.min(16, lift * push),
+        y: Math.min(18, lift * push),
         z: (useFlightDir ? rocket.dz : dz / dist) * push,
       });
     }

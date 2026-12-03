@@ -415,7 +415,7 @@ export const WEAPONS = {
     rpm: 45,
     damage: 0,
     splashRadius: 6,
-    windImpulse: 32,
+    windImpulse: 36,
     explosive: true,
     projectileSpeed: 28,
     pellets: 1,
