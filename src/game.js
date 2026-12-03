@@ -7,6 +7,7 @@ import { GRAPHICS_PRESETS, GRENADES, MAPS, MATCH, PLAYABLE_MAP_IDS, PLAYER, SIMU
 import { World } from './world.js';
 import { Player } from './player.js';
 import { Weapon } from './weapon.js';
+import { HUNTER_ID, HUNTER_NAME } from './hunter.js';
 import { hasLineOfSight, stepPlayerPhysics } from './physics.js';
 import { InputManager } from './input.js';
 import { AudioEngine } from './audio.js';
@@ -540,6 +541,7 @@ export class Game {
     this.mapData = nextMap;
     this.world = new World(this.scene, this.mapData);
     this.world.setHurricane(Boolean(this._chaosEffects?.hurricane));
+    this.world.setHunter(Boolean(this._chaosEffects?.hunter), this.players);
   }
 
   _startTestRange({ name, skinId, appearance, weaponId, mode = 'democracy' }) {
@@ -901,7 +903,7 @@ export class Game {
   _hostStartMapVote() {
     if (!this.isHost) return;
     this._mapVoteActive = true;
-    this._mapVoteTimer = 15.0;
+    this._mapVoteTimer = 25.0;
     this._mapVotes.clear();
     this._hostBroadcastMapVoteState();
   }
@@ -1368,6 +1370,7 @@ export class Game {
     this.world.setChaosIce(Boolean(effects.ice));
     this.world.setChaosBlackout(Boolean(effects.blackout));
     this.world.setHurricane(Boolean(effects.hurricane));
+    this.world.setHunter(Boolean(effects.hunter), this.players);
     if (effects.hurricane) this._firePatches.clear();
     if (previous.infiniteAmmo !== effects.infiniteAmmo) {
       this.weapon.setInfiniteAmmo(Boolean(effects.infiniteAmmo));
@@ -1419,6 +1422,11 @@ export class Game {
   }
 
   _stepRuleVote(now) {
+    if (this._roomMode === 'chaos') {
+      if (!this._matchEnded && this.isHost && this._ruleRound.stepAutomatic(now)) this._publishRuleVoteState(now);
+      if (this._ruleVoteState) this.ui.updateRuleVoteClock(Math.max(0, this._ruleVoteDeadline - now));
+      return;
+    }
     if (this._roomMode !== 'democracy') return;
     this.ui.setRuleRequestCooldown(Math.max(0, this._localRuleRequestReadyAt - now));
     if (this.isHost) {
@@ -1530,6 +1538,7 @@ export class Game {
   _onStateMessage(peerId, msg) {
     if (!this.inMatch || !msg || msg.type !== MSG.STATE) return;
     if (this._ruleVoteOpen || msg.ruleVoteId !== this._ruleVoteState?.id) return;
+    if (!this.isHost && peerId === msg.id && msg.hunterPose) this.world.hunter?.receive(msg.hunterPose);
 
     const vortex = this.world.hurricane;
     // O host envia a fase do percurso para corrigir o relógio de quem entra depois ou fica em segundo plano.
@@ -1609,7 +1618,9 @@ export class Game {
           matchRemainingSec: this._matchRemainingSec,
           players: playersPayload,
           firePatches: [...this._firePatches].map(([id, { point, remaining }]) => ({ id, point, duration: remaining })),
-          ruleVote: this._roomMode === 'democracy' ? this._ruleRound.snapshot(performance.now(), this._ruleVoters().size) : null,
+          ruleVote: this._roomMode !== 'normal' && (this._roomMode === 'democracy' || this._ruleRound.result)
+            ? this._ruleRound.snapshot(performance.now(), this._ruleVoters().size) : null,
+          hunterPose: this.world.hunter?.snapshot(),
         });
 
         this.net.broadcastEvent(
@@ -1732,7 +1743,8 @@ export class Game {
           this.interpolator.pushSnapshot(remote.id, pData, performance.now());
         }
         for (const patch of msg.firePatches || []) this._addFirePatch(patch);
-        if (msg.ruleVote && this._roomMode === 'democracy') this._applyRuleVoteState(msg.ruleVote);
+        if (msg.ruleVote && this._roomMode !== 'normal') this._applyRuleVoteState(msg.ruleVote);
+        if (msg.hunterPose) this.world.hunter?.receive(msg.hunterPose);
         this._refreshScoreboard();
         break;
       }
@@ -1825,7 +1837,7 @@ export class Game {
       }
 
       case MSG.RULE_VOTE_STATE: {
-        if (!this.isHost && this.inMatch && this._roomMode === 'democracy') this._applyRuleVoteState(msg.state);
+        if (!this.isHost && this.inMatch && this._roomMode !== 'normal') this._applyRuleVoteState(msg.state);
         break;
       }
 
@@ -2009,6 +2021,17 @@ export class Game {
   _hostDetonateRocket(rocket, point, directHitPlayerId = null, detonatedById = null) {
     if (!this.isHost || !rocket) return;
     const weaponCfg = WEAPONS[rocket.weaponId];
+    const hunter = this.world.hunter;
+    if (hunter && weaponCfg && (directHitPlayerId === HUNTER_ID ||
+        (hunter.contains(point.x, point.y, point.z, rocket.splashRadius) &&
+          hasLineOfSight(point.x - rocket.dx * 0.14, point.y - rocket.dy * 0.14, point.z - rocket.dz * 0.14,
+            hunter.x, hunter.y + 1.45, hunter.z, this.world.getColliders())))) {
+      if (weaponCfg.utilityImpact === 'glue') hunter.slowTime = Math.max(hunter.slowTime, weaponCfg.glueDuration);
+      if (weaponCfg.windImpulse || rocket.damage > 0) {
+        const source = directHitPlayerId === HUNTER_ID ? { x: hunter.x - rocket.dx, z: hunter.z - rocket.dz } : point;
+        hunter.repel(source, weaponCfg.windImpulse ? Math.min(26, weaponCfg.windImpulse * 1.12) : Math.min(14, rocket.damage * 0.22), rocket.dx, rocket.dz);
+      }
+    }
     const explodeEvent = {
       type: MSG.ROCKET_EXPLODE,
       id: rocket.id,
@@ -2286,6 +2309,15 @@ export class Game {
       }
     }
     for (const [victimId, totalDamage] of damageByVictim.entries()) {
+      if (victimId === HUNTER_ID) {
+        const shooter = this.players.get(shooterId);
+        const hunter = this.world.hunter;
+        if (shooter && hunter && Math.hypot(shooter.x - hunter.x, shooter.y - hunter.y, shooter.z - hunter.z) <= weaponCfg.maxRange + 4 &&
+            hasLineOfSight(shooter.x, shooter.y + 1.4, shooter.z, hunter.x, hunter.y + 1.45, hunter.z, this.world.getColliders())) {
+          hunter.repel(shooter, Math.min(19, totalDamage * 0.19));
+        }
+        continue;
+      }
       this._hostProcessHit(shooterId, victimId, totalDamage, Boolean(headByVictim.get(victimId)), false, weaponCfg.id);
     }
 
@@ -2574,7 +2606,8 @@ export class Game {
     }
 
     const weaponName = fellIntoVoid ? '' : msg.weaponName || WEAPONS[msg.weaponId]?.name || 'Arma';
-    this.ui.addKillFeed(attacker?.name || 'Jogador', victim.name, Boolean(msg.isHead), weaponName, fellIntoVoid);
+    const killerName = attacker?.name || (msg.cause === 'hunter' ? HUNTER_NAME : 'Jogador');
+    this.ui.addKillFeed(killerName, victim.name, Boolean(msg.isHead), weaponName, fellIntoVoid);
     this._refreshScoreboard();
 
     if (victim.id === this.localPlayer?.id) {
@@ -2585,7 +2618,7 @@ export class Game {
       this.ui.setSpawnProtection(false);
       this.ui.setDeathState(
         true,
-        attacker?.name || '',
+        msg.cause === 'hunter' ? HUNTER_NAME : attacker?.name || '',
         victim.respawnTimer,
         weaponName,
         msg.weaponId || '',
@@ -2989,6 +3022,11 @@ export class Game {
       }
     }
 
+    if (this.isHost && this.world.hunter) {
+      const victim = this.world.hunter.step(dt, this.players, this.mapData.size / 2 - 0.6, this.world.getColliders());
+      if (victim) this._hostKillPlayer(victim, null, { cause: 'hunter', weaponName: 'Toque do Caçador' });
+    }
+
     // Atualiza mísseis/RPGs voando no ar (com fumaça na cauda e detecção de impacto)
     this.world.stepRockets(dt, this.players, (rocket, point, directHitPlayerId) => {
       if (this.isHost) {
@@ -3035,6 +3073,7 @@ export class Game {
       stateMsg.ruleVoteId = this._ruleVoteState?.id;
       stateMsg.warpId = local.warpId;
       if (this.isHost && this.world.hurricane) stateMsg.hurricaneTime = this.world.hurricane.travelTime;
+      if (this.isHost && this.world.hunter) stateMsg.hunterPose = this.world.hunter.snapshot();
       this.net.broadcastState(stateMsg);
     }
 
@@ -3813,6 +3852,7 @@ export class Game {
     }
 
     const targetMeshes = [];
+    if (this.world.hunter) targetMeshes.push(this.world.hunter.hitMesh);
     for (const p of this.players.values()) {
       if (!p.isLocal && p.alive) {
         p.getHitMeshes(targetMeshes);

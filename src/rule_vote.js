@@ -1,15 +1,19 @@
 import { WEAPON_CATEGORIES } from './config.js';
 
 // Regras de caos e votação autoritativa. O relógio é passado pelo jogo.
-export const RULE_VOTE_DURATION_MS = 20_000;
+export const RULE_VOTE_DURATION_MS = 35_000;
 export const RULE_VOTE_INTERVAL_MS = 180_000;
 export const PLAYER_RULE_REQUEST_COOLDOWN_MS = 180_000; // 3 minutos individualmente por jogador para pedir nova regra
 export const ACCUMULATE_RULE = 'accumulate';
 export const ACCUMULATE_RULE_CHANCE = 0.1; // 10% de chance de aparecer na votação
 export const REMOVE_RULE = 'remove_rule';
 export const BAN_WEAPON = 'ban_weapon';
+export const MYSTERY_RULE = 'mystery';
+export const AUTO_RULE_INTERVAL_MS = 60_000;
 
 export const CHAOS_RULES = {
+  company: { icon: '👁️', accent: '#e8799a', tag: 'SECRETA', name: 'Companhia', description: 'Você não vai ficar sozinho.', hiddenInCatalog: true, effects: { hunter: true } },
+  [MYSTERY_RULE]: { icon: '❔', accent: '#c084fc', tag: 'ESPECIAL', special: true, name: '???', description: 'Sorteia e revela uma regra surpresa.' },
   hurricane: {
     icon: '🌪️', accent: '#7dd3fc', tag: 'FÍSICA', name: 'Furacão na Arena',
     description: 'O furacão percorre a arena, puxa jogadores, desvia projéteis e apaga Molotovs até a próxima regra, mesmo se acumular.',
@@ -178,7 +182,7 @@ export class RuleVoteRound {
 
   start(now) {
     if (this.open) return false;
-    const pool = Object.keys(CHAOS_RULES).filter((id) => CHAOS_RULES[id].effects && !this.bannedWeapons.includes(CHAOS_RULES[id].effects.forcedWeapon));
+    const pool = [...this.effectCandidates(), MYSTERY_RULE];
     const inactive = shuffled(pool.filter((id) => !this.activeRules.includes(id)), this.random);
     const active = shuffled(this.activeRules, this.random);
     const options = [];
@@ -199,6 +203,27 @@ export class RuleVoteRound {
       const available = ids.filter((id) => !this.bannedWeapons.includes(id));
       return available.length > 1 ? available : [];
     });
+  }
+
+  effectCandidates(includeSecret = true) {
+    return Object.keys(CHAOS_RULES).filter((id) => {
+      const rule = CHAOS_RULES[id];
+      return rule.effects && (includeSecret || !rule.hiddenInCatalog) && !this.bannedWeapons.includes(rule.effects.forcedWeapon);
+    });
+  }
+
+  stepAutomatic(now) {
+    if (this.nextVoteAt === 0) this.nextVoteAt = now + AUTO_RULE_INTERVAL_MS;
+    if (now < this.nextVoteAt) return false;
+    const pool = this.effectCandidates().filter((id) => !this.activeRules.includes(id));
+    if (!pool.length) return false;
+    const winner = pool[Math.floor(this.random() * pool.length)];
+    this.id++;
+    this.stage = 'automatic';
+    this.activeRules = [winner];
+    this.result = { stage: 'automatic', winner };
+    this.nextVoteAt = now + AUTO_RULE_INTERVAL_MS;
+    return true;
   }
 
   openStage(stage, options, deadline) {
@@ -234,8 +259,13 @@ export class RuleVoteRound {
     const counts = this.tally();
     const top = Math.max(...counts.values());
     const tied = this.options.filter((id) => counts.get(id) === top);
-    const winner = top > 0 ? tied[Math.floor(this.random() * tied.length)] : null;
-    const tie = top > 0 && tied.length > 1;
+    // Se ninguém votar, sorteia uma das 4 opções aleatoriamente (sempre entra uma regra!)
+    const fallbackPool = this.stage === 'rules'
+      ? this.options.filter((id) => CHAOS_RULES[id]?.effects || id === MYSTERY_RULE)
+      : this.options;
+    const pickPool = top > 0 ? tied : (fallbackPool.length ? fallbackPool : this.options);
+    let winner = pickPool.length ? pickPool[Math.floor(this.random() * pickPool.length)] : null;
+    const tie = top === 0 || tied.length > 1;
     if (this.stage === 'rules' && (winner === REMOVE_RULE || winner === BAN_WEAPON) && now < this.roundDeadline) {
       const options = winner === REMOVE_RULE
         ? [...this.activeRules, ...(this.accumulating ? [ACCUMULATE_RULE] : [])]
@@ -246,6 +276,13 @@ export class RuleVoteRound {
       }
     }
 
+    const mystery = this.stage === 'rules' && winner === MYSTERY_RULE;
+    if (mystery) {
+      const pool = this.effectCandidates(false);
+      const fresh = pool.filter((id) => !this.activeRules.includes(id));
+      const choices = fresh.length ? fresh : pool;
+      winner = choices[Math.floor(this.random() * choices.length)] ?? null;
+    }
     if (this.stage === BAN_WEAPON && winner) {
       this.bannedWeapons.push(winner);
       this.activeRules = this.activeRules.filter((id) => CHAOS_RULES[id].effects?.forcedWeapon !== winner);
@@ -269,7 +306,7 @@ export class RuleVoteRound {
     } else if (winner && CHAOS_RULES[winner]?.effects) {
       this.activeRules = [winner];
     }
-    this.result = { winner: this.stage === 'rules' && (winner === REMOVE_RULE || winner === BAN_WEAPON) ? null : winner, tie, stage: this.stage };
+    this.result = { winner: this.stage === 'rules' && (winner === REMOVE_RULE || winner === BAN_WEAPON) ? null : winner, tie, mystery, stage: this.stage };
     this.options = [];
     this.votes.clear();
     this.nextVoteAt = now + RULE_VOTE_INTERVAL_MS;
