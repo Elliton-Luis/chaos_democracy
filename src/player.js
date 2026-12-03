@@ -1057,6 +1057,22 @@ export class Player {
     return new THREE.Vector3(this.x, this.y + this.currentEyeHeight, this.z);
   }
 
+  disposeDecoy() {
+    this.meshGroup.removeFromParent();
+    const weapon = this.remoteWeaponMesh;
+    weapon?.removeFromParent();
+    weapon?.userData.muzzleFlash.geometry.dispose();
+    weapon?.userData.muzzleFlash.material.dispose();
+    const geometries = new Set();
+    const materials = new Set();
+    this.meshGroup.traverse((obj) => {
+      if (obj.geometry && !obj.isSprite) geometries.add(obj.geometry);
+      if (obj.material) materials.add(obj.material);
+    });
+    geometries.forEach((g) => g.dispose());
+    materials.forEach((m) => { m.map?.dispose(); m.dispose(); });
+  }
+
   getStateSnapshot() {
     return {
       x: this.x,

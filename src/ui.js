@@ -66,6 +66,8 @@ export class UI {
       utilRecursion: document.getElementById('util-recursion'),
       utilRecursionCd: document.getElementById('util-recursion-cd'),
       hudRoomCode: document.getElementById('hud-room-code'),
+      companyBossHud: document.getElementById('company-boss-hud'),
+      companyBossHealth: document.getElementById('company-boss-health'),
       btnCopyCode: document.getElementById('btn-copy-code'),
       hudNetStatus: document.getElementById('hud-net-status'),
       hudSpawnShield: document.getElementById('hud-spawn-shield'),
@@ -1569,6 +1571,13 @@ export class UI {
         this.el.reloadBar.style.width = `${pct}%`;
       }
     }
+  }
+
+  setCompanyBossHealth(health, maxHealth) {
+    this.el.companyBossHud.classList.toggle('hidden', health <= 0);
+    const bar = this.el.companyBossHealth;
+    if (bar.max !== maxHealth) bar.max = maxHealth;
+    if (bar.value !== health) bar.value = health;
   }
 
   showHitmarker(isHead = false) {

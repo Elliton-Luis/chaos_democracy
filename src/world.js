@@ -8,6 +8,7 @@ import { EFFECTS, PLAYER, WEAPONS } from './config.js';
 import { buildCollidersFromMap, getRampHeightAt } from './physics.js';
 import { applyHurricaneWind, Hurricane } from './hurricane.js';
 import { HUNTER_ID, ImmortalHunter } from './hunter.js';
+import { CompanyEncounter, CRYSTAL_BOSS_ID, GHOST_ID } from './company.js';
 import { createArenaTextureSet, createFireTexture, createSmokeTexture } from './textures.js';
 
 // Objetos temporários reutilizáveis (evita spikes de Garbage Collection)
@@ -72,6 +73,7 @@ export class World {
     this.baseSky = this.scene.background;
     this.baseFog = this.scene.fog;
     this.blackoutFog = new THREE.Fog(0x090a0e, 2, 13);
+    this.companyFog = new THREE.Fog(0x24243b, size * 0.19, size * 0.95);
     this._freezeStatic(skyDome);
     this.group.add(skyDome);
 
@@ -93,6 +95,7 @@ export class World {
     fillLight.matrixAutoUpdate = false;
     fillLight.updateMatrix();
     this.group.add(fillLight);
+    this.mapLights = [[hemiLight, 1.05], [dirLight, 1.05], [fillLight, 0.42]];
   }
 
   // Pre-baked lighting suave via vertex colors (AO de contato no chão + bounce direcional, 0 custo em runtime)
@@ -549,9 +552,20 @@ export class World {
   }
 
   setChaosBlackout(active) {
-    this.skyDome.visible = !active;
-    this.scene.background = active ? this.blackoutFog.color : this.baseSky;
-    this.scene.fog = active ? this.blackoutFog : this.baseFog;
+    this._blackoutActive = active;
+    this.updateAtmosphere();
+  }
+
+  updateAtmosphere() {
+    const dim = Boolean(this.company?.hp > 0);
+    if (dim === this._companyDim && this._blackoutActive === this._appliedBlackout) return;
+    this._companyDim = dim;
+    this._appliedBlackout = this._blackoutActive;
+    const fog = this._blackoutActive ? this.blackoutFog : dim ? this.companyFog : this.baseFog;
+    this.skyDome.visible = fog === this.baseFog;
+    this.scene.background = fog === this.baseFog ? this.baseSky : fog.color;
+    this.scene.fog = fog;
+    for (const [light, intensity] of this.mapLights) light.intensity = intensity * (dim ? 0.58 : 1);
   }
 
   getRamps() {
@@ -934,6 +948,9 @@ export class World {
     if (!active) {
       this.hunter.dispose();
       this.hunter = null;
+      this.company?.dispose();
+      this.company = null;
+      this.updateAtmosphere();
       return;
     }
     const candidates = this.mapData.spawns;
@@ -947,6 +964,10 @@ export class World {
       if (clearance > best) { spawn = point; best = clearance; }
     }
     this.hunter = new ImmortalHunter(this.scene, { x: spawn.x, y: spawn.y ?? 0, z: spawn.z });
+    const bossSpawn = candidates.reduce((best, p) =>
+      Math.hypot(p.x - spawn.x, p.z - spawn.z) > Math.hypot(best.x - spawn.x, best.z - spawn.z) ? p : best, spawn);
+    this.company = new CompanyEncounter(this.scene, { x: bossSpawn.x, y: bossSpawn.y ?? 0, z: bossSpawn.z });
+    this.updateAtmosphere();
   }
 
   stepHurricane(dt) {
@@ -1111,6 +1132,17 @@ export class World {
       // 2. Checa colisão direta com jogadores vivos
       let hitPlayerId = null;
       if (this.hunter?.contains(r.x, r.y, r.z, 0.15)) hitPlayerId = HUNTER_ID;
+      if (!hitPlayerId && this.company) {
+        for (const id of [CRYSTAL_BOSS_ID, GHOST_ID]) {
+          const target = this.company.getTarget(id);
+          const boss = id === CRYSTAL_BOSS_ID;
+          if (target && Math.hypot(r.x - target.x, r.z - target.z) <= (boss ? 1.25 : 0.43) &&
+              r.y >= target.y && r.y <= target.y + (boss ? 3.6 : 1.9)) {
+            hitPlayerId = id;
+            break;
+          }
+        }
+      }
       for (const p of players.values()) {
         if (hitPlayerId) break;
         if (!p.alive) continue;
@@ -1389,7 +1421,11 @@ export class World {
     }
   }
 
-  updateEffects(dt) {
+  updateEffects(dt, onGhostShot) {
+    if (this.company) {
+      this.company.update(dt, onGhostShot);
+      this.updateAtmosphere();
+    }
     this.hunter?.update(dt);
     this.hurricane?.update(dt);
     // Atualiza traçadores animados (projétil viajando até o impacto)

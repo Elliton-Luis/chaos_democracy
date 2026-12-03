@@ -11,6 +11,7 @@ import { World } from '../src/world.js';
 import { applyHurricaneWind } from '../src/hurricane.js';
 import { createStateMessage, generateRoomCode, parseRoomCode } from '../src/network/protocol.js';
 import { ImmortalHunter, HUNTER_ID } from '../src/hunter.js';
+import { CompanyEncounter, CRYSTAL_BOSS_HEALTH, CRYSTAL_BOSS_ID, GHOST_ID } from '../src/company.js';
 import { StateInterpolator } from '../src/network/sync.js';
 
 test('os 20 itens entram no arsenal com silhuetas próprias e podem ser usados', () => {
@@ -213,5 +214,66 @@ test('Caçador ignora mortos, sofre recuo e cola e encosta só quando atravessa 
   assert.equal(victim, close);
   assert.equal(hunter.hitMesh.userData.playerId, HUNTER_ID);
   hunter.dispose();
+  assert.equal(scene.children.length, 0);
+});
+
+test('Guardião mira no mais próximo e seu cristal marca outro jogador antes do impacto', () => {
+  const scene = new THREE.Scene();
+  const encounter = new CompanyEncounter(scene, { x: 0, y: 0, z: 0 }, () => 0.99);
+  const arena = { mapData: { size: 50 }, getGroundBelow: ({ x, z }) => ({ x, y: 0, z }), getColliders: () => [] };
+  const near = { id: 'near', alive: true, x: 4, y: 0, z: 0, yaw: 0 };
+  const far = { id: 'far', alive: true, x: 14, y: 0, z: 4, yaw: 0 };
+  const bystander = { id: 'bystander', alive: true, x: 13, y: 0, z: 4, yaw: 0 };
+  const players = new Map([[near.id, near], [bystander.id, bystander], [far.id, far]]);
+  const hits = [];
+  const step = (dt) => encounter.step(dt, arena, players, (p, damage) => hits.push([p.id, damage]));
+  step(2.8);
+  assert.equal(encounter.mark.kind, 'lance');
+  assert.equal(encounter.mark.x, near.x);
+  assert.deepEqual(hits, []);
+  step(0.83);
+  assert.deepEqual(hits.splice(0), [['near', 48]]);
+  step(0.56);
+  step(1.4);
+  assert.equal(encounter.mark.kind, 'pulse');
+  step(1.11);
+  assert.deepEqual(hits.splice(0), [['near', 38]]);
+  step(0.56);
+  step(1.4);
+  assert.equal(encounter.mark.kind, 'crystal');
+  assert.equal(encounter.mark.x, far.x);
+  far.x += 6;
+  step(1.54);
+  assert.deepEqual(hits, []);
+  step(0.02);
+  assert.deepEqual(hits, [['bystander', 90]]);
+  encounter.hit(CRYSTAL_BOSS_ID, CRYSTAL_BOSS_HEALTH);
+  assert.equal(encounter.hp, 0);
+  assert.equal(encounter.mark, null);
+  assert.equal(encounter.getTarget(CRYSTAL_BOSS_ID), null);
+  encounter.dispose();
+});
+
+test('fantasma copia um jogador, dispara só o efeito visual e some com um tiro', () => {
+  const scene = new THREE.Scene();
+  const encounter = new CompanyEncounter(scene, { x: 0, y: 0, z: 0 }, () => 0);
+  const arena = { mapData: { size: 50 }, getGroundBelow: ({ x, z }) => ({ x, y: 0, z }), getColliders: () => [] };
+  const copied = { id: 'player', name: 'Eco', alive: true, x: 3, y: 0, z: 0, yaw: 0, weaponId: 'ak47' };
+  const players = new Map([[copied.id, copied]]);
+  const noDamage = () => assert.fail('o disparo do fantasma nunca chama a função de dano');
+  encounter.step(0.65, arena, players, noDamage);
+  encounter.update(0);
+  assert.equal(encounter.copy.name, copied.name);
+  assert.equal(encounter.copy.weaponId, copied.weaponId);
+  encounter.step(0.7, arena, players, noDamage);
+  let shotCount = 0;
+  encounter.update(0, ({ to }) => { assert.equal(to.x, copied.x); shotCount++; });
+  encounter.update(0, () => shotCount++);
+  assert.equal(shotCount, 1);
+  assert.ok(encounter.hit(GHOST_ID, 1));
+  encounter.update(0);
+  assert.equal(encounter.getTarget(GHOST_ID), null);
+  assert.equal(encounter.copy.meshGroup.visible, false);
+  encounter.dispose();
   assert.equal(scene.children.length, 0);
 });

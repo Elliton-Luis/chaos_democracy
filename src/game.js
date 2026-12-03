@@ -8,6 +8,7 @@ import { World } from './world.js';
 import { Player } from './player.js';
 import { Weapon } from './weapon.js';
 import { HUNTER_ID, HUNTER_NAME } from './hunter.js';
+import { CRYSTAL_BOSS_HEALTH, CRYSTAL_BOSS_ID, CRYSTAL_BOSS_NAME, GHOST_ID } from './company.js';
 import { hasLineOfSight, stepPlayerPhysics } from './physics.js';
 import { InputManager } from './input.js';
 import { AudioEngine } from './audio.js';
@@ -1374,6 +1375,7 @@ export class Game {
     this.world.setChaosBlackout(Boolean(effects.blackout));
     this.world.setHurricane(Boolean(effects.hurricane));
     this.world.setHunter(Boolean(effects.hunter), this.players);
+    this._updateCompanyBossHud();
     if (effects.hurricane) this._firePatches.clear();
     if (previous.infiniteAmmo !== effects.infiniteAmmo) {
       this.weapon.setInfiniteAmmo(Boolean(effects.infiniteAmmo));
@@ -1547,6 +1549,7 @@ export class Game {
     if (!this.inMatch || !msg || msg.type !== MSG.STATE) return;
     if (this._ruleVoteOpen || msg.ruleVoteId !== this._ruleVoteState?.id) return;
     if (!this.isHost && peerId === msg.id && msg.hunterPose) this.world.hunter?.receive(msg.hunterPose);
+    if (!this.isHost && peerId === msg.id && msg.companyPose) this.world.company?.receive(msg.companyPose);
 
     const vortex = this.world.hurricane;
     // O host envia a fase do percurso para corrigir o relógio de quem entra depois ou fica em segundo plano.
@@ -1630,6 +1633,7 @@ export class Game {
           ruleVote: this._roomMode !== 'normal' && (this._roomMode === 'democracy' || this._ruleRound.nextVoteAt > 0)
             ? this._ruleRound.snapshot(performance.now(), this._ruleVoters().size) : null,
           hunterPose: this.world.hunter?.snapshot(),
+          companyPose: this.world.company?.snapshot(),
         });
 
         this.net.broadcastEvent(
@@ -1754,6 +1758,7 @@ export class Game {
         for (const patch of msg.firePatches || []) this._addFirePatch(patch);
         if (msg.ruleVote && this._roomMode !== 'normal') this._applyRuleVoteState(msg.ruleVote);
         if (msg.hunterPose) this.world.hunter?.receive(msg.hunterPose);
+        if (msg.companyPose) this.world.company?.receive(msg.companyPose);
         this._refreshScoreboard();
         break;
       }
@@ -2032,6 +2037,21 @@ export class Game {
   _hostDetonateRocket(rocket, point, directHitPlayerId = null, detonatedById = null) {
     if (!this.isHost || !rocket) return;
     const weaponCfg = WEAPONS[rocket.weaponId];
+    if (this.world.company && rocket.damage > 0) {
+      for (const id of [CRYSTAL_BOSS_ID, GHOST_ID]) {
+        const target = this.world.company.getTarget(id);
+        if (!target) continue;
+        if (directHitPlayerId === id) {
+          this.world.company.hit(id, rocket.damage);
+        } else if (!rocket.isPellet) {
+          const distance = Math.hypot(target.x - point.x, target.y + 1.15 - point.y, target.z - point.z);
+          if (distance <= rocket.splashRadius && hasLineOfSight(point.x - rocket.dx * 0.14, point.y - rocket.dy * 0.14,
+              point.z - rocket.dz * 0.14, target.x, target.y + 1.15, target.z, this.world.getColliders())) {
+            this.world.company.hit(id, rocket.damage * (1 - distance / rocket.splashRadius * 0.75));
+          }
+        }
+      }
+    }
     const hunter = this.world.hunter;
     if (hunter && weaponCfg && (directHitPlayerId === HUNTER_ID ||
         (hunter.contains(point.x, point.y, point.z, rocket.splashRadius) &&
@@ -2320,6 +2340,15 @@ export class Game {
       }
     }
     for (const [victimId, totalDamage] of damageByVictim.entries()) {
+      if (victimId === CRYSTAL_BOSS_ID || victimId === GHOST_ID) {
+        const shooter = this.players.get(shooterId);
+        const target = this.world.company?.getTarget(victimId);
+        if (shooter && target && Math.hypot(shooter.x - target.x, shooter.y - target.y, shooter.z - target.z) <= weaponCfg.maxRange + 4 &&
+            hasLineOfSight(shooter.x, shooter.y + 1.4, shooter.z, target.x, target.y + 1.25, target.z, this.world.getColliders())) {
+          this.world.company.hit(victimId, totalDamage);
+        }
+        continue;
+      }
       if (victimId === HUNTER_ID) {
         const shooter = this.players.get(shooterId);
         const hunter = this.world.hunter;
@@ -2355,7 +2384,8 @@ export class Game {
     if (!allowSelf && attackerId === victimId) return;
     const victim = this.players.get(victimId);
     const attacker = this.players.get(attackerId);
-    if (!victim || !attacker || !victim.alive) return;
+    const crystalHit = attackerId === null && weaponNameOverride === CRYSTAL_BOSS_NAME;
+    if (!victim || (!attacker && !crystalHit) || !victim.alive) return;
 
     // Respeita proteção temporária de respawn:
     // - Se ainda não andou (parado nos 10s iniciais), permanece invulnerável.
@@ -2378,7 +2408,7 @@ export class Game {
     victim.health = Math.max(0, victim.health - damage);
     victim.healthRegenTimer = PLAYER.HEALTH_REGEN_DELAY;
     const actualDamage = Math.round(prevHealth - victim.health);
-    if (attackerId !== victimId && actualDamage > 0) {
+    if (attacker && attackerId !== victimId && actualDamage > 0) {
       attacker.damageDealt = (attacker.damageDealt || 0) + actualDamage;
       // Regra Modo Vampiro: roubo de vida sobre o dano causado
       if (this._chaosEffects.lifesteal > 0 && attacker.alive) {
@@ -2388,7 +2418,7 @@ export class Game {
 
     // Regra Troca-Troca: troca posição do atirador com a vítima (cooldown 2.2s)
     let swapPos = null;
-    if (this._chaosEffects.swapOnHit && attackerId !== victimId && attacker.alive && victim.alive) {
+    if (this._chaosEffects.swapOnHit && attackerId !== victimId && attacker?.alive && victim.alive) {
       const nowMs = performance.now();
       const lastSwap = this._swapCooldowns.get(attackerId) || 0;
       if (nowMs - lastSwap > 2200) {
@@ -2400,7 +2430,7 @@ export class Game {
       }
     }
 
-    const resolvedWeaponId = weaponId || attacker.weaponId || '';
+    const resolvedWeaponId = weaponId || attacker?.weaponId || '';
     const resolvedWeaponName = weaponNameOverride || WEAPONS[resolvedWeaponId]?.name || 'Arma';
 
     const damageEvent = {
@@ -2409,7 +2439,7 @@ export class Game {
       victimId,
       damage,
       health: victim.health,
-      attackerDamageDealt: attacker.damageDealt || 0,
+      attackerDamageDealt: attacker?.damageDealt || 0,
       isHead,
       weaponId: resolvedWeaponId,
       weaponName: resolvedWeaponName,
@@ -2443,7 +2473,8 @@ export class Game {
           velocity: gVel,
         });
       }
-      this._hostKillPlayer(victim, attacker, { isHead, weaponId: resolvedWeaponId, weaponName: resolvedWeaponName });
+      this._hostKillPlayer(victim, attacker, { isHead, weaponId: resolvedWeaponId, weaponName: resolvedWeaponName,
+        cause: crystalHit ? 'crystal_boss' : undefined });
     }
   }
 
@@ -2618,7 +2649,8 @@ export class Game {
     }
 
     const weaponName = fellIntoVoid ? '' : msg.weaponName || WEAPONS[msg.weaponId]?.name || 'Arma';
-    const killerName = attacker?.name || (msg.cause === 'hunter' ? HUNTER_NAME : 'Jogador');
+    const monsterName = msg.cause === 'hunter' ? HUNTER_NAME : msg.cause === 'crystal_boss' ? CRYSTAL_BOSS_NAME : null;
+    const killerName = attacker?.name || monsterName || 'Jogador';
     this.ui.addKillFeed(killerName, victim.name, Boolean(msg.isHead), weaponName, fellIntoVoid);
     this._refreshScoreboard();
 
@@ -2630,7 +2662,7 @@ export class Game {
       this.ui.setSpawnProtection(false);
       this.ui.setDeathState(
         true,
-        msg.cause === 'hunter' ? HUNTER_NAME : attacker?.name || '',
+        monsterName || attacker?.name || '',
         victim.respawnTimer,
         weaponName,
         msg.weaponId || '',
@@ -2714,7 +2746,8 @@ export class Game {
           this._updateScopeFov(frameDt);
           this._syncCamera();
           this._updateFirstPersonWeaponSprite(frameDt);
-          this.world.updateEffects(frameDt);
+          this.world.updateEffects(frameDt, (shot, weaponId) => this._playGhostShot(shot, weaponId));
+          this._updateCompanyBossHud();
         }
       } else if (!this.inMatch) {
         const angle = now * 0.00018;
@@ -3038,6 +3071,10 @@ export class Game {
       const victim = this.world.hunter.step(dt, this.players, this.mapData.size / 2 - 0.6, this.world.getColliders());
       if (victim) this._hostKillPlayer(victim, null, { cause: 'hunter', weaponName: 'Toque do Caçador' });
     }
+    if (this.isHost && this.world.company) {
+      this.world.company.step(dt, this.world, this.players, (victim, damage) =>
+        this._hostProcessHit(null, victim.id, damage, false, false, null, CRYSTAL_BOSS_NAME));
+    }
 
     // Atualiza mísseis/RPGs voando no ar (com fumaça na cauda e detecção de impacto)
     this.world.stepRockets(dt, this.players, (rocket, point, directHitPlayerId) => {
@@ -3086,6 +3123,7 @@ export class Game {
       stateMsg.warpId = local.warpId;
       if (this.isHost && this.world.hurricane) stateMsg.hurricaneTime = this.world.hurricane.travelTime;
       if (this.isHost && this.world.hunter) stateMsg.hunterPose = this.world.hunter.snapshot();
+      if (this.isHost && this.world.company) stateMsg.companyPose = this.world.company.snapshot();
       this.net.broadcastState(stateMsg);
     }
 
@@ -3865,6 +3903,7 @@ export class Game {
 
     const targetMeshes = [];
     if (this.world.hunter) targetMeshes.push(this.world.hunter.hitMesh);
+    this.world.company?.getHitMeshes(targetMeshes);
     for (const p of this.players.values()) {
       if (!p.isLocal && p.alive) {
         p.getHitMeshes(targetMeshes);
@@ -3904,6 +3943,18 @@ export class Game {
 
     if (this.isHost) {
       this._hostResolveShotDamage(local.id, cfg, pellets);
+    }
+  }
+
+  _updateCompanyBossHud() {
+    this.ui.setCompanyBossHealth(this.world.company?.hp ?? 0, CRYSTAL_BOSS_HEALTH);
+  }
+
+  _playGhostShot({ from, to }, weaponId) {
+    this.world.addTracer(from, to, 0xbfc8ff, 0.18, 95);
+    const local = this.localPlayer;
+    if (local && Math.hypot(local.x - from.x, local.y - from.y, local.z - from.z) < 26) {
+      this.audio.playShoot(false, WEAPONS[weaponId]?.soundProfile || 'smg');
     }
   }
 
