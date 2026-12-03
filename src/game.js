@@ -4173,12 +4173,16 @@ export class Game {
   }
 
   _drawWeaponTracer(from, pellet, cfg) {
-    const bounce = cfg.ricochet ? pellet.bouncePoint : null;
-    if (bounce) {
-      this.world.addTracer(from, bounce, cfg.tracerColor, cfg.tracerDuration, cfg.tracerSpeed);
-      this.world.addImpactSparks(bounce, null, cfg.tracerColor, 4);
+    let start = from;
+    if (cfg.ricochetBounces && Array.isArray(pellet.bouncePoints)) {
+      for (const bounce of pellet.bouncePoints.slice(0, cfg.ricochetBounces)) {
+        if (!bounce || !Number.isFinite(bounce.x) || !Number.isFinite(bounce.y) || !Number.isFinite(bounce.z)) continue;
+        this.world.addTracer(start, bounce, cfg.tracerColor, cfg.tracerDuration, cfg.tracerSpeed);
+        this.world.addImpactSparks(bounce, null, cfg.tracerColor, 4);
+        start = bounce;
+      }
     }
-    this.world.addTracer(bounce || from, pellet.hitPoint, cfg.tracerColor, cfg.tracerDuration, cfg.tracerSpeed);
+    this.world.addTracer(start, pellet.hitPoint, cfg.tracerColor, cfg.tracerDuration, cfg.tracerSpeed);
   }
 
   _playGhostShot({ from, to }, weaponId) {

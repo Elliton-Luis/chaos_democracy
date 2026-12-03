@@ -67,10 +67,33 @@ test('Prisma atinge um alvo pelo reflexo de uma parede e transmite o ponto da qu
   const weapon = new Weapon(WEAPONS.prism_pistol);
   const [pellet] = weapon.performHitscan(origin, direction, [wall], [player], true);
   assert.equal(pellet.hitPlayerId, 'alvo');
-  assert.ok(pellet.bouncePoint.x > 3.9 && pellet.bouncePoint.x < 4.1);
+  assert.ok(pellet.bouncePoints[0].x > 3.9 && pellet.bouncePoints[0].x < 4.1);
   const msg = createShotMessage('atirador', 'prism_pistol', origin, [pellet]);
-  assert.equal(msg.pellets[0].bouncePoint.z, -4);
+  assert.equal(msg.pellets[0].bouncePoints[0].z, -4);
   assert.ok(pellet.distance > origin.distanceTo(pellet.hitPoint));
+});
+
+test('Prisma pode atingir um alvo depois de cinco ricochetes num corredor', () => {
+  const walls = [-2.1, 2.1].map((z) => {
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(60, 6, 0.2));
+    wall.position.set(15, 1, z);
+    wall.updateMatrixWorld();
+    return wall;
+  });
+  const target = new THREE.Mesh(new THREE.BoxGeometry(0.6, 2, 0.6));
+  target.position.set(20, 1, 0);
+  target.userData.playerId = 'alvo';
+  target.updateMatrixWorld();
+  const origin = new THREE.Vector3(0, 1, 0);
+  const direction = new THREE.Vector3(1, 0, -1).normalize();
+  const weapon = new Weapon(WEAPONS.prism_pistol);
+  const [pellet] = weapon.performHitscan(origin, direction, walls, [target], true);
+  assert.equal(pellet.hitPlayerId, 'alvo');
+  const [serialized] = createShotMessage('atirador', 'prism_pistol', origin, [pellet]).pellets;
+  assert.deepEqual(serialized.bouncePoints.map(({ z }) => z), [-2, 2, -2, 2, -2]);
+  const [miss] = weapon.performHitscan(origin, direction, walls, [], true);
+  assert.equal(miss.bouncePoints.length, 5);
+  assert.ok(Math.abs(miss.hitPoint.z - 2) < 0.001);
 });
 
 test('espuma transforma o próximo pouso em um único salto', () => {
