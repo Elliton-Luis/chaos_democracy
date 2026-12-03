@@ -528,6 +528,7 @@ export class Game {
       weaponId: this.ui.selectedWeapon || MATCH.DEFAULT_WEAPON,
     });
     if (mannequin.nameTag) mannequin.nameTag.visible = false;
+    if (mannequin.spotMarker) mannequin.spotMarker.visible = false;
     mannequin.meshGroup.position.set(0, 0, 0);
     mannequin.meshGroup.rotation.y = this._previewYaw;
     this._previewStageGroup.add(mannequin.meshGroup);
@@ -4243,15 +4244,30 @@ export class Game {
       p.setGlueVisual(p.alive && p.gluedUntil > this._gameTimeMs);
       p.updateVisuals(dt, false);
 
-      if (p.nameTag) {
+      if (p.nameTag || p.spotMarker) {
         if (!p.alive) {
-          p.nameTag.visible = false;
+          if (p.nameTag) p.nameTag.visible = false;
+          if (p.spotMarker) p.spotMarker.visible = false;
         } else {
           const headY = p.y + (p.crouching ? 1.08 : 1.56);
           const chestY = p.y + (p.crouching ? 0.72 : 1.05);
-          p.nameTag.visible =
+          const inSight =
             hasLineOfSight(camPos.x, camPos.y, camPos.z, p.x, headY, p.z, colliders) ||
             hasLineOfSight(camPos.x, camPos.y, camPos.z, p.x, chestY, p.z, colliders);
+          if (p.nameTag) p.nameTag.visible = inSight;
+          if (p.spotMarker) {
+            p.spotMarker.visible = inSight;
+            if (inSight) {
+              const dist = Math.hypot(p.x - camPos.x, headY - camPos.y, p.z - camPos.z);
+              const fovFactor = Math.tan(THREE.MathUtils.degToRad((this.camera.fov || 75) * 0.5));
+              const parentScale = Math.max(0.35, p.meshGroup?.scale.y || 1);
+              const worldSize = Math.max(0.38, Math.min(4.2, dist * fovFactor * 0.055));
+              const s = worldSize / parentScale;
+              p.spotMarker.scale.set(s, s, 1);
+              const baseY = (p.crouching ? 1.85 : 2.38) / parentScale;
+              p.spotMarker.position.y = baseY + Math.min(1.8, (worldSize * 0.55) / parentScale);
+            }
+          }
         }
       }
     }

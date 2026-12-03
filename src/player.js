@@ -41,6 +41,75 @@ function createNameTagSprite(text) {
   return sprite;
 }
 
+let sharedSpotMarkerMat = null;
+function createSpotMarkerSprite() {
+  if (typeof document === 'undefined') return null;
+  if (!sharedSpotMarkerMat) {
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 64;
+    const ctx = c.getContext('2d');
+
+    // Losango superior de alto contraste (visível em céu, neve, areia e sombras)
+    ctx.beginPath();
+    ctx.moveTo(32, 8);
+    ctx.lineTo(48, 24);
+    ctx.lineTo(32, 40);
+    ctx.lineTo(16, 24);
+    ctx.closePath();
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(10, 12, 16, 0.92)';
+    ctx.lineWidth = 7;
+    ctx.stroke();
+
+    const grad = ctx.createLinearGradient(32, 8, 32, 40);
+    grad.addColorStop(0, '#ff4d4f');
+    grad.addColorStop(1, '#f97316');
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+
+    // Ponto central luminoso
+    ctx.beginPath();
+    ctx.arc(32, 24, 3.6, 0, Math.PI * 2);
+    ctx.fillStyle = '#fef08a';
+    ctx.fill();
+
+    // Seta apontando para baixo (direção da cabeça do jogador)
+    ctx.beginPath();
+    ctx.moveTo(23, 45);
+    ctx.lineTo(32, 56);
+    ctx.lineTo(41, 45);
+    ctx.closePath();
+    ctx.strokeStyle = 'rgba(10, 12, 16, 0.92)';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    ctx.fillStyle = '#ff4d4f';
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    sharedSpotMarkerMat = new THREE.SpriteMaterial({
+      map: tex,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+    });
+  }
+  const sprite = new THREE.Sprite(sharedSpotMarkerMat);
+  sprite.scale.set(0.45, 0.45, 1);
+  sprite.position.set(0, 2.55, 0);
+  sprite.renderOrder = 6;
+  sprite.visible = false;
+  return sprite;
+}
+
 const extrudedWeaponMat = new THREE.MeshLambertMaterial({
   vertexColors: true,
   flatShading: true,
@@ -611,6 +680,12 @@ export class Player {
     if (this.nameTag) {
       this.meshGroup.add(this.nameTag);
     }
+
+    // Símbolo de identificação visual quando o jogador está em linha de visão
+    this.spotMarker = createSpotMarkerSprite();
+    if (this.spotMarker) {
+      this.meshGroup.add(this.spotMarker);
+    }
   }
 
   _attachRemoteWeapon(weaponId) {
@@ -758,6 +833,7 @@ export class Player {
 
     this.meshGroup.visible = true;
     if (this.nameTag) this.nameTag.visible = false;
+    if (this.spotMarker) this.spotMarker.visible = false;
     if (this.shieldMesh) this.shieldMesh.visible = false;
   }
 
