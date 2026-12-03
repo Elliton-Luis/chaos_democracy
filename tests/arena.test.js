@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { PLAYER, WEAPONS, WEAPON_CATEGORIES, WEAPON_LIST } from '../src/config.js';
+import { MAPS, PLAYER, WEAPONS, WEAPON_CATEGORIES, WEAPON_LIST } from '../src/config.js';
 import { ODD_WEAPONS } from '../src/odd_weapons.js';
 import { ODD_WEAPON_ART } from '../src/odd_weapon_art.js';
 import { Weapon } from '../src/weapon.js';
 import { ACCUMULATE_RULE, CHOOSE_RULE, MYSTERY_RULE, RuleVoteRound, TEST_RULE_IDS, getChaosEffects } from '../src/rule_vote.js';
-import { stepPlayerPhysics } from '../src/physics.js';
+import { buildCollidersFromMap, stepPlayerPhysics } from '../src/physics.js';
+import { PracticeBot } from '../src/practice_bot.js';
 import { World } from '../src/world.js';
 import { applyHurricaneWind } from '../src/hurricane.js';
 import { createShotMessage, createStateMessage, generateRoomCode, parseRoomCode } from '../src/network/protocol.js';
@@ -14,6 +15,27 @@ import { ImmortalHunter, HUNTER_ID } from '../src/hunter.js';
 import { CompanyEncounter, CRYSTAL_BOSS_HEALTH, CRYSTAL_BOSS_ID, GHOST_ID } from '../src/company.js';
 import { StateInterpolator } from '../src/network/sync.js';
 import { Game } from '../src/game.js';
+
+test('os bots de teste completam a patrulha e pulam com a física do estande', () => {
+  const map = MAPS.shooting_range;
+  const colliders = buildCollidersFromMap(map);
+  const dt = 1 / 60;
+  for (const spawn of map.practiceBots) {
+    const bot = new PracticeBot(spawn);
+    const player = { ...spawn, vx: 0, vy: 0, vz: 0, grounded: true };
+    const visited = new Set();
+    let peak = 0;
+    for (let tick = 0; tick < 1_200; tick++) {
+      const input = bot.step(player, dt);
+      stepPlayerPhysics(player, input, colliders, dt, PLAYER);
+      visited.add(bot.waypoint);
+      peak = Math.max(peak, player.y);
+      assert.ok(Math.abs(player.x) < map.size / 2 && Math.abs(player.z) < map.size / 2);
+    }
+    assert.equal(visited.size, spawn.route.length, spawn.id);
+    assert.ok(peak > 1, spawn.id);
+  }
+});
 
 test('os 21 itens entram no arsenal com silhuetas próprias e podem ser usados', () => {
   assert.equal(new Set(ODD_WEAPONS.map(({ id }) => id)).size, 21);

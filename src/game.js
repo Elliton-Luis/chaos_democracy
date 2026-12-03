@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { GRAPHICS_PRESETS, GRENADES, MAPS, MATCH, PLAYABLE_MAP_IDS, PLAYER, SIMULATION, WEAPONS, WEAPON_CATEGORIES, WEAPON_LIST } from './config.js';
 import { World } from './world.js';
 import { Player } from './player.js';
+import { PracticeBot } from './practice_bot.js';
 import { Weapon } from './weapon.js';
 import { HUNTER_ID, HUNTER_NAME } from './hunter.js';
 import { CRYSTAL_BOSS_HEALTH, CRYSTAL_BOSS_ID, CRYSTAL_BOSS_NAME, GHOST_ID } from './company.js';
@@ -564,10 +565,10 @@ export class Game {
     this.localPlayer.spawnProtectionTimer = 0;
     this.ui.setSpawnProtection(false);
     this.ui.setTestRules([]);
-    this.ui.setNetworkStatus('Estande livre · [T] Regras · [M] Arsenal');
+    const bots = this.mapData.practiceBots || [];
+    this.ui.setNetworkStatus(`Estande livre · ${bots.length} bots móveis · [T] Regras · [M] Arsenal`);
 
-    // Spawna os dummies de teste definidos pelo mapa
-    for (const d of this.mapData.dummies || []) {
+    for (const d of [...(this.mapData.dummies || []), ...bots]) {
       const dummy = this._addRemotePlayer({
         id: d.id,
         name: d.name,
@@ -576,6 +577,7 @@ export class Game {
         spawnIndex: 0,
       });
       dummy.isDummy = true;
+      if (d.route) dummy.practiceBot = new PracticeBot(d);
       dummy.dummySpawn = { x: d.x, y: d.y, z: d.z, yaw: d.yaw };
       dummy.spawnAt(dummy.dummySpawn);
       dummy.spawnProtectionTimer = 0;
@@ -2822,6 +2824,7 @@ export class Game {
     if (!player) return;
 
     player.spawnAt(msg.spawn);
+    player.practiceBot?.reset();
     player.setAlive(true);
     this.interpolator.clearPlayer(player.id);
     this._refreshScoreboard();
@@ -3186,12 +3189,18 @@ export class Game {
       for (const player of this.players.values()) {
         if (player.isDummy && player.alive) {
           this._stepGravityPull(player, dt);
-          if (this.world.hurricane || !player.grounded || Math.hypot(player.vx, player.vz) > 0.01) {
+          if (player.practiceBot || this.world.hurricane || !player.grounded || Math.hypot(player.vx, player.vz) > 0.01) {
             const slip = player.oddStatus.slip > this._gameTimeMs;
             const floating = player.oddStatus.float > this._gameTimeMs;
             const opts = slip || floating ? { ...surfaceOpts, friction: slip ? Math.min(0.07, surfaceOpts.friction) : surfaceOpts.friction,
               gravityMult: floating ? 0.18 : 1 } : surfaceOpts;
-            stepPlayerPhysics(player, { moveX: 0, moveZ: 0 }, this.world.getColliders(), dt, this._chaosPhysics, this.world.getRamps(), opts);
+            const input = player.practiceBot?.step(player, dt, {
+              autoJump: this._chaosEffects.autoJump,
+              noJump: player.oddStatus.mustard > this._gameTimeMs,
+              speedMult: (player.gluedUntil > this._gameTimeMs ? player.glueSpeedMult : 1) *
+                (player.oddStatus.overdrive?.until > this._gameTimeMs ? player.oddStatus.overdrive.speedBoost : 1),
+            }) ?? { moveX: 0, moveZ: 0 };
+            stepPlayerPhysics(player, input, this.world.getColliders(), dt, this._chaosPhysics, this.world.getRamps(), opts);
           }
         }
         if (player.alive) {

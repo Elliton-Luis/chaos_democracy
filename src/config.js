@@ -1886,6 +1886,14 @@ export const MAPS = {
       { id: 'dummy-24m', name: 'Dummy 24m', skinId: 'urbano', weaponId: 'ak47', x: 0, y: 0, z: -6, yaw: Math.PI },
       { id: 'dummy-36m', name: 'Dummy 36m (Longe)', skinId: 'casual', weaponId: 'sniper', x: 3.5, y: 0, z: -18, yaw: Math.PI },
     ],
+    practiceBots: [
+      { id: 'bot-patrulha', name: 'Bot Patrulheiro', skinId: 'urbano', weaponId: 'smg', x: 2, y: 0, z: 10, yaw: 0,
+        speed: 0.62, jumpEvery: 4.2, route: [{ x: 8, z: 10 }, { x: -8, z: 10 }] },
+      { id: 'bot-salto', name: 'Bot Saltador', skinId: 'casual', weaponId: 'pistol9mm', x: 6, y: 0, z: -2, yaw: 0,
+        speed: 0.82, jumpEvery: 1.65, route: [{ x: -7, z: -2 }, { x: -7, z: -8 }, { x: 7, z: -8 }, { x: 7, z: -2 }] },
+      { id: 'bot-ziguezague', name: 'Bot Zigue-Zague', skinId: 'urbano', weaponId: 'ak47', x: -6, y: 0, z: -13, yaw: 0,
+        speed: 0.98, jumpEvery: 2.7, route: [{ x: -2, z: -17 }, { x: 3, z: -12 }, { x: 8, z: -18 }, { x: -6, z: -16 }] },
+    ],
   },
 };
 
