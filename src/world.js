@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { EFFECTS, PLAYER, WEAPONS } from './config.js';
 import { buildCollidersFromMap, getRampHeightAt } from './physics.js';
 import { applyHurricaneWind, Hurricane } from './hurricane.js';
+import { HUNTER_ID, ImmortalHunter } from './hunter.js';
 import { createArenaTextureSet, createFireTexture, createSmokeTexture } from './textures.js';
 
 // Objetos temporários reutilizáveis (evita spikes de Garbage Collection)
@@ -927,6 +928,26 @@ export class World {
     }
   }
 
+  setHunter(active, players) {
+    if (active === Boolean(this.hunter)) return;
+    if (!active) {
+      this.hunter.dispose();
+      this.hunter = null;
+      return;
+    }
+    const candidates = this.mapData.spawns;
+    let spawn = candidates[0];
+    let best = -1;
+    for (const point of candidates) {
+      let clearance = Infinity;
+      for (const p of players.values()) {
+        if (p.alive && !p.isDummy) clearance = Math.min(clearance, (p.x - point.x) ** 2 + (p.z - point.z) ** 2);
+      }
+      if (clearance > best) { spawn = point; best = clearance; }
+    }
+    this.hunter = new ImmortalHunter(this.scene, { x: spawn.x, y: spawn.y ?? 0, z: spawn.z });
+  }
+
   stepHurricane(dt) {
     const vortex = this.hurricane;
     if (vortex) vortex.moveToTime(vortex.travelTime + dt);
@@ -1088,7 +1109,9 @@ export class World {
 
       // 2. Checa colisão direta com jogadores vivos
       let hitPlayerId = null;
+      if (this.hunter?.contains(r.x, r.y, r.z, 0.15)) hitPlayerId = HUNTER_ID;
       for (const p of players.values()) {
+        if (hitPlayerId) break;
         if (!p.alive) continue;
         if (p.id === r.shooterId && r.age < 0.14) continue;
         const horizDist = Math.hypot(r.x - p.x, r.z - p.z);
@@ -1364,6 +1387,7 @@ export class World {
   }
 
   updateEffects(dt) {
+    this.hunter?.update(dt);
     this.hurricane?.update(dt);
     // Atualiza traçadores animados (projétil viajando até o impacto)
     let tracersDirty = false;
@@ -1541,6 +1565,7 @@ export class World {
   }
 
   dispose() {
+    this.setHunter(false);
     this.setHurricane(false);
     this.scene.remove(this.group);
     for (const mesh of this.solidMeshes) {

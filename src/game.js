@@ -2314,7 +2314,8 @@ export class Game {
         const hunter = this.world.hunter;
         if (shooter && hunter && Math.hypot(shooter.x - hunter.x, shooter.y - hunter.y, shooter.z - hunter.z) <= weaponCfg.maxRange + 4 &&
             hasLineOfSight(shooter.x, shooter.y + 1.4, shooter.z, hunter.x, hunter.y + 1.45, hunter.z, this.world.getColliders())) {
-          hunter.repel(shooter, Math.min(19, totalDamage * 0.19));
+          const force = weaponCfg.id === 'minigun' ? 0.27 : 0.19;
+          hunter.repel(shooter, Math.min(19, totalDamage * force));
         }
         continue;
       }

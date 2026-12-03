@@ -40,6 +40,7 @@ export const MSG = {
 
 export const ROOM_MODES = {
   democracy: { prefix: 'D', label: 'Democracia' },
+  chaos: { prefix: 'C', label: 'Caos' },
   normal: { prefix: 'N', label: 'FPS' },
 };
 
@@ -60,7 +61,7 @@ export function parseRoomCode(rawCode, length = 6) {
   const mode = Object.keys(ROOM_MODES).find((key) => code.startsWith(`${ROOM_MODES[key].prefix}-`));
   const suffix = code.slice(2);
   if (!mode || suffix.length !== length || [...suffix].some((char) => !CODE_CHARS.includes(char))) {
-    throw new Error('Use um código completo, como D-ABC234 ou N-ABC234.');
+    throw new Error('Use um código completo, como D-ABC234, C-ABC234 ou N-ABC234.');
   }
   return { code, mode };
 }

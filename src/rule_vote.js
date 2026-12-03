@@ -9,11 +9,13 @@ export const ACCUMULATE_RULE_CHANCE = 0.1; // 10% de chance de aparecer na vota�
 export const REMOVE_RULE = 'remove_rule';
 export const BAN_WEAPON = 'ban_weapon';
 export const MYSTERY_RULE = 'mystery';
+export const CHOOSE_RULE = 'choose_rule';
 export const AUTO_RULE_INTERVAL_MS = 60_000;
 
 export const CHAOS_RULES = {
   company: { icon: '👁️', accent: '#e8799a', tag: 'SECRETA', name: 'Companhia', description: 'Você não vai ficar sozinho.', hiddenInCatalog: true, effects: { hunter: true } },
   [MYSTERY_RULE]: { icon: '❔', accent: '#c084fc', tag: 'ESPECIAL', special: true, name: '???', description: 'Sorteia e revela uma regra surpresa.' },
+  [CHOOSE_RULE]: { icon: '📜', accent: '#38bdf8', tag: 'ESPECIAL', special: true, name: 'Escolher Qualquer Regra', description: 'Abre o catálogo de regras disponíveis para uma segunda votação.' },
   hurricane: {
     icon: '🌪️', accent: '#7dd3fc', tag: 'FÍSICA', name: 'Furacão na Arena',
     description: 'O furacão percorre a arena, puxa jogadores, desvia projéteis e apaga Molotovs até a próxima regra, mesmo se acumular.',
@@ -191,10 +193,12 @@ export class RuleVoteRound {
     }
     if ((this.activeRules.length || this.accumulating) && this.random() < 0.45) options.push(REMOVE_RULE);
     if (this.banCandidates().length && this.random() < 0.35) options.push(BAN_WEAPON);
+    if (this.effectCandidates(false).length && this.random() < 0.35) options.push(CHOOSE_RULE);
     // Se restarem poucas regras novas, ainda ofereça quatro opções distintas.
     this.options = shuffled([...options, ...inactive, ...active].slice(0, 4), this.random);
     this.roundDeadline = now + RULE_VOTE_DURATION_MS;
-    this.openStage('rules', this.options, options.includes(REMOVE_RULE) || options.includes(BAN_WEAPON) ? now + RULE_VOTE_DURATION_MS / 2 : this.roundDeadline);
+    const hasFollowUp = options.some((id) => id === REMOVE_RULE || id === BAN_WEAPON || id === CHOOSE_RULE);
+    this.openStage('rules', this.options, hasFollowUp ? now + RULE_VOTE_DURATION_MS / 2 : this.roundDeadline);
     return true;
   }
 
@@ -266,10 +270,12 @@ export class RuleVoteRound {
     const pickPool = top > 0 ? tied : (fallbackPool.length ? fallbackPool : this.options);
     let winner = pickPool.length ? pickPool[Math.floor(this.random() * pickPool.length)] : null;
     const tie = top === 0 || tied.length > 1;
-    if (this.stage === 'rules' && (winner === REMOVE_RULE || winner === BAN_WEAPON) && now < this.roundDeadline) {
-      const options = winner === REMOVE_RULE
-        ? [...this.activeRules, ...(this.accumulating ? [ACCUMULATE_RULE] : [])]
-        : this.banCandidates();
+    const hasFollowUp = this.stage === 'rules' && (winner === REMOVE_RULE || winner === BAN_WEAPON || winner === CHOOSE_RULE);
+    if (hasFollowUp && now < this.roundDeadline) {
+      let options;
+      if (winner === REMOVE_RULE) options = [...this.activeRules, ...(this.accumulating ? [ACCUMULATE_RULE] : [])];
+      else if (winner === BAN_WEAPON) options = this.banCandidates();
+      else options = this.effectCandidates(false).sort((a, b) => CHAOS_RULES[a].name.localeCompare(CHAOS_RULES[b].name, 'pt-BR'));
       if (options.length) {
         this.openStage(winner, options, this.roundDeadline);
         return true;
@@ -306,7 +312,7 @@ export class RuleVoteRound {
     } else if (winner && CHAOS_RULES[winner]?.effects) {
       this.activeRules = [winner];
     }
-    this.result = { winner: this.stage === 'rules' && (winner === REMOVE_RULE || winner === BAN_WEAPON) ? null : winner, tie, mystery, stage: this.stage };
+    this.result = { winner: hasFollowUp ? null : winner, tie, mystery, stage: this.stage };
     this.options = [];
     this.votes.clear();
     this.nextVoteAt = now + RULE_VOTE_INTERVAL_MS;

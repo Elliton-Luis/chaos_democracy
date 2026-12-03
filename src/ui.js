@@ -2,7 +2,7 @@
 // Inclui cache de valores para evitar atualizações redundantes de DOM.
 
 import { COSMETICS, DEFAULT_APPEARANCE, MAPS, PLAYABLE_MAP_IDS, SKINS, WEAPONS, WEAPON_CATEGORIES } from './config.js';
-import { ACCUMULATE_RULE, BAN_WEAPON, CHAOS_RULES, REMOVE_RULE } from './rule_vote.js';
+import { ACCUMULATE_RULE, BAN_WEAPON, CHAOS_RULES, CHOOSE_RULE, REMOVE_RULE } from './rule_vote.js';
 import { ROOM_MODES } from './network/protocol.js';
 import { createCosmeticIconDataURL, createMapPreviewDataURL, createWeaponIconDataURL, createWeaponSpriteDataURL } from './textures.js';
 
@@ -137,6 +137,7 @@ export class UI {
       hudRuleActive: document.getElementById('hud-rule-active'),
       hudRuleResult: document.getElementById('hud-rule-result'),
       hudRuleTimer: document.getElementById('hud-rule-timer'),
+      hudRuleTimerLabel: document.getElementById('hud-rule-timer-label'),
       btnPauseRuleVote: document.getElementById('btn-pause-rule-vote'),
       btnCloseMapVote: document.getElementById('btn-close-map-vote'),
       btnVoteLeave: document.getElementById('btn-vote-leave'),
@@ -343,7 +344,7 @@ export class UI {
 
   _renderRulesCatalog() {
     if (!this.el.rulesCatalogGrid) return;
-    const entries = Object.entries(CHAOS_RULES);
+    const entries = Object.entries(CHAOS_RULES).filter(([, rule]) => !rule.hiddenInCatalog);
     if (this.el.rulesCatalogCount) {
       this.el.rulesCatalogCount.textContent = `${entries.length} REGRAS`;
     }
@@ -1252,6 +1253,7 @@ export class UI {
     this.el.hudRuleState.classList.toggle('hidden', !state);
     this._ruleVoteClockKey = null;
     if (!state) return;
+    this.el.hudRuleTimerLabel.textContent = state.stage === 'automatic' ? 'Próxima regra em' : '[T] Chamar votação · Próxima em';
 
     // HUD de regras ativas com ícones e pílulas coloridas bem visíveis
     this.el.hudRuleActive.innerHTML = '';
@@ -1282,10 +1284,11 @@ export class UI {
     const bans = state.bannedWeapons.map((id) => WEAPONS[id].name);
     let resultText = '';
     if (result) {
-      const { stage, winner, tie } = result;
+      const { stage, winner, tie, mystery } = result;
       if (!winner) resultText = 'Sem decisão · Tudo mantido';
       else {
-        const label = stage === BAN_WEAPON ? '🚫 Banida' : stage === REMOVE_RULE ? '🗑️ Removida' : '🏆 Ativada';
+        const label = stage === BAN_WEAPON ? '🚫 Banida' : stage === REMOVE_RULE ? '🗑️ Removida'
+          : mystery ? '❔ Sorteada' : stage === 'automatic' ? '⚡ Nova regra' : '🏆 Ativada';
         const rObj = stage === BAN_WEAPON ? WEAPONS[winner] : CHAOS_RULES[winner];
         const name = stage === BAN_WEAPON ? rObj.name : `${rObj?.icon || ''} ${rObj?.name || winner}`.trim();
         resultText = `${label}: ${name}${tie ? ' (sorteio)' : ''}`;
@@ -1296,18 +1299,20 @@ export class UI {
 
     const votes = new Map(state.votes);
     const banStage = state.stage === BAN_WEAPON;
+    const catalogStage = state.stage === CHOOSE_RULE;
     this.el.ruleVoteTitle.textContent = banStage
       ? '🚫 QUAL ARMA VAI SER BANIDA?'
       : state.stage === REMOVE_RULE
         ? '🗑️ QUAL REGRA VAI CAIR?'
-        : '⚖️ VOTAÇÃO DE CAOS';
-    if (this._lastRuleBallotId !== state.id) this.el.ruleVoteGrid.scrollTop = 0;
+        : catalogStage ? '📜 ESCOLHER QUALQUER REGRA' : '⚖️ VOTAÇÃO DE CAOS';
+    const previousScroll = this._lastRuleBallotId === state.id ? this.el.ruleVoteGrid.scrollTop : 0;
     this._lastRuleBallotId = state.id;
     const picked = votes.get(localId);
     const counts = new Map(state.options.map((id) => [id, 0]));
     for (const id of votes.values()) counts.set(id, counts.get(id) + 1);
     const totalVotes = votes.size;
-    this.el.ruleVoteStatus.textContent = `${totalVotes}/${state.eligibleCount} votaram${picked ? ' · Seu voto foi registrado' : ' · Clique ou aperte 1–4 para votar'}`;
+    const hint = catalogStage ? ' · Role o catálogo e clique em uma regra' : ' · Clique ou aperte 1–4 para votar';
+    this.el.ruleVoteStatus.textContent = `${totalVotes}/${state.eligibleCount} votaram${picked ? ' · Seu voto foi registrado' : hint}`;
     this.el.ruleVoteGrid.replaceChildren(...state.options.map((id, index) => {
       const rule = banStage ? WEAPONS[id] : CHAOS_RULES[id];
       const accent = banStage ? '#ef4444' : (rule.accent || '#a855f7');
@@ -1377,6 +1382,7 @@ export class UI {
       button.append(iconBox, body);
       return button;
     }));
+    this.el.ruleVoteGrid.scrollTop = previousScroll;
   }
 
   updateRuleVoteClock(remainingMs) {

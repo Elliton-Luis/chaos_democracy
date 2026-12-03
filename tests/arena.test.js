@@ -5,11 +5,12 @@ import { PLAYER, WEAPONS, WEAPON_CATEGORIES, WEAPON_LIST } from '../src/config.j
 import { ODD_WEAPONS } from '../src/odd_weapons.js';
 import { ODD_WEAPON_ART } from '../src/odd_weapon_art.js';
 import { Weapon } from '../src/weapon.js';
-import { ACCUMULATE_RULE, RuleVoteRound, getChaosEffects } from '../src/rule_vote.js';
+import { ACCUMULATE_RULE, CHOOSE_RULE, MYSTERY_RULE, RuleVoteRound, getChaosEffects } from '../src/rule_vote.js';
 import { stepPlayerPhysics } from '../src/physics.js';
 import { World } from '../src/world.js';
 import { applyHurricaneWind } from '../src/hurricane.js';
-import { createStateMessage } from '../src/network/protocol.js';
+import { createStateMessage, generateRoomCode, parseRoomCode } from '../src/network/protocol.js';
+import { ImmortalHunter, HUNTER_ID } from '../src/hunter.js';
 import { StateInterpolator } from '../src/network/sync.js';
 
 test('os 20 itens entram no arsenal com silhuetas próprias e podem ser usados', () => {
@@ -37,14 +38,13 @@ function closeVote(round, choice) {
   round.finish(2);
 }
 
-test('o furacão sobrevive a votação em branco, mas termina na próxima regra acumulada', () => {
-  const round = new RuleVoteRound();
+test('o furacão termina quando uma votação em branco sorteia outra regra acumulada', () => {
+  const round = new RuleVoteRound(() => 0);
   round.accumulating = true;
   round.activeRules = ['turbo'];
   closeVote(round, 'hurricane');
-  closeVote(round, null);
   assert.equal(getChaosEffects(round.activeRules).hurricane, true);
-  closeVote(round, 'moon');
+  closeVote(round, null);
   assert.deepEqual(round.activeRules, ['turbo', 'moon']);
 });
 
@@ -132,4 +132,74 @@ test('outros clientes recebem a abertura e o fechamento do guarda-chuva', () => 
   states.pushSnapshot('p', createStateMessage('p', { ...pose, umbrellaOpen: false }), 150);
   assert.equal(states.sample('p', 130).umbrellaOpen, true);
   assert.equal(states.sample('p', 170).umbrellaOpen, false);
+});
+
+test('modo Caos troca a regra após cada minuto sem abrir votação', () => {
+  assert.equal(parseRoomCode(generateRoomCode('chaos')).mode, 'chaos');
+  const round = new RuleVoteRound(() => 0);
+  assert.equal(round.stepAutomatic(100), false);
+  assert.equal(round.stepAutomatic(60_099), false);
+  assert.equal(round.stepAutomatic(60_100), true);
+  const first = round.snapshot(60_100, 2);
+  assert.equal(first.stage, 'automatic');
+  assert.deepEqual(first.options, []);
+  assert.deepEqual(first.activeRules, ['company']);
+  assert.equal(round.stepAutomatic(120_100), true);
+  assert.equal(round.activeRules.length, 1);
+  assert.notEqual(round.activeRules[0], first.activeRules[0]);
+});
+
+test('??? revela uma regra aplicável sem sortear Companhia ou uma arma banida', () => {
+  const round = new RuleVoteRound(() => 0);
+  round.bannedWeapons = ['knife', 'pistol9mm'];
+  closeVote(round, MYSTERY_RULE);
+  assert.equal(round.result.mystery, true);
+  assert.deepEqual(round.activeRules, ['hurricane']);
+});
+
+test('Escolher Qualquer Regra abre o catálogo e aplica o voto da segunda etapa', () => {
+  const round = new RuleVoteRound(() => 0);
+  const eligible = new Set(['player']);
+  round.bannedWeapons = ['knife'];
+  round.start(100);
+  assert.ok(round.options.includes(CHOOSE_RULE));
+  const firstBallot = round.id;
+  assert.equal(round.cast(firstBallot, 'player', CHOOSE_RULE, 101, eligible), true);
+  round.finish(102);
+  assert.equal(round.stage, CHOOSE_RULE);
+  assert.ok(round.options.length > 4);
+  assert.ok(!round.options.includes('company') && !round.options.includes('knives_only') && !round.options.includes(CHOOSE_RULE));
+  assert.equal(round.cast(firstBallot, 'player', 'moon', 103, eligible), false);
+  assert.equal(round.cast(round.id, 'player', 'moon', 103, eligible), true);
+  round.finish(104);
+  assert.deepEqual(round.activeRules, ['moon']);
+  assert.equal(round.open, false);
+});
+
+test('Caçador ignora mortos, sofre recuo e cola e encosta só quando atravessa a parede', () => {
+  const scene = new THREE.Scene();
+  const hunter = new ImmortalHunter(scene, { x: 0, y: 0, z: 0 });
+  const close = { x: 0, y: 0, z: 3, alive: true };
+  const players = new Map([
+    ['dead', { x: -0.1, y: 0, z: 0, alive: false }],
+    ['far', { x: -8, y: 0, z: 0, alive: true }], ['close', close],
+  ]);
+  const wall = { minX: -4, maxX: 4, minY: 0, maxY: 4, minZ: 2.3, maxZ: 2.55 };
+  hunter.wakeTime = 0;
+  hunter.repel(close, 12);
+  hunter.step(0.05, players, 15, [wall]);
+  assert.ok(hunter.z < 0);
+  hunter.vz = 0;
+  hunter.slowTime = 1;
+  const before = hunter.z;
+  hunter.step(0.1, players, 15, [wall]);
+  assert.ok(hunter.z > before && hunter.z - before < 0.25);
+  hunter.z = 2.08;
+  assert.equal(hunter.step(0.01, players, 15, [wall]), null);
+  let victim = null;
+  for (let i = 0; i < 120 && !victim; i++) victim = hunter.step(1 / 60, players, 15, [wall]);
+  assert.equal(victim, close);
+  assert.equal(hunter.hitMesh.userData.playerId, HUNTER_ID);
+  hunter.dispose();
+  assert.equal(scene.children.length, 0);
 });

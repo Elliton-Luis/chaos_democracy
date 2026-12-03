@@ -37,7 +37,7 @@ A vida começa a se regenerar após 4 segundos sem tomar dano. O Lançador de Ve
 
 ## Regras de caos
 
-Escolha **FPS** ou **Democracia** antes de criar uma sala ou abrir o Mapa de Teste. Salas **Democracia** usam códigos `D-…` e têm votações de regras. Salas **FPS** usam códigos `N-…` e seguem direto no combate após a escolha do mapa. Ao entrar, o código determina a sala e o modo.
+Escolha **FPS**, **Democracia** ou **Caos** antes de criar uma sala ou abrir o Mapa de Teste. Salas **Democracia** (`D-…`) votam nas regras. Salas **Caos** (`C-…`) recebem uma regra aleatória por minuto, anunciada no HUD. Salas **FPS** (`N-…`) seguem direto no combate após a escolha do mapa. O código de entrada determina o modo da sala.
 
 - **Arsenal (`M`):** experimente as categorias Secundária e Corpo a Corpo. A Placa PARE vira escudo com o botão direito, o Estilingue atira em arco e pistolas de utilidade podem criar fumaça, curar ou empurrar.
 - **Furacão na Arena (Democracia):** o vento puxa jogadores, levanta quem chega perto do centro e desvia granadas, facas arremessadas e outros projéteis. O furacão acaba quando a próxima regra entra, inclusive no modo acumulativo.
