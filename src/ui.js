@@ -18,6 +18,13 @@ export class UI {
       btnTestRange: document.getElementById('btn-test-range'),
       btnJoin: document.getElementById('btn-join'),
       btnOpenSettings: document.getElementById('btn-open-settings'),
+      btnOpenRulesCatalog: document.getElementById('btn-open-rules-catalog'),
+      btnPauseRulesCatalog: document.getElementById('btn-pause-rules-catalog'),
+      rulesCatalogOverlay: document.getElementById('rules-catalog-overlay'),
+      rulesCatalogCount: document.getElementById('rules-catalog-count'),
+      rulesCatalogTabs: document.getElementById('rules-catalog-tabs'),
+      rulesCatalogGrid: document.getElementById('rules-catalog-grid'),
+      btnCloseRulesCatalog: document.getElementById('btn-close-rules-catalog'),
       menuStatus: document.getElementById('menu-status'),
 
       settingsOverlay: document.getElementById('settings-overlay'),
@@ -83,7 +90,14 @@ export class UI {
       reloadWrap: document.getElementById('hud-reload-wrap'),
       reloadBar: document.getElementById('hud-reload-bar'),
 
-      weaponSelector: document.getElementById('weapon-selector'),
+      menuSelectedWeaponImg: document.getElementById('menu-selected-weapon-img'),
+      menuSelectedWeaponName: document.getElementById('menu-selected-weapon-name'),
+      menuSelectedWeaponDesc: document.getElementById('menu-selected-weapon-desc'),
+      btnOpenWeaponSelect: document.getElementById('btn-open-weapon-select'),
+      weaponSelectOverlay: document.getElementById('weapon-select-overlay'),
+      weaponSelectGrid: document.getElementById('weapon-select-grid'),
+      btnCancelWeaponSelect: document.getElementById('btn-cancel-weapon-select'),
+      btnCloseWeaponSelect: document.getElementById('btn-close-weapon-select'),
       menuSelectedOutfitImg: document.getElementById('menu-selected-outfit-img'),
       menuSelectedOutfitName: document.getElementById('menu-selected-outfit-name'),
       menuSelectedOutfitDesc: document.getElementById('menu-selected-outfit-desc'),
@@ -174,6 +188,7 @@ export class UI {
       this.el.playerName.value = saved.name;
     }
     this._custTab = 'outfit';
+    this._rulesCatalogFilter = 'ALL';
     this._hubCategory = 'primary';
     this._hubLoadout = { primary: this.selectedWeapon, secondary: 'pistol9mm', melee: 'knife' };
     this._onSelectLoadoutWeapon = null;
@@ -225,8 +240,8 @@ export class UI {
 
     this._bindSelectors();
     this._updateMenuAppearanceLabel();
-    this._injectMenuWeaponIcons();
-    this._syncSelectedWeaponCard();
+    this._updateMenuSelectedWeaponLabel();
+    this._renderRulesCatalog();
 
     const params = new URLSearchParams(window.location.search);
     const codeFromUrl = params.get('sala');
@@ -259,26 +274,85 @@ export class UI {
     }
   }
 
-  _injectMenuWeaponIcons() {
-    if (!this.el.weaponSelector) return;
-    for (const btn of this.el.weaponSelector.querySelectorAll('.option-card[data-weapon]')) {
-      if (btn.querySelector('.menu-weapon-icon')) continue;
-      const wid = btn.dataset.weapon;
-      const url = createWeaponIconDataURL(wid);
-      if (!url) continue;
+  _updateMenuSelectedWeaponLabel() {
+    const w = WEAPONS[this.selectedWeapon] || WEAPONS.ak47;
+    if (this.el.menuSelectedWeaponName) this.el.menuSelectedWeaponName.textContent = w.name;
+    if (this.el.menuSelectedWeaponDesc) this.el.menuSelectedWeaponDesc.textContent = w.summary || '';
+    if (this.el.menuSelectedWeaponImg) this.el.menuSelectedWeaponImg.src = createWeaponIconDataURL(w.id);
+  }
+
+  _renderWeaponSelectGrid() {
+    if (!this.el.weaponSelectGrid) return;
+    this.el.weaponSelectGrid.innerHTML = '';
+    for (const id of WEAPON_CATEGORIES.primary) {
+      const w = WEAPONS[id];
+      if (!w) continue;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `hub-card${this.selectedWeapon === id ? ' selected' : ''}`;
+      btn.dataset.startWeapon = id;
+
       const img = document.createElement('img');
-      img.className = 'menu-weapon-icon';
-      img.src = url;
-      img.alt = wid;
-      btn.prepend(img);
+      img.src = createWeaponIconDataURL(id);
+      img.alt = w.name;
+
+      const name = document.createElement('span');
+      name.className = 'hub-name';
+      name.textContent = w.name;
+
+      const desc = document.createElement('span');
+      desc.className = 'hub-desc';
+      desc.textContent = w.summary || '';
+
+      btn.append(img, name, desc);
+      this.el.weaponSelectGrid.appendChild(btn);
     }
   }
 
-  _syncSelectedWeaponCard() {
-    if (!this.el.weaponSelector) return;
-    for (const btn of this.el.weaponSelector.querySelectorAll('.option-card')) {
-      btn.classList.toggle('selected', btn.dataset.weapon === this.selectedWeapon);
+  _renderRulesCatalog() {
+    if (!this.el.rulesCatalogGrid) return;
+    const entries = Object.entries(CHAOS_RULES);
+    if (this.el.rulesCatalogCount) {
+      this.el.rulesCatalogCount.textContent = `${entries.length} REGRAS`;
     }
+    const filter = this._rulesCatalogFilter || 'ALL';
+    const filtered = entries.filter(([, r]) => {
+      if (filter === 'ALL') return true;
+      return (r.tag || '').startsWith(filter);
+    });
+
+    this.el.rulesCatalogGrid.replaceChildren(...filtered.map(([, rule]) => {
+      const card = document.createElement('div');
+      card.className = `rule-vote-card rule-catalog-card${rule.special ? ' is-special' : ''}`;
+      card.style.setProperty('--rule-accent', rule.accent || '#a855f7');
+
+      const iconBox = document.createElement('div');
+      iconBox.className = 'rule-icon-box';
+      iconBox.textContent = rule.icon || '⚡';
+
+      const body = document.createElement('div');
+      body.className = 'rule-card-body';
+
+      const topRow = document.createElement('div');
+      topRow.className = 'rule-card-top';
+
+      const title = document.createElement('strong');
+      title.textContent = rule.name;
+
+      const tag = document.createElement('span');
+      tag.className = 'rule-tag-pill';
+      tag.textContent = rule.tag || 'CAOS';
+
+      topRow.append(title, tag);
+
+      const desc = document.createElement('p');
+      desc.className = 'rule-card-desc';
+      desc.textContent = rule.description;
+
+      body.append(topRow, desc);
+      card.append(iconBox, body);
+      return card;
+    }));
   }
 
   _updateMenuAppearanceLabel() {
@@ -433,12 +507,53 @@ export class UI {
       if (this._onPreviewSetAngle) this._onPreviewSetAngle(null, true);
     });
 
-    this.el.weaponSelector?.addEventListener('click', (e) => {
-      const card = e.target.closest('[data-weapon]');
-      if (!card) return;
-      this.selectedWeapon = card.dataset.weapon;
+    // Menu dedicado de Escolha de Arma Inicial
+    this.el.btnOpenWeaponSelect?.addEventListener('click', () => {
+      this._weaponBackup = this.selectedWeapon;
+      this._renderWeaponSelectGrid();
+      this.el.weaponSelectOverlay?.classList.remove('hidden');
+    });
+    this.el.btnCancelWeaponSelect?.addEventListener('click', () => {
+      if (this._weaponBackup) {
+        this.selectedWeapon = this._weaponBackup;
+        this._saveProfile();
+        this._updateMenuSelectedWeaponLabel();
+      }
+      this.el.weaponSelectOverlay?.classList.add('hidden');
+    });
+    this.el.btnCloseWeaponSelect?.addEventListener('click', () => {
+      this._weaponBackup = null;
       this._saveProfile();
-      this._syncSelectedWeaponCard();
+      this._updateMenuSelectedWeaponLabel();
+      this.el.weaponSelectOverlay?.classList.add('hidden');
+    });
+    this.el.weaponSelectGrid?.addEventListener('click', (e) => {
+      const card = e.target.closest('[data-start-weapon]');
+      if (!card) return;
+      this.selectedWeapon = card.dataset.startWeapon;
+      this._saveProfile();
+      this._updateMenuSelectedWeaponLabel();
+      this._renderWeaponSelectGrid();
+    });
+
+    // Aba dedicada para ver Todas as Regras de Caos
+    const openRulesCatalog = () => {
+      this._renderRulesCatalog();
+      this.el.rulesCatalogOverlay?.classList.remove('hidden');
+    };
+    this.el.btnOpenRulesCatalog?.addEventListener('click', openRulesCatalog);
+    this.el.btnPauseRulesCatalog?.addEventListener('click', openRulesCatalog);
+    this.el.btnCloseRulesCatalog?.addEventListener('click', () => {
+      this.el.rulesCatalogOverlay?.classList.add('hidden');
+    });
+    this.el.rulesCatalogTabs?.addEventListener('click', (e) => {
+      const tab = e.target.closest('[data-rule-filter]');
+      if (!tab) return;
+      this._rulesCatalogFilter = tab.dataset.ruleFilter;
+      for (const b of this.el.rulesCatalogTabs.querySelectorAll('.hub-tab')) {
+        b.classList.toggle('active', b === tab);
+      }
+      this._renderRulesCatalog();
     });
 
     const openSettings = () => this.el.settingsOverlay.classList.remove('hidden');
@@ -1224,6 +1339,7 @@ export class UI {
     this.el.pauseOverlay.classList.toggle('hidden', !paused);
     if (!paused) {
       this.el.settingsOverlay.classList.add('hidden');
+      this.el.rulesCatalogOverlay?.classList.add('hidden');
       this.el.pauseFeedback.textContent = '';
     }
   }

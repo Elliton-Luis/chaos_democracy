@@ -43,49 +43,14 @@
       </div>
 
       <div class="field">
-        <label>Arma Grande Inicial (Padrão: AK-47 + 9mm + Faca · [M] Hub)</label>
-        <div id="weapon-selector" class="option-grid option-grid-3">
-          <button type="button" class="option-card" data-weapon="smg">
-            <span>1. SMG</span>
-            <small>600 RPM · 30</small>
-          </button>
-          <button type="button" class="option-card" data-weapon="shotgun">
-            <span>2. Escopeta</span>
-            <small>8x13 dano · 6</small>
-          </button>
-          <button type="button" class="option-card" data-weapon="sniper">
-            <span>3. Sniper</span>
-            <small>Mira · HS 1.7x</small>
-          </button>
-          <button type="button" class="option-card selected" data-weapon="ak47">
-            <span>4. AK-47</span>
-            <small>500 RPM · 22 dano</small>
-          </button>
-          <button type="button" class="option-card" data-weapon="bazooka">
-            <span>5. Bazuca</span>
-            <small>Explosivo · 4.5m</small>
-          </button>
-          <button type="button" class="option-card" data-weapon="rpg">
-            <span>6. RPG-7</span>
-            <small>Explosivo · 5.5m</small>
-          </button>
-          <button type="button" class="option-card" data-weapon="minigun">
-            <span>7. Minigun</span>
-            <small>1400 RPM · 300</small>
-          </button>
-          <button type="button" class="option-card" data-weapon="wind_launcher">
-            <span>Lançador de Vento</span>
-            <small>Impulso forte · 30 tiros por vida</small>
-          </button>
-          <button type="button" class="option-card" data-weapon="gravity_launcher">
-            <span>Buraco de Bolso</span><small>Puxa jogadores</small>
-          </button>
-          <button type="button" class="option-card" data-weapon="glue_launcher">
-            <span>Cuspidor de Cola</span><small>Deixa os alvos lentos</small>
-          </button>
-          <button type="button" class="option-card" data-weapon="blink_launcher">
-            <span>Atalho de Bolso</span><small>Teleporta até o impacto</small>
-          </button>
+        <label>Arma Grande Inicial</label>
+        <div class="map-picker-row">
+          <img id="menu-selected-weapon-img" class="menu-picker-thumb menu-picker-thumb-wep" alt="" />
+          <div class="map-picker-current">
+            <strong id="menu-selected-weapon-name">AK-47</strong>
+            <small id="menu-selected-weapon-desc">500 RPM · 22 dano · 30</small>
+          </div>
+          <button type="button" id="btn-open-weapon-select" class="btn btn-secondary btn-map-open">Escolher Arma</button>
         </div>
       </div>
 
@@ -112,7 +77,10 @@
         <button id="btn-join" class="btn btn-secondary">Entrar</button>
       </div>
 
-      <button id="btn-open-settings" class="btn btn-ghost">Configurações</button>
+      <div class="modal-footer-row">
+        <button type="button" id="btn-open-rules-catalog" class="btn btn-secondary">📜 Todas as Regras</button>
+        <button type="button" id="btn-open-settings" class="btn btn-ghost">Configurações</button>
+      </div>
 
       <p id="menu-status" class="status-text"></p>
 
@@ -124,6 +92,46 @@
         <span><b>M / V</b> Armas / Votar Mapa</span>
         <span><b>R / Tab / F3</b> Recarga / Placar / FPS</span>
       </div>
+    </div>
+  </div>
+
+  <!-- Menu dedicado de Escolha de Arma Inicial -->
+  <div id="weapon-select-overlay" class="overlay hidden">
+    <div class="panel panel-arsenal">
+      <div class="hub-header">
+        <div>
+          <h2>ESCOLHER ARMA INICIAL</h2>
+          <p class="subtitle">Escolha sua arma grande padrão para entrar na partida (também pode trocar no [M])</p>
+        </div>
+      </div>
+      <div id="weapon-select-grid" class="hub-grid"></div>
+      <div class="modal-footer-row">
+        <button type="button" id="btn-cancel-weapon-select" class="btn btn-secondary">Cancelar</button>
+        <button type="button" id="btn-close-weapon-select" class="btn btn-primary">Confirmar e Voltar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Aba dedicada para consultar Todas as Regras de Caos -->
+  <div id="rules-catalog-overlay" class="overlay hidden">
+    <div class="panel rule-vote-panel">
+      <div class="hub-header">
+        <div>
+          <h2>📜 TODAS AS REGRAS DE CAOS</h2>
+          <p class="subtitle">Conheça todas as regras que podem entrar na votação do modo Democracia</p>
+        </div>
+        <div class="hub-timer" id="rules-catalog-count">29 REGRAS</div>
+      </div>
+      <div class="hub-tabs rules-catalog-tabs" id="rules-catalog-tabs">
+        <button type="button" class="hub-tab active" data-rule-filter="ALL">Todas</button>
+        <button type="button" class="hub-tab" data-rule-filter="CAOS">Caos</button>
+        <button type="button" class="hub-tab" data-rule-filter="FÍSICA">Física</button>
+        <button type="button" class="hub-tab" data-rule-filter="COMBATE">Combate</button>
+        <button type="button" class="hub-tab" data-rule-filter="ARMAS">Armas</button>
+        <button type="button" class="hub-tab" data-rule-filter="PERIGO">Perigo</button>
+      </div>
+      <div id="rules-catalog-grid" class="rule-vote-grid"></div>
+      <button type="button" id="btn-close-rules-catalog" class="btn btn-secondary">Voltar</button>
     </div>
   </div>
 
@@ -453,6 +461,7 @@
       <button id="btn-pause-arsenal" class="btn btn-secondary">Hub de Armas (M)</button>
       <button id="btn-pause-map-vote" class="btn btn-secondary">Votar Mapa (V)</button>
       <button id="btn-pause-rule-vote" class="btn btn-secondary">Chamar Votação de Regras (T)</button>
+      <button id="btn-pause-rules-catalog" class="btn btn-secondary">📜 Ver Todas as Regras</button>
       <button id="btn-pause-settings" class="btn btn-secondary">Configurações</button>
       <button id="btn-toggle-music" class="btn btn-secondary">Música: Ligada (N)</button>
       <button id="btn-copy-link" class="btn btn-secondary">Copiar Link de Convite</button>

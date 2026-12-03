@@ -1528,6 +1528,31 @@ input[type="range"] {
   background: #0d1218;
 }
 
+.menu-picker-thumb-wep {
+  width: 84px;
+  height: 46px;
+  object-fit: contain;
+  background: #0d1218;
+  padding: 4px;
+}
+
+#rules-catalog-overlay,
+#weapon-select-overlay {
+  z-index: 32;
+}
+
+.rules-catalog-tabs {
+  grid-template-columns: repeat(6, 1fr);
+}
+
+.rule-catalog-card {
+  cursor: default;
+}
+
+.rule-catalog-card:hover {
+  transform: none;
+}
+
 .map-picker-current {
   display: flex;
   flex-direction: column;

@@ -104,7 +104,7 @@ export const CHAOS_RULES = {
   glass: { icon: '💎', accent: '#f43f5e', tag: 'COMBATE', name: 'Todo Mundo de Vidro', description: 'Todo dano causado é dobrado (2x).', effects: { damage: 2 } },
   no_regen: { icon: '💔', accent: '#fb7185', tag: 'PERIGO', name: 'Plano de Saúde Cancelado', description: 'A vida para de regenerar sozinha.', effects: { disableRegen: true } },
   trampoline: { icon: '🦘', accent: '#22c55e', tag: 'FÍSICA', name: 'Pernas de Mola', description: 'Pular dá 45% mais impulso vertical.', effects: { jump: 1.45 } },
-  popcorn: { icon: '🍿', accent: '#f59e0b', tag: 'FÍSICA', name: 'Chão de Pipoca', description: 'Pisou no chão? Você pula de novo automaticamente.', effects: { autoJump: true } },
+  popcorn: { icon: '🍿', accent: '#f59e0b', tag: 'FÍSICA', name: 'Chão de Pipoca', description: 'Pisou no chão? Você é lançado para o alto automaticamente sem parar!', effects: { autoJump: true, jump: 1.55 } },
   blackout: { icon: '🌑', accent: '#818cf8', tag: 'PERIGO', name: 'Apagão', description: 'Neblina preta engole o mapa. Só dá para enxergar de perto.', effects: { blackout: true } },
   recoil: { icon: '💨', accent: '#38bdf8', tag: 'FÍSICA', name: 'Patada de Recuo', description: 'Todo disparo de arma joga o atirador com força para trás.', effects: { recoil: true } },
   inverted_mouse: { icon: '🙃', accent: '#c084fc', tag: 'CAOS', name: 'Seu Mouse Te Odeia', description: 'O mouse gira a câmera ao contrário nos dois eixos.', effects: { invertLook: true } },
