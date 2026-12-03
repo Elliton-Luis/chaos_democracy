@@ -15,8 +15,8 @@ import { CompanyEncounter, CRYSTAL_BOSS_HEALTH, CRYSTAL_BOSS_ID, GHOST_ID } from
 import { StateInterpolator } from '../src/network/sync.js';
 import { Game } from '../src/game.js';
 
-test('os 20 itens entram no arsenal com silhuetas próprias e podem ser usados', () => {
-  assert.equal(new Set(ODD_WEAPONS.map(({ id }) => id)).size, 20);
+test('os 21 itens entram no arsenal com silhuetas próprias e podem ser usados', () => {
+  assert.equal(new Set(ODD_WEAPONS.map(({ id }) => id)).size, 21);
   assert.equal(ODD_WEAPONS.filter(({ category }) => category === 'melee').length, 10);
   const silhouettes = new Set();
   for (const cfg of ODD_WEAPONS) {
@@ -31,7 +31,27 @@ test('os 20 itens entram no arsenal com silhuetas próprias e podem ser usados',
     assert.equal(weapon.tryFire(true).fired, true);
     if (cfg.melee) assert.ok(cfg.skill.cooldown > 0);
   }
-  assert.equal(silhouettes.size, 20);
+  assert.equal(silhouettes.size, 21);
+});
+
+test('Pé de Chumbo só acelera o rival atingido e o host sorteia a duração de 1 a 5s', (t) => {
+  const shooter = { id: 'source', alive: true, oddStatus: {} };
+  const rival = { id: 'rival', alive: true, oddStatus: {} };
+  const game = Object.assign(Object.create(Game.prototype), {
+    players: new Map([[shooter.id, shooter], [rival.id, rival]]),
+    world: { addWindBurst() {} }, net: { broadcastEvent() {} }, _gameTimeMs: 100,
+  });
+  const hit = (id) => game._resolveUtilityImpact({ point: {} }, WEAPONS.overdrive_pistol, { shooterId: shooter.id }, id);
+  const random = t.mock.method(Math, 'random', () => 0);
+  hit(shooter.id);
+  hit(null);
+  assert.equal(shooter.oddStatus.overdrive, undefined);
+  assert.equal(rival.oddStatus.overdrive, undefined);
+  hit(rival.id);
+  assert.deepEqual(rival.oddStatus.overdrive, { until: 1100, speedBoost: 3 });
+  random.mock.mockImplementation(() => 0.999);
+  hit(rival.id);
+  assert.equal(rival.oddStatus.overdrive.until, 5100);
 });
 
 test('Prisma atinge um alvo pelo reflexo de uma parede e transmite o ponto da quicada', () => {

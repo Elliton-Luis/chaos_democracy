@@ -75,6 +75,7 @@ export class UI {
       hudSpawnShield: document.getElementById('hud-spawn-shield'),
       hudLoadoutHint: document.getElementById('hud-loadout-hint'),
       gluedStatus: document.getElementById('hud-glued'),
+      overdriveStatus: document.getElementById('hud-overdrive'),
       onlineHeads: document.getElementById('hud-online-heads'),
       onlineCount: document.getElementById('hud-online-count'),
       hudMatchTimer: document.getElementById('hud-match-timer'),
@@ -1306,6 +1307,14 @@ export class UI {
     if (this._lastGlued === active) return;
     this._lastGlued = active;
     this.el.gluedStatus.classList.toggle('hidden', !active);
+  }
+
+  setOverdrive(remainingMs) {
+    const seconds = Math.ceil(remainingMs / 1000);
+    if (this._lastOverdrive === seconds) return;
+    this._lastOverdrive = seconds;
+    this.el.overdriveStatus.classList.toggle('hidden', seconds === 0);
+    if (seconds) this.el.overdriveStatus.textContent = `⚡ TURBO FORÇADO · ${seconds}s`;
   }
 
   setRuleVoteState(state, localId) {

@@ -44,6 +44,8 @@ export const ODD_WEAPONS = [
     { ricochet: true, damage: 26, headshotMultiplier: 1.8, spread: 0.012, adsSpread: 0, maxRange: 85, adsFov: 46, magSize: 5, tracerDuration: 0.24, soundProfile: 'railgun' }),
   sidearm('disco_pistol', 34, 'Pistola Discoteca', 'DISCO', 'Três acertos rápidos no mesmo alvo o arremessam para cima', 0xe879f9,
     { hitEffect: 'rhythm', damage: 7, rpm: 620, automatic: true, magSize: 16, maxRange: 23, spread: 0.055, adsSpread: 0.034, tracerDuration: 0.12, soundProfile: 'smg' }),
+  sidearm('overdrive_pistol', 45, 'Pistola Pé de Chumbo', 'TURBO', 'Um acerto direto triplica a velocidade do rival por 1 a 5s aleatórios · Sem dano', 0xfb923c,
+    { ...orb('overdrive', 29, 2, 1.3, 1.2), magSize: 1, rpm: 18, reloadTime: 2.4, speedBoost: 3 }),
 
   melee('stop_sign', 35, 'Placa de Trânsito PARE', 'PARE', 'Pancada pesada · Escudo reduz dano de rivais em 60% por 1,5s',
     { damage: 34, rpm: 70, range: 2.7, swingType: 'heavy', moveSpeedMult: 0.96 },

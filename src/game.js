@@ -2178,6 +2178,12 @@ export class Game {
   _resolveUtilityImpact(event, cfg, rocket, directHitPlayerId, detonatedById) {
     const point = event.point;
     const direct = this.players.get(directHitPlayerId);
+    if (cfg.utilityImpact === 'overdrive') {
+      if (direct?.alive && direct.id !== rocket.shooterId && !(direct.spawnProtectionTimer > 0) && !detonatedById) {
+        this._emitOddWeaponEffect({ kind: 'overdrive', targetId: direct.id, weaponId: cfg.id, durationMs: (1 + Math.floor(Math.random() * 5)) * 1000 });
+      }
+      return;
+    }
     if (cfg.utilityImpact === 'float' || cfg.utilityImpact === 'mustard') {
       const candidates = cfg.utilityImpact === 'float' ? [direct] : this.players.values();
       for (const p of candidates) {
@@ -2389,7 +2395,7 @@ export class Game {
     this.net.broadcastEvent(msg);
   }
 
-  _applyOddWeaponEffect({ kind, targetId, shooterId, weaponId, impulse, removed }) {
+  _applyOddWeaponEffect({ kind, targetId, shooterId, weaponId, impulse, removed, durationMs }) {
     const color = WEAPONS[weaponId]?.tracerColor ?? WEAPONS[weaponId]?.skill?.color ?? 0xf9a8d4;
     if (removed) {
       for (const { id, group, point } of removed) {
@@ -2401,6 +2407,10 @@ export class Game {
     }
     const p = this.players.get(targetId);
     if (!p?.alive) return;
+    if (kind === 'overdrive') {
+      if (!Number.isFinite(durationMs) || durationMs < 1000 || durationMs > 5000) return;
+      p.oddStatus.overdrive = { until: this._gameTimeMs + durationMs, speedBoost: WEAPONS.overdrive_pistol.speedBoost };
+    }
     if (kind === 'reveal') {
       if (shooterId === this.localPlayer?.id) p.oddStatus.reveal = this._gameTimeMs + 4000;
       return;
@@ -3039,6 +3049,8 @@ export class Game {
     this.ui.setSpawnProtection(local.alive && local.spawnProtectionTimer > 0, local.spawnProtectionTimer);
     const localGlued = local.alive && local.gluedUntil > this._gameTimeMs;
     this.ui.setGlued(localGlued);
+    const overdriveMs = local.alive ? Math.max(0, (local.oddStatus.overdrive?.until ?? 0) - this._gameTimeMs) : 0;
+    this.ui.setOverdrive(overdriveMs);
 
     if (local.alive) {
       const moveInput = this.input.getMoveInput();
@@ -3052,6 +3064,7 @@ export class Game {
       }
       moveInput.speedMult = this.weapon.config.moveSpeedMult ?? 1;
       if (localGlued) moveInput.speedMult *= local.glueSpeedMult;
+      if (overdriveMs > 0) moveInput.speedMult *= local.oddStatus.overdrive.speedBoost;
       this._stepGravityPull(local, dt);
 
       // Assim que o jogador anda pela primeira vez após nascer, a proteção cai para 2s (e quebra com 1 dano)
