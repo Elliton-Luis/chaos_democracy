@@ -728,6 +728,17 @@ function drawWeaponPixelArt64(weaponId) {
     px(40, 7, 2, 3, '#ef4444');
     px(26, 22, 5, 9, '#212529');
     px(14, 22, 8, 4, '#2b3036');
+  } else if (weaponId === 'wind_launcher') {
+    px(2, 13, 13, 9, '#164e63');
+    px(13, 10, 39, 13, '#155e75');
+    px(13, 10, 39, 3, '#22d3ee');
+    px(17, 15, 31, 3, '#a5f3fc');
+    px(21, 10, 3, 13, '#0e7490');
+    px(42, 10, 3, 13, '#0e7490');
+    px(52, 8, 9, 17, '#0e7490');
+    px(59, 9, 4, 15, '#67e8f9');
+    px(27, 23, 6, 9, '#164e63');
+    px(17, 23, 9, 4, '#0e7490');
   } else if (weaponId === 'rpg') {
     // RPG-7 64px: cone traseiro, tubo metálico, proteção de madeira, punhos e ogiva explosiva verde-oliva
     // Funil traseiro
@@ -1068,7 +1079,7 @@ export function createExtrudedWeaponGeometry(weaponId) {
 
   // Escala em metros: 64px ≈ 0.78m de comprimento (armas longas um pouco maiores)
   const scaleMult =
-    weaponId === 'bazooka' || weaponId === 'rpg' || weaponId === 'sniper' ||
+    weaponId === 'bazooka' || weaponId === 'rpg' || weaponId === 'wind_launcher' || weaponId === 'sniper' ||
     weaponId === 'spear' || weaponId === 'scythe' || weaponId === 'katana' || weaponId === 'minigun'
       ? 1.25
       : weaponId === 'knife' || weaponId === 'pistol9mm' || weaponId === 'revolver' || weaponId === 'deagle'
@@ -1078,7 +1089,7 @@ export function createExtrudedWeaponGeometry(weaponId) {
       : 1.0;
   const pixelSize = 0.0122 * scaleMult;
   const halfDepth =
-    weaponId === 'bazooka' || weaponId === 'rpg' || weaponId === 'sledgehammer' || weaponId === 'minigun'
+    weaponId === 'bazooka' || weaponId === 'rpg' || weaponId === 'wind_launcher' || weaponId === 'sledgehammer' || weaponId === 'minigun'
       ? 0.048
       : weaponId === 'knife' || weaponId === 'katana'
       ? 0.016
@@ -1534,4 +1545,3 @@ export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b'
   _cosmeticIconCache.set(key, url);
   return url;
 }
-

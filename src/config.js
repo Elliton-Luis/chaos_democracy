@@ -22,12 +22,16 @@ export const NETWORK = {
 
 export const PLAYER = {
   MAX_HEALTH: 100,
-  MOVE_SPEED: 8.6, // m/s (movimentação bem rápida e ágil!)
+  HEALTH_REGEN_DELAY: 4,
+  HEALTH_REGEN_INTERVAL: 0.25,
+  HEALTH_REGEN_AMOUNT: 3,
+  MOVE_SPEED: 7.74, // m/s
   SPRINT_MULTIPLIER: 1.42, // correr (Shift)
   CROUCH_MULTIPLIER: 0.55, // agachar (Z toggle)
   JUMP_SPEED: 8.4, // m/s (pulo alto e bouncy!)
   JUMP_SPEED_BOOST: 1.22, // ganho de velocidade ao pular!
   GRAVITY: 14.8, // m/s² (gravidade um pouco menor para pulos mais leves e elásticos)
+  VOID_DEATH_Y: -12,
   HEIGHT: 1.8, // m
   DIAMETER: 0.6, // m
   RADIUS: 0.3, // m
@@ -401,6 +405,34 @@ export const WEAPONS = {
     cameraKick: 0.11,
     fireShake: 0.8,
     soundProfile: 'rocket',
+  },
+  wind_launcher: {
+    id: 'wind_launcher',
+    slot: 21,
+    name: 'Lançador de Vento',
+    shortName: 'VENTO',
+    summary: 'Impulso forte · Sem dano · Use nos próprios pés',
+    rpm: 45,
+    damage: 0,
+    splashRadius: 6,
+    windImpulse: 32,
+    explosive: true,
+    projectileSpeed: 28,
+    pellets: 1,
+    magSize: 1,
+    reloadTime: 1.35,
+    maxRange: 100,
+    automatic: false,
+    spread: 0,
+    adsSpread: 0,
+    adsFov: 58,
+    transparentSight: true,
+    moveSpeedMult: 0.95,
+    tracerColor: 0x67e8f9,
+    recoilKick: 0.08,
+    cameraKick: 0.035,
+    fireShake: 0.3,
+    soundProfile: 'wind',
   },
   minigun: {
     id: 'minigun',
@@ -912,6 +944,7 @@ export const WEAPON_LIST = [
   WEAPONS.m4a1,
   WEAPONS.bazooka,
   WEAPONS.rpg,
+  WEAPONS.wind_launcher,
   WEAPONS.minigun,
   WEAPONS.flamethrower,
   WEAPONS.grenade_launcher,
@@ -942,7 +975,7 @@ export const EFFECTS = {
 };
 
 // Utilitários arremessáveis:
-// [G] Granada (30s) | [F] Flash (60s) | [Q] Bomba de Recursão (60s, explode em 3 camadas: grande -> média -> pequena)
+// [G] Granada | [F] Flash | [Q] Bomba de Recursão | [C] Molotov
 export const GRENADES = {
   frag: {
     id: 'frag',
@@ -954,6 +987,20 @@ export const GRENADES = {
     radius: 5.5,
     damage: 95,
     color: 0x4d7c0f,
+    explosionColor: 0xf97316,
+  },
+  molotov: {
+    id: 'molotov',
+    key: 'C',
+    name: 'Molotov',
+    cooldown: 30,
+    fuse: 3,
+    throwSpeed: 16,
+    radius: 4.5,
+    duration: 5,
+    damageInterval: 0.5,
+    damage: 20,
+    color: 0x3f6212,
     explosionColor: 0xf97316,
   },
   flash: {
@@ -1815,7 +1862,7 @@ export const MATCH = {
 };
 
 export const WEAPON_CATEGORIES = {
-  primary: ['smg', 'shotgun', 'sniper', 'ak47', 'm4a1', 'bazooka', 'rpg', 'minigun', 'flamethrower', 'grenade_launcher', 'crossbow', 'railgun'],
+  primary: ['smg', 'shotgun', 'sniper', 'ak47', 'm4a1', 'bazooka', 'rpg', 'wind_launcher', 'minigun', 'flamethrower', 'grenade_launcher', 'crossbow', 'railgun'],
   secondary: ['shorty', 'revolver', 'deagle', 'pistol9mm', 'uzi', 'tec9', 'throwing_knives'],
   melee: ['knife', 'katana', 'axe', 'sledgehammer', 'scythe', 'spear'],
 };

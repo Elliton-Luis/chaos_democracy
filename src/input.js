@@ -72,6 +72,7 @@ export class InputManager {
         if (e.code === 'KeyG') this.onGrenadePressed('frag');
         else if (e.code === 'KeyF') this.onGrenadePressed('flash');
         else if (e.code === 'KeyQ') this.onGrenadePressed('recursion');
+        else if (e.code === 'KeyC') this.onGrenadePressed('molotov');
       }
 
       if (!e.repeat && this.isLocked && this.onWeaponSlotPressed) {

@@ -23,11 +23,15 @@ npm run build
 - **Espaço**: Pular
 - **Shift**: Correr
 - **R**: Recarregar
+- **G**: Granada de fragmentação
+- **C**: Molotov
 - **1 / 2 / 3**: Trocar arma (Metralhadora, Escopeta, Carabina)
 - **Tab**: Placar
 - **M**: Ligar/desligar música
 - **F3**: Painel de diagnóstico (FPS, Draw Calls, Triângulos, Latência)
 - **Esc**: Liberar cursor / Pausa / Configurações
+
+A vida começa a se regenerar após 4 segundos sem tomar dano. O Lançador de Vento é uma arma primária: mire nos próprios pés para se impulsionar sem tomar dano. A Molotov quebra no impacto e deixa fogo no chão por 5 segundos.
 
 ## Decisões Técnicas
 

@@ -20,6 +20,7 @@ export const MSG = {
   GRENADE_EXPLODE: 'grenade_explode',
   SHIELD_BREAK: 'shield_break',
   DAMAGE: 'damage',
+  HEALTH_UPDATE: 'health_update',
   DEATH: 'death',
   RESPAWN: 'respawn',
   LOBBY_STATE: 'lobby_state',

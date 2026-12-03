@@ -121,7 +121,8 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
   const preLandVy = state.vy;
   const prevY = state.y;
   state.y += state.vy * dt;
-  resolveVerticalCollisions(state, prevY, radius, height, colliders, ramps);
+  const arenaHalfSize = surfaceOpts?.arenaHalfSize ?? Infinity;
+  resolveVerticalCollisions(state, prevY, radius, height, colliders, ramps, arenaHalfSize);
 
   // Efeito bouncy ao aterrissar: registra impacto para squash/câmera e dá um leve quique em quedas altas
   state.landImpact = 0;
@@ -200,11 +201,11 @@ function resolveHorizontalCollisions(state, radius, height, colliders) {
   }
 }
 
-function resolveVerticalCollisions(state, prevY, radius, height, colliders, ramps) {
+function resolveVerticalCollisions(state, prevY, radius, height, colliders, ramps, arenaHalfSize) {
   state.grounded = false;
 
-  // Chão da arena (y = 0)
-  if (state.y <= 0) {
+  // O piso visível termina na borda da arena. Não puxe de volta quem já caiu abaixo dele.
+  if (prevY >= 0 && state.y <= 0 && Math.abs(state.x) <= arenaHalfSize && Math.abs(state.z) <= arenaHalfSize) {
     state.y = 0;
     if (state.vy < 0) state.vy = 0;
     state.grounded = true;

@@ -47,6 +47,8 @@ export class UI {
       damageFlash: document.getElementById('damage-flash'),
       utilFrag: document.getElementById('util-frag'),
       utilFragCd: document.getElementById('util-frag-cd'),
+      utilMolotov: document.getElementById('util-molotov'),
+      utilMolotovCd: document.getElementById('util-molotov-cd'),
       utilFlash: document.getElementById('util-flash'),
       utilFlashCd: document.getElementById('util-flash-cd'),
       utilRecursion: document.getElementById('util-recursion'),
@@ -188,6 +190,10 @@ export class UI {
       rpg: {
         idle: createWeaponSpriteDataURL('rpg', false),
         fire: createWeaponSpriteDataURL('rpg', true),
+      },
+      wind_launcher: {
+        idle: createWeaponSpriteDataURL('wind_launcher', false),
+        fire: createWeaponSpriteDataURL('wind_launcher', true),
       },
     };
     this._currentSpriteKey = '';
@@ -1015,6 +1021,7 @@ export class UI {
       { key: 'frag', slot: this.el.utilFrag, label: this.el.utilFragCd },
       { key: 'flash', slot: this.el.utilFlash, label: this.el.utilFlashCd },
       { key: 'recursion', slot: this.el.utilRecursion, label: this.el.utilRecursionCd },
+      { key: 'molotov', slot: this.el.utilMolotov, label: this.el.utilMolotovCd },
     ];
     for (const item of items) {
       if (!item.slot || !item.label) continue;
@@ -1160,10 +1167,10 @@ export class UI {
     }, 150);
   }
 
-  setDeathState(dead, killerName = '', countdown = 0, weaponName = '', weaponId = '', isHead = false) {
+  setDeathState(dead, killerName = '', countdown = 0, weaponName = '', weaponId = '', isHead = false, fellIntoVoid = false) {
     this.el.deathOverlay.classList.toggle('hidden', !dead);
     if (dead) {
-      this.el.deathBy.textContent = killerName ? `Eliminado por ${killerName}` : 'Você foi eliminado';
+      this.el.deathBy.textContent = fellIntoVoid ? 'Você caiu no vazio' : killerName ? `Eliminado por ${killerName}` : 'Você foi eliminado';
       if (this.el.deathWeaponRow) {
         const showWep = Boolean(weaponName);
         this.el.deathWeaponRow.classList.toggle('hidden', !showWep);
@@ -1199,10 +1206,17 @@ export class UI {
     }, 2800);
   }
 
-  addKillFeed(killerName, victimName, isHead = false, weaponName = '') {
+  addKillFeed(killerName, victimName, isHead = false, weaponName = '', fellIntoVoid = false) {
     this._killFeedToggle = !this._killFeedToggle;
     const item = document.createElement('div');
     item.className = `kill-item ${this._killFeedToggle ? 'kill-blue' : 'kill-red'}`;
+
+    if (fellIntoVoid) {
+      item.textContent = `${victimName} caiu no vazio`;
+      this.el.killFeed.prepend(item);
+      setTimeout(() => item.remove(), 5500);
+      return;
+    }
 
     const killerSpan = document.createElement('strong');
     killerSpan.textContent = killerName;

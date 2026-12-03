@@ -147,6 +147,10 @@ export class AudioEngine {
       this._playRocketLaunch(isLocal);
       return;
     }
+    if (profile === 'wind') {
+      this.playWindBurst(isLocal);
+      return;
+    }
     if (profile === 'flamethrower') {
       this._playFlameBurst(isLocal);
       return;
@@ -496,6 +500,28 @@ export class AudioEngine {
     oscGain.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + 0.22);
+  }
+
+  playWindBurst(isNear = true, impact = false) {
+    if (!this.sfxEnabled) return;
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const duration = impact ? 0.32 : 0.19;
+    const noise = ctx.createBufferSource();
+    noise.buffer = this.noiseBuffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(impact ? 1200 : 1800, now);
+    filter.frequency.exponentialRampToValueAtTime(impact ? 250 : 680, now + duration);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime((isNear ? 0.55 : 0.19) * this.masterVolume, now);
+    gain.gain.linearRampToValueAtTime(0, now + duration);
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    noise.start(now);
+    noise.stop(now + duration);
   }
 
   playExplosion(isNear = true) {

@@ -667,6 +667,7 @@ export class World {
       s.active = true;
       s.age = 0;
       s.duration = 0.14 + Math.random() * 0.12;
+      s.fragmentScale = 0;
       s.px = point.x + nx * 0.02;
       s.py = point.y + ny * 0.02;
       s.pz = point.z + nz * 0.02;
@@ -676,6 +677,25 @@ export class World {
       s.vz = (nz + (Math.random() - 0.5) * 1.4) * spd;
 
       this.sparkMesh.setColorAt(idx, _color.setHex(colorHex));
+    }
+    this.sparkMesh.instanceColor.needsUpdate = true;
+  }
+
+  addFragDebris(point) {
+    const colors = [0x282221, 0x493531, 0x735249, 0xbb542d, 0xff9340];
+    for (let i = 0; i < 28; i++) {
+      const idx = this.sparkCursor;
+      this.sparkCursor = (idx + 1) % this.sparkSlots.length;
+      const s = this.sparkSlots[idx];
+      const angle = (i + Math.random()) * Math.PI * 2 / 28;
+      const speed = 3.5 + Math.random() * 6;
+      Object.assign(s, {
+        active: true, age: 0, duration: 0.48 + Math.random() * 0.43,
+        px: point.x, py: point.y + 0.12, pz: point.z,
+        vx: Math.cos(angle) * speed, vy: 3.8 + Math.random() * 5, vz: Math.sin(angle) * speed,
+        fragmentScale: 1.8 + Math.random() * 3.8,
+      });
+      this.sparkMesh.setColorAt(idx, _color.setHex(colors[i % colors.length]));
     }
     this.sparkMesh.instanceColor.needsUpdate = true;
   }
@@ -842,6 +862,25 @@ export class World {
 
   // ---- Mísseis / RPGs voando no ar (com fumaça na cauda e hitbox interceptável) ----
 
+  addWindBurst(point, radius, color) {
+    this.addSmokePuff(point, {
+      color, startScale: 0.65, endScale: radius, duration: 0.35, maxOpacity: 0.8,
+    });
+    for (let i = 0; i < 10; i++) {
+      const angle = (i / 10) * Math.PI * 2;
+      this.addSmokePuff(point, {
+        color: i % 2 === 0 ? 0xecfeff : color,
+        startScale: 0.3,
+        endScale: 2,
+        duration: 0.45,
+        maxOpacity: 0.66,
+        vx: Math.cos(angle) * radius * 2,
+        vy: 0.8,
+        vz: Math.sin(angle) * radius * 2,
+      });
+    }
+  }
+
   spawnRocket({ id, shooterId, weaponId, origin, direction, speed, splashRadius, damage, gravity = 0 }) {
     if (this.rockets.has(id)) return this.rockets.get(id);
 
@@ -852,22 +891,23 @@ export class World {
     }
 
     const group = new THREE.Group();
+    const wind = weaponId === 'wind_launcher';
     const bodyMat = new THREE.MeshLambertMaterial({
-      color: weaponId === 'rpg' ? 0x3f5233 : 0x525860,
+      color: wind ? 0x67e8f9 : weaponId === 'rpg' ? 0x3f5233 : 0x525860,
       flatShading: true,
     });
     const noseMat = new THREE.MeshLambertMaterial({
-      color: weaponId === 'rpg' ? 0x657d54 : 0xca8a04,
+      color: wind ? 0xe0faff : weaponId === 'rpg' ? 0x657d54 : 0xca8a04,
       flatShading: true,
     });
-    const tailMat = new THREE.MeshBasicMaterial({ color: 0xffa94d });
+    const tailMat = new THREE.MeshBasicMaterial({ color: wind ? 0xa5f3fc : 0xffa94d });
 
     // Corpo do míssil orientado para -Z
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.52, 6), bodyMat);
+    const body = new THREE.Mesh(wind ? new THREE.IcosahedronGeometry(0.19, 1) : new THREE.CylinderGeometry(0.055, 0.055, 0.52, 6), bodyMat);
     body.rotation.x = Math.PI / 2;
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.24, 6), noseMat);
-    nose.rotation.x = -Math.PI / 2;
-    nose.position.z = -0.34;
+    const nose = new THREE.Mesh(wind ? new THREE.TorusGeometry(0.19, 0.023, 4, 12) : new THREE.ConeGeometry(0.075, 0.24, 6), noseMat);
+    nose.rotation.x = wind ? 0 : -Math.PI / 2;
+    nose.position.z = wind ? 0 : -0.34;
     const flame = new THREE.Mesh(new THREE.OctahedronGeometry(0.07, 0), tailMat);
     flame.position.z = 0.3;
 
@@ -979,7 +1019,7 @@ export class World {
       r.flame.rotation.z += dt * 18;
       r.group.updateMatrixWorld(true);
 
-      // 2. Checa colisão direta com jogadores vivos (hitkill em cheio!)
+      // 2. Checa colisão direta com jogadores vivos
       let hitPlayerId = null;
       for (const p of players.values()) {
         if (!p.alive) continue;
@@ -1011,7 +1051,7 @@ export class World {
             z: r.z - r.dz * 0.35 + (Math.random() - 0.5) * 0.08,
           },
           {
-            color: 0xcbd5e1,
+            color: r.weaponId === 'wind_launcher' ? 0xa5f3fc : 0xcbd5e1,
             startScale: 0.24,
             endScale: 1.15,
             duration: 0.72,
@@ -1050,6 +1090,16 @@ export class World {
 
   // ---- Granadas, Flashbang e Bombas de Recursão (com física de arco e quique) ----
 
+  getGroundBelow(point) {
+    _from.set(point.x, point.y + 0.08, point.z);
+    _dir.set(0, -1, 0);
+    this._rocketRay.set(_from, _dir);
+    this._rocketRay.near = 0;
+    this._rocketRay.far = Infinity;
+    const [hit] = this._rocketRay.intersectObjects(this.solidMeshes, false);
+    return { x: point.x, y: (hit?.point.y ?? 0) + 0.05, z: point.z };
+  }
+
   spawnGrenade({ id, shooterId, grenadeType, origin, velocity, fuse = 2.0, color = 0x4d7c0f }) {
     if (this.grenades.has(id)) return this.grenades.get(id);
 
@@ -1062,15 +1112,21 @@ export class World {
     const bodyMat = new THREE.MeshLambertMaterial({ color, flatShading: true });
     const capMat = new THREE.MeshLambertMaterial({ color: 0x27272a, flatShading: true });
 
+    const molotov = grenadeType === 'molotov';
     const body = new THREE.Mesh(
-      grenadeType === 'flash'
+      molotov ? new THREE.CylinderGeometry(0.073, 0.085, 0.23, 6) : grenadeType === 'flash'
         ? new THREE.CylinderGeometry(0.065, 0.065, 0.2, 6)
         : new THREE.IcosahedronGeometry(0.11, 0),
       bodyMat
     );
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.06), capMat);
-    cap.position.y = 0.11;
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.06, molotov ? 0.11 : 0.06, 0.06), capMat);
+    cap.position.y = molotov ? 0.16 : 0.11;
     group.add(body, cap);
+    if (molotov) {
+      const ember = new THREE.Mesh(new THREE.OctahedronGeometry(0.05), new THREE.MeshBasicMaterial({ color: 0xff9e2c }));
+      ember.position.y = 0.245;
+      group.add(ember);
+    }
     group.position.set(origin.x, origin.y, origin.z);
     this.scene.add(group);
 
@@ -1191,11 +1247,12 @@ export class World {
       g.group.rotation.x += g.vz * dt * 2.5;
       g.group.rotation.z -= g.vx * dt * 2.5;
 
-      if (bounced && onBounce) {
+      const shatters = g.grenadeType === 'molotov' && (bounced || nextY <= floorY);
+      if (bounced && !shatters && onBounce) {
         onBounce(g);
       }
 
-      if (g.fuse <= 0) {
+      if (shatters || g.fuse <= 0) {
         toDetonate.push({
           grenade: g,
           point: { x: g.x, y: g.y, z: g.z },
@@ -1325,8 +1382,14 @@ export class World {
         s.pz += s.vz * dt;
         const shrink = 1 - s.age / s.duration;
         _pos.set(s.px, s.py, s.pz);
-        _quat.identity();
-        _scale.setScalar(shrink);
+        if (s.fragmentScale) {
+          _quat.setFromAxisAngle(_zAxis, s.age * 12 + i);
+          const size = s.fragmentScale * Math.min(1, shrink * 3);
+          _scale.set(size, size * 0.67, size * 0.82);
+        } else {
+          _quat.identity();
+          _scale.setScalar(shrink);
+        }
         _mat.compose(_pos, _quat, _scale);
         this.sparkMesh.setMatrixAt(i, _mat);
       }

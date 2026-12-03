@@ -65,7 +65,7 @@ function buildWeaponMesh(weaponId) {
   const flashMat = new THREE.MeshBasicMaterial({ color: 0xffdd55 });
   const muzzleFlash = new THREE.Mesh(flashGeo, flashMat);
   muzzleFlash.visible = false;
-  if (weaponId === 'bazooka' || weaponId === 'rpg') {
+  if (weaponId === 'bazooka' || weaponId === 'rpg' || weaponId === 'wind_launcher') {
     muzzleFlash.position.set(0, 0.04, -0.54);
     muzzleFlash.scale.set(1.9, 1.9, 2.2);
   } else if (weaponId === 'sniper' || weaponId === 'rifle') {
@@ -114,6 +114,7 @@ export class Player {
 
     // Estado de combate
     this.health = PLAYER.MAX_HEALTH;
+    this.healthRegenTimer = 0;
     this.alive = true;
     this.respawnTimer = 0;
     this.spawnProtectionTimer = 0;
@@ -628,6 +629,7 @@ export class Player {
     this.pitch = 0;
     this.grounded = true;
     this.health = PLAYER.MAX_HEALTH;
+    this.healthRegenTimer = 0;
     this.alive = true;
     this.respawnTimer = 0;
     this.spawnProtectionTimer = PLAYER.RESPAWN_PROTECTION_TIME;
