@@ -110,6 +110,7 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
 
   // Gravidade
   state.vy -= cfg.GRAVITY * dt;
+  surfaceOpts?.applyWind?.(state, dt);
 
   // Integração horizontal + colisão cilindro vs AABB (com step-up automático em degraus <= 0.42m)
   state.x += state.vx * dt;

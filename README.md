@@ -39,6 +39,9 @@ A vida começa a se regenerar após 4 segundos sem tomar dano. O Lançador de Ve
 
 Escolha **FPS** ou **Democracia** antes de criar uma sala ou abrir o Mapa de Teste. Salas **Democracia** usam códigos `D-…` e têm votações de regras. Salas **FPS** usam códigos `N-…` e seguem direto no combate após a escolha do mapa. Ao entrar, o código determina a sala e o modo.
 
+- **Arsenal (`M`):** experimente as categorias Secundária e Corpo a Corpo. A Placa PARE vira escudo com o botão direito, o Estilingue atira em arco e pistolas de utilidade podem criar fumaça, curar ou empurrar.
+- **Furacão na Arena (Democracia):** o vento puxa jogadores, levanta quem chega perto do centro e desvia granadas, facas arremessadas e outros projéteis. O furacão acaba quando a próxima regra entra, inclusive no modo acumulativo.
+
 No início do round (e a cada troca de mapa), a partida congela para uma votação de até 20 segundos. A votação se repete 3 minutos depois do resultado ou quando alguém chama pelo **T**. São quatro opções e um voto por pessoa. A mais votada vence, empate é decidido por sorteio e, sem votos, nada muda.
 
 Entre as regras: chão de gelo, paredes grudentas, jogadores invisíveis, munição infinita, só faca e só pistola. Em geral, a vencedora substitui a anterior. Se **Acumular todas as regras de agora em diante** vencer, as regras já ativas ficam e as próximas vencedoras se somam a elas até o fim do round. Só faca e só pistola se substituem entre si.

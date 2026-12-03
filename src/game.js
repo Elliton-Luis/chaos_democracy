@@ -2651,7 +2651,7 @@ export class Game {
     if (!local || this._ruleVoteOpen) return;
     this._gameTimeMs += dt * 1000;
     const surfaceOpts = {
-      applyWind: this.world.hurricane ? this.world.applyPlayerWind : null,
+      applyWind: this.world.hurricane ? (body, step) => this.world.applyPlayerWind(body, step) : null,
       friction: Math.min(this.mapData.groundFriction ?? 1, this._chaosEffects.friction ?? 1),
       arenaHalfSize: this.mapData.size / 2,
       stickyWalls: this._chaosEffects.stickyWalls,

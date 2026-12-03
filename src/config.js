@@ -1,6 +1,8 @@
 // Centralização de todos os atributos modificáveis do jogo.
 // Estruturado para facilitar balanceamento e futuras expansões (novas armas, skins, mapas, modos).
 
+import { ODD_WEAPONS } from './odd_weapons.js';
+
 export const SIMULATION = {
   FIXED_DT: 1 / 60,
   MAX_FRAME_DT: 0.1,
@@ -942,10 +944,16 @@ export const WEAPONS = {
     slot: 20,
     name: 'Facas Arremessáveis',
     shortName: 'FACAS',
-    summary: '26 dano · Silenciosas · 8 facas',
+    summary: '26 de dano · Facas silenciosas em arco · 8 facas',
     soundProfile: 'throwing_knives',
     silenced: true,
     isThrowingKnife: true,
+    explosive: true,
+    utilityImpact: 'pellet',
+    projectileSpeed: 36,
+    projectileGravity: 5,
+    projectileLifetime: 0.84,
+    splashRadius: 0.45,
     moveSpeedMult: 1.12,
     rpm: 170,
     damage: 26,
@@ -962,6 +970,7 @@ export const WEAPONS = {
     cameraKick: 0.01,
     tracerColor: 0xcbd5e1,
   },
+  ...Object.fromEntries(ODD_WEAPONS.map((cfg) => [cfg.id, cfg])),
 };
 
 export const WEAPON_LIST = [
@@ -994,6 +1003,7 @@ export const WEAPON_LIST = [
   WEAPONS.sledgehammer,
   WEAPONS.scythe,
   WEAPONS.spear,
+  ...ODD_WEAPONS,
 ];
 
 export const EFFECTS = {
@@ -1939,3 +1949,4 @@ export const WEAPON_CATEGORIES = {
   secondary: ['shorty', 'revolver', 'deagle', 'pistol9mm', 'uzi', 'tec9', 'throwing_knives'],
   melee: ['knife', 'katana', 'axe', 'sledgehammer', 'scythe', 'spear'],
 };
+for (const weapon of ODD_WEAPONS) WEAPON_CATEGORIES[weapon.category].push(weapon.id);

@@ -118,6 +118,8 @@ export class Player {
     this.health = PLAYER.MAX_HEALTH;
     this.limitedWeaponShots = new Map();
     this.gluedUntil = 0;
+    this.guard = null;
+    this.oddSkillReady = new Map();
     this.gravityPull = null;
     this.glueRing = null;
     this.warpId = null;
@@ -640,6 +642,8 @@ export class Player {
     this.health = PLAYER.MAX_HEALTH;
     this.limitedWeaponShots.clear();
     this.gluedUntil = 0;
+    this.guard = null;
+    this.oddSkillReady.clear();
     this.gravityPull = null;
     this.setGlueVisual(false);
     this.healthRegenTimer = 0;

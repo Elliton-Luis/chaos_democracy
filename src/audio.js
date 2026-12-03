@@ -524,6 +524,43 @@ export class AudioEngine {
     noise.stop(now + duration);
   }
 
+  updateHurricane(vortex, listener, dt) {
+    let wind = this._hurricaneAudio;
+    if (!vortex || !listener || !this.sfxEnabled || this.masterVolume === 0) {
+      if (!wind) return;
+      const now = this.ctx.currentTime;
+      wind.gain.gain.setTargetAtTime(0, now, 0.06);
+      wind.noise.stop(now + 0.25);
+      this._hurricaneAudio = null;
+      return;
+    }
+    if (!wind) {
+      const ctx = this._ensureContext();
+      if (!ctx) return;
+      const noise = ctx.createBufferSource();
+      noise.buffer = this.noiseBuffer;
+      noise.loop = true;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.Q.value = 0.65;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      noise.connect(filter).connect(gain).connect(ctx.destination);
+      noise.onended = () => { noise.disconnect(); filter.disconnect(); gain.disconnect(); };
+      noise.start();
+      this._hurricaneAudio = wind = { noise, filter, gain, untilUpdate: 0 };
+    }
+    wind.untilUpdate -= dt;
+    if (wind.untilUpdate > 0) return;
+    wind.untilUpdate = 0.12;
+    const now = this.ctx.currentTime;
+    const distance = Math.hypot(listener.x - vortex.x, listener.z - vortex.z);
+    const near = Math.max(0, 1 - distance / (vortex.radius * 1.7));
+    const gust = 0.84 + Math.sin(now * 2.6) * 0.12 + Math.sin(now * 4.3) * 0.04;
+    wind.gain.gain.setTargetAtTime(this.masterVolume * (0.08 + near * 0.95) * gust, now, 0.09);
+    wind.filter.frequency.setTargetAtTime(270 + near * 260 + gust * 130, now, 0.13);
+  }
+
   playExplosion(isNear = true) {
     if (!this.sfxEnabled) return;
     const ctx = this._ensureContext();

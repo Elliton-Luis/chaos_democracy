@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { EFFECTS, PLAYER, WEAPONS } from './config.js';
 import { buildCollidersFromMap, getRampHeightAt } from './physics.js';
+import { applyHurricaneWind, Hurricane } from './hurricane.js';
 import { createArenaTextureSet, createFireTexture, createSmokeTexture } from './textures.js';
 
 // Objetos temporários reutilizáveis (evita spikes de Garbage Collection)
@@ -897,6 +898,26 @@ export class World {
     }
   }
 
+  setHurricane(active) {
+    if (active === Boolean(this.hurricane)) return;
+    if (!active) {
+      this.hurricane.dispose();
+      this.hurricane = null;
+      return;
+    }
+    const radius = Math.min(24, Math.max(10, this.mapData.size * 0.36));
+    const offset = Math.min(5, this.mapData.size * 0.14);
+    const candidates = [[0, 0], [offset, 0], [0, offset], [-offset, 0], [0, -offset]];
+    const [x, z] = candidates.find(([x, z]) => !this.colliders.some((box) =>
+      box.maxY > 0.25 && box.minY < 3 && x + 0.8 > box.minX && x - 0.8 < box.maxX &&
+      z + 0.8 > box.minZ && z - 0.8 < box.maxZ)) ?? candidates[0];
+    this.hurricane = new Hurricane(this.scene, x, this.getGroundBelow({ x, y: 1, z }).y, z, radius);
+  }
+
+  applyPlayerWind(body, dt) {
+    applyHurricaneWind(this.hurricane, body, dt, true);
+  }
+
   spawnRocket({ id, shooterId, ownerDeaths, weaponId, origin, direction, speed, splashRadius, damage, gravity = 0 }) {
     if (this.rockets.has(id)) return this.rockets.get(id);
 
@@ -920,12 +941,18 @@ export class World {
     const tailMat = new THREE.MeshBasicMaterial({ color: utilityColor ?? 0xffa94d });
 
     // Corpo do míssil orientado para -Z
-    const body = new THREE.Mesh(utilityColor != null ? new THREE.IcosahedronGeometry(0.19, 1) : new THREE.CylinderGeometry(0.055, 0.055, 0.52, 6), bodyMat);
-    body.rotation.x = Math.PI / 2;
+    const isPellet = cfg?.utilityImpact === 'pellet';
+    const bodyGeometry = cfg?.isThrowingKnife ? new THREE.BoxGeometry(0.035, 0.09, 0.32)
+      : isPellet ? new THREE.IcosahedronGeometry(0.1, 1)
+      : utilityColor != null ? new THREE.IcosahedronGeometry(0.19, 1)
+      : new THREE.CylinderGeometry(0.055, 0.055, 0.52, 6);
+    const body = new THREE.Mesh(bodyGeometry, bodyMat);
+    if (!cfg?.isThrowingKnife) body.rotation.x = Math.PI / 2;
     const nose = new THREE.Mesh(utilityColor != null ? new THREE.TorusGeometry(0.19, 0.023, 4, 12) : new THREE.ConeGeometry(0.075, 0.24, 6), noseMat);
     nose.rotation.x = utilityColor != null ? 0 : -Math.PI / 2;
     nose.position.z = utilityColor != null ? 0 : -0.34;
     const flame = new THREE.Mesh(new THREE.OctahedronGeometry(0.07, 0), tailMat);
+    nose.visible = flame.visible = !isPellet;
     flame.position.z = 0.3;
 
     // Hitbox generosa e justa para permitir estourar o míssil no ar com tiros!
@@ -960,6 +987,8 @@ export class World {
       vz: dir.z * speed,
       gravity,
       speed,
+      launchSpeed: speed,
+      isPellet,
       splashRadius,
       damage,
       age: 0,
@@ -1001,7 +1030,8 @@ export class World {
 
     for (const r of this.rockets.values()) {
       r.age += dt;
-      if (r.gravity > 0) {
+      if (this.hurricane) applyHurricaneWind(this.hurricane, r, dt);
+      if (r.gravity > 0 || this.hurricane) {
         r.vy -= r.gravity * dt;
         const mag = Math.hypot(r.vx, r.vy, r.vz) || 1;
         r.speed = mag;
@@ -1044,7 +1074,8 @@ export class World {
         if (!p.alive) continue;
         if (p.id === r.shooterId && r.age < 0.14) continue;
         const horizDist = Math.hypot(r.x - p.x, r.z - p.z);
-        if (horizDist <= 0.55 && r.y >= p.y - 0.1 && r.y <= p.y + 1.9) {
+        const hitHeight = r.isPellet && p.crouching ? PLAYER.CROUCH_EYE_HEIGHT + 0.15 : 1.9;
+        if (horizDist <= 0.55 && r.y >= p.y - 0.1 && r.y <= p.y + hitHeight) {
           hitPlayerId = p.id;
           break;
         }
@@ -1061,7 +1092,7 @@ export class World {
 
       // 3. Fumaça suave saindo da cauda enquanto voa!
       r.smokeAcc += dt;
-      if (r.smokeAcc >= 0.028) {
+      if (r.smokeAcc >= 0.028 && !r.isPellet) {
         r.smokeAcc = 0;
         this.addSmokePuff(
           {
@@ -1210,6 +1241,7 @@ export class World {
 
     for (const g of this.grenades.values()) {
       g.fuse -= dt;
+      if (this.hurricane) applyHurricaneWind(this.hurricane, g, dt);
       g.vy -= 18 * dt;
 
       const prevY = g.y;
@@ -1310,6 +1342,7 @@ export class World {
   }
 
   updateEffects(dt) {
+    this.hurricane?.update(dt);
     // Atualiza traçadores animados (projétil viajando até o impacto)
     let tracersDirty = false;
     for (let i = 0; i < this.tracerSlots.length; i++) {
@@ -1486,6 +1519,7 @@ export class World {
   }
 
   dispose() {
+    this.setHurricane(false);
     this.scene.remove(this.group);
     for (const mesh of this.solidMeshes) {
       mesh.geometry?.dispose();

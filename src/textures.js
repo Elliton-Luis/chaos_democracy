@@ -3,6 +3,7 @@
 // Zero dependências externas e carregamento instantâneo.
 
 import * as THREE from 'three';
+import { ODD_WEAPON_ART } from './odd_weapon_art.js';
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -620,6 +621,10 @@ function drawWeaponPixelArt64(weaponId) {
   };
 
   // Orientação no canvas: esquerda (x=0) = coronha/trás, direita (x=63) = boca do cano
+  if (Object.hasOwn(ODD_WEAPON_ART, weaponId)) {
+    ODD_WEAPON_ART[weaponId](px);
+    return c;
+  }
   if (weaponId === 'shotgun') {
     // Escopeta 64px: coronha de madeira, receptor metálico, cano + tubo inferior, telha de madeira
     // Coronha
