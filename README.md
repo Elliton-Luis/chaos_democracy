@@ -25,9 +25,9 @@ npm run build
 - **R**: Recarregar
 - **G**: Granada de fragmentação
 - **C**: Molotov
-- **M / 1–3 / roda do mouse**: Trocar de arma (uma troca a cada 30 segundos)
+- **M**: Alterar o arsenal (uma alteração a cada 30 segundos)
+- **1–3 / roda do mouse**: Alternar entre as armas equipadas
 - **T**: Chamar votação de regras · **1–4**: Votar durante a pausa
-- **1 / 2 / 3**: Trocar arma (Metralhadora, Escopeta, Carabina)
 - **Tab**: Placar
 - **M**: Ligar/desligar música
 - **F3**: Painel de diagnóstico (FPS, Draw Calls, Triângulos, Latência)
@@ -36,6 +36,8 @@ npm run build
 A vida começa a se regenerar após 4 segundos sem tomar dano. O Lançador de Vento é uma arma primária: mire nos próprios pés para se impulsionar sem tomar dano. A Molotov quebra no impacto e deixa fogo no chão por 5 segundos.
 
 ## Regras de caos
+
+Escolha o modo ao criar uma sala. Salas **Democracia** usam códigos `D-…` e têm votações de regras. Salas **Normal** usam códigos `N-…` e seguem direto no combate após a escolha do mapa. Ao entrar, o código determina a sala e o modo.
 
 No início do round (e a cada troca de mapa), a partida congela para uma votação de até 20 segundos. A votação se repete 3 minutos depois do resultado ou quando alguém chama pelo **T**. São quatro opções e um voto por pessoa. A mais votada vence, empate é decidido por sorteio e, sem votos, nada muda.
 

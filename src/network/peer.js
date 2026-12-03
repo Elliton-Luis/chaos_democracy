@@ -4,7 +4,7 @@
 
 import Peer from 'peerjs';
 import { NETWORK } from '../config.js';
-import { CHANNELS, generateRoomCode } from './protocol.js';
+import { CHANNELS, generateRoomCode, parseRoomCode } from './protocol.js';
 
 export class PeerNetwork {
   constructor() {
@@ -25,10 +25,10 @@ export class PeerNetwork {
     this.onError = null;
   }
 
-  createRoom(customCode = null) {
+  createRoom(mode = 'democracy') {
     this.disconnect();
     this.isHost = true;
-    this.roomCode = (customCode || generateRoomCode(NETWORK.CODE_LENGTH)).toUpperCase();
+    this.roomCode = generateRoomCode(mode, NETWORK.CODE_LENGTH);
     const peerId = NETWORK.ROOM_PREFIX + this.roomCode;
 
     return new Promise((resolve, reject) => {
@@ -41,7 +41,7 @@ export class PeerNetwork {
         this.localPeerId = id;
         if (!settled) {
           settled = true;
-          resolve({ roomCode: this.roomCode, peerId: id });
+          resolve({ roomCode: this.roomCode, peerId: id, mode });
         }
         if (this.onReady) this.onReady({ isHost: true, roomCode: this.roomCode, peerId: id });
       });
@@ -60,10 +60,11 @@ export class PeerNetwork {
     });
   }
 
-  joinRoom(rawCode) {
+  async joinRoom(rawCode) {
+    const { code, mode } = parseRoomCode(rawCode, NETWORK.CODE_LENGTH);
     this.disconnect();
     this.isHost = false;
-    this.roomCode = rawCode.trim().toUpperCase();
+    this.roomCode = code;
     const hostPeerId = NETWORK.ROOM_PREFIX + this.roomCode;
 
     return new Promise((resolve, reject) => {
@@ -106,7 +107,7 @@ export class PeerNetwork {
           this.onPeerConnected = prevOnPeerConnected;
           if (!settled) {
             settled = true;
-            resolve({ roomCode: this.roomCode, peerId: id, hostPeerId: remoteId });
+          resolve({ roomCode: this.roomCode, peerId: id, hostPeerId: remoteId, mode });
           }
           if (prevOnPeerConnected) prevOnPeerConnected(remoteId);
         };

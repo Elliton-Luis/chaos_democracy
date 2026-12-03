@@ -37,14 +37,31 @@ export const MSG = {
   PONG: 'pong',
 };
 
+export const ROOM_MODES = {
+  democracy: { prefix: 'D', label: 'Democracia' },
+  normal: { prefix: 'N', label: 'Normal' },
+};
+
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
-export function generateRoomCode(length = 6) {
+export function generateRoomCode(mode = 'democracy', length = 6) {
+  const prefix = ROOM_MODES[mode]?.prefix;
+  if (!prefix) throw new Error('Modo de sala inválido.');
   let code = '';
   for (let i = 0; i < length; i++) {
     code += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
   }
-  return code;
+  return `${prefix}-${code}`;
+}
+
+export function parseRoomCode(rawCode, length = 6) {
+  const code = rawCode.trim().toUpperCase();
+  const mode = Object.keys(ROOM_MODES).find((key) => code.startsWith(`${ROOM_MODES[key].prefix}-`));
+  const suffix = code.slice(2);
+  if (!mode || suffix.length !== length || [...suffix].some((char) => !CODE_CHARS.includes(char))) {
+    throw new Error('Use um código completo, como D-ABC234 ou N-ABC234.');
+  }
+  return { code, mode };
 }
 
 export function round3(n) {

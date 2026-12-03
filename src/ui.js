@@ -3,6 +3,7 @@
 
 import { COSMETICS, DEFAULT_APPEARANCE, MAPS, PLAYABLE_MAP_IDS, SKINS, WEAPONS, WEAPON_CATEGORIES } from './config.js';
 import { ACCUMULATE_RULE, BAN_WEAPON, CHAOS_RULES, REMOVE_RULE } from './rule_vote.js';
+import { ROOM_MODES } from './network/protocol.js';
 import { createCosmeticIconDataURL, createMapPreviewDataURL, createWeaponIconDataURL, createWeaponSpriteDataURL } from './textures.js';
 
 const PROFILE_KEY = 'arena97_profile_v1';
@@ -13,6 +14,7 @@ export class UI {
       menuScreen: document.getElementById('menu-screen'),
       playerName: document.getElementById('player-name'),
       roomCodeInput: document.getElementById('room-code-input'),
+      roomMode: document.getElementById('room-mode'),
       btnCreate: document.getElementById('btn-create'),
       btnTestRange: document.getElementById('btn-test-range'),
       btnJoin: document.getElementById('btn-join'),
@@ -483,6 +485,7 @@ export class UI {
         skinId: this.selectedSkin,
         appearance: { ...this.selectedAppearance },
         weaponId: this.selectedWeapon,
+        mode: this.el.roomMode.value,
       });
     });
 
@@ -671,10 +674,11 @@ export class UI {
     this._applyLowHealthVisuals(100, 100);
   }
 
-  showGame(roomCode, weaponConfig) {
+  showGame(roomCode, weaponConfig, mode = 'democracy') {
     this._currentRoomCode = roomCode;
-    this.el.hudRoomCode.textContent = roomCode;
-    this.el.pauseRoomCode.textContent = roomCode;
+    this.el.hudRoomCode.textContent = `${roomCode} · ${ROOM_MODES[mode].label}`;
+    this.el.pauseRoomCode.textContent = this.el.hudRoomCode.textContent;
+    this.el.btnPauseRuleVote.classList.toggle('hidden', mode !== 'democracy');
     this.setActiveWeapon(weaponConfig);
     this.el.menuScreen.classList.add('hidden');
     this.el.lobbyOverlay?.classList.add('hidden');
@@ -746,7 +750,7 @@ export class UI {
 
   updateWeaponSwitch(remainingMs, restricted) {
     const seconds = Math.ceil(remainingMs / 1000);
-    const label = restricted ? 'Arma imposta pela votação' : seconds ? `Troca de arma em ${seconds}s` : '[M] Trocar arma';
+    const label = restricted ? 'Arma imposta pela votação' : seconds ? `[M] Arsenal em ${seconds}s` : '[M] Alterar arsenal';
     if (this.el.hudLoadoutHint.textContent === label) return;
     this.el.hudLoadoutHint.classList.remove('hidden');
     this.el.hudLoadoutHint.textContent = label;
@@ -805,7 +809,7 @@ export class UI {
     this.el.arsenalOverlay?.classList.toggle('hidden', !visible);
   }
 
-  showLobby(roomCode, isHost) {
+  showLobby(roomCode, isHost, mode = 'democracy') {
     this._currentRoomCode = roomCode;
     this.el.menuScreen.classList.add('hidden');
     this.el.customizeOverlay?.classList.add('hidden');
@@ -814,7 +818,7 @@ export class UI {
     this.el.deathOverlay.classList.add('hidden');
     this.el.mapVoteOverlay?.classList.add('hidden');
     this.el.lobbyOverlay?.classList.remove('hidden');
-    if (this.el.lobbyRoomCode) this.el.lobbyRoomCode.textContent = roomCode;
+    if (this.el.lobbyRoomCode) this.el.lobbyRoomCode.textContent = `${roomCode} · ${ROOM_MODES[mode].label}`;
     if (this.el.btnLobbyStartVote) {
       this.el.btnLobbyStartVote.classList.toggle('hidden', !isHost);
     }
