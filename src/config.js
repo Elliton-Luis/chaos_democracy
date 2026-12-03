@@ -439,8 +439,8 @@ export const WEAPONS = {
   },
   gravity_launcher: {
     id: 'gravity_launcher', slot: 22, name: 'Buraco de Bolso', shortName: 'GRAVIDADE',
-    summary: 'Cria uma sucção que arrasta jogadores por 1,4s · Sem dano',
-    utilityImpact: 'pull', splashRadius: 8, pullDuration: 1.4, pullAcceleration: 125,
+    summary: 'Cria uma sucção que arrasta jogadores por 2s · Sem dano',
+    utilityImpact: 'pull', splashRadius: 8, pullDuration: 2, pullAcceleration: 125,
     explosive: true, projectileSpeed: 30, projectileLifetime: 1.8,
     rpm: 30, damage: 0, pellets: 1, magSize: 1, reloadTime: 2,
     spread: 0, adsSpread: 0, adsFov: 60, moveSpeedMult: 0.94,
