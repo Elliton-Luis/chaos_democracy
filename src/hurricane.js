@@ -4,18 +4,23 @@ export function applyHurricaneWind(vortex, body, dt, player = false) {
   const dx = vortex.x - body.x;
   const dz = vortex.z - body.z;
   const dist = Math.hypot(dx, dz);
-  const proximity = Math.max(0, 1 - dist / vortex.radius);
+  if (dist >= vortex.radius) return;
+  const proximity = 1 - dist / vortex.radius;
+  const altitude = body.y - vortex.y;
+  const heightBoost = player ? 1 + 0.9 * Math.min(1, Math.max(0, altitude / 10)) : 1;
+  const canopyBoost = player && body.umbrellaOpen ? 1.55 : 1;
+  const exposure = heightBoost * canopyBoost;
+  const windStep = dt * Math.min(1, proximity * 8) * exposure;
   const ux = dx / Math.max(1, dist);
   const uz = dz / Math.max(1, dist);
   const inward = player ? 12 + 25 * proximity : 12 + 20 * proximity;
   const swirl = player ? 7 + 20 * proximity : 8 + 30 * proximity;
-  body.vx += (ux * inward + uz * swirl) * dt;
-  body.vz += (uz * inward - ux * swirl) * dt;
+  body.vx += (ux * inward + uz * swirl) * windStep;
+  body.vz += (uz * inward - ux * swirl) * windStep;
 
-  const altitude = body.y - vortex.y;
   const core = Math.max(0, 1 - dist / (vortex.radius * 0.46));
   const lift = core * Math.max(0, 1 - altitude / 11);
-  body.vy += (player ? 2 * proximity + 55 * lift : 9 * proximity + 46 * lift) * dt;
+  body.vy += (player ? (2 * proximity + 55 * lift) * exposure : 9 * proximity + 46 * lift) * dt;
   if (player && body.vy > 0) body.grounded = false;
   const limit = player ? 18 : Math.max(34, body.launchSpeed ?? 0);
   const speed = Math.hypot(body.vx, body.vz);
@@ -26,8 +31,12 @@ export function applyHurricaneWind(vortex, body, dt, player = false) {
 }
 
 export class Hurricane {
-  constructor(scene, x, y, z, radius) {
+  constructor(scene, x, y, z, radius, travel) {
     Object.assign(this, { scene, x, y, z, radius });
+    this.originX = x;
+    this.originZ = z;
+    this.travel = travel;
+    this.travelTime = 0;
     const positions = [];
     const colors = [];
     const scale = Math.min(1, radius / 14);
@@ -68,6 +77,14 @@ export class Hurricane {
 
   update(dt) {
     this.mesh.rotation.y = (this.mesh.rotation.y + dt * 3.5) % (Math.PI * 2);
+  }
+
+  moveToTime(seconds) {
+    this.travelTime = seconds;
+    const phase = seconds * 0.16;
+    this.x = this.originX + Math.sin(phase) * this.travel;
+    this.z = this.originZ + Math.sin(phase * 2) * this.travel * 0.78;
+    this.mesh.position.set(this.x, this.y, this.z);
   }
 
   dispose() {

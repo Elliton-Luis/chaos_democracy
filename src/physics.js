@@ -111,6 +111,7 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
   // Gravidade
   state.vy -= cfg.GRAVITY * dt;
   surfaceOpts?.applyWind?.(state, dt);
+  if (state.umbrellaOpen) state.vy = Math.max(state.vy, -2.3);
 
   // Integração horizontal + colisão cilindro vs AABB (com step-up automático em degraus <= 0.42m)
   state.x += state.vx * dt;
@@ -125,6 +126,7 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
   state.y += state.vy * dt;
   const arenaHalfSize = surfaceOpts?.arenaHalfSize ?? Infinity;
   resolveVerticalCollisions(state, prevY, radius, height, colliders, ramps, arenaHalfSize);
+  if (state.grounded && state.umbrellaOpen) state.umbrellaOpen = false;
 
   // Efeito bouncy ao aterrissar: registra impacto para squash/câmera e dá um leve quique em quedas altas
   state.landImpact = 0;

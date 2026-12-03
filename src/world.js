@@ -756,12 +756,14 @@ export class World {
     vx = 0,
     vy = 0.6,
     vz = 0,
+    molotov = false,
   } = {}) {
     if (!point) return;
     const idx = this.fireCursor;
     this.fireCursor = (this.fireCursor + 1) % this.fireSlots.length;
     const f = this.fireSlots[idx];
     f.active = true;
+    f.molotov = molotov;
     f.age = 0;
     f.duration = duration;
     f.startScale = startScale;
@@ -905,13 +907,29 @@ export class World {
       this.hurricane = null;
       return;
     }
-    const radius = Math.min(24, Math.max(10, this.mapData.size * 0.36));
+    const radius = Math.min(24, Math.max(10, this.mapData.size * 0.36)) * 0.9;
     const offset = Math.min(5, this.mapData.size * 0.14);
     const candidates = [[0, 0], [offset, 0], [0, offset], [-offset, 0], [0, -offset]];
     const [x, z] = candidates.find(([x, z]) => !this.colliders.some((box) =>
       box.maxY > 0.25 && box.minY < 3 && x + 0.8 > box.minX && x - 0.8 < box.maxX &&
       z + 0.8 > box.minZ && z - 0.8 < box.maxZ)) ?? candidates[0];
-    this.hurricane = new Hurricane(this.scene, x, this.getGroundBelow({ x, y: 1, z }).y, z, radius);
+    const travel = Math.min(this.mapData.size * 0.32, this.mapData.size / 2 - Math.max(Math.abs(x), Math.abs(z)) - 2);
+    this.hurricane = new Hurricane(this.scene, x, this.getGroundBelow({ x, y: 1, z }).y, z, radius, travel);
+    for (const grenade of this.grenades.values()) {
+      if (grenade.grenadeType !== 'molotov') continue;
+      grenade.extinguished = true;
+      if (grenade.ember) grenade.ember.visible = false;
+    }
+    for (const flame of this.fireSlots) {
+      if (!flame.molotov) continue;
+      flame.active = false;
+      flame.sprite.visible = false;
+    }
+  }
+
+  stepHurricane(dt) {
+    const vortex = this.hurricane;
+    if (vortex) vortex.moveToTime(vortex.travelTime + dt);
   }
 
   applyPlayerWind(body, dt) {
@@ -1197,8 +1215,10 @@ export class World {
     const cap = new THREE.Mesh(new THREE.BoxGeometry(0.06, molotov ? 0.11 : 0.06, 0.06), capMat);
     cap.position.y = molotov ? 0.16 : 0.11;
     group.add(body, cap);
-    if (molotov) {
-      const ember = new THREE.Mesh(new THREE.OctahedronGeometry(0.05), new THREE.MeshBasicMaterial({ color: 0xff9e2c }));
+    const extinguished = molotov && Boolean(this.hurricane);
+    let ember = null;
+    if (molotov && !extinguished) {
+      ember = new THREE.Mesh(new THREE.OctahedronGeometry(0.05), new THREE.MeshBasicMaterial({ color: 0xff9e2c }));
       ember.position.y = 0.245;
       group.add(ember);
     }
@@ -1217,6 +1237,8 @@ export class World {
       vz: velocity.z,
       fuse,
       group,
+      ember,
+      extinguished,
     };
     this.grenades.set(id, g);
     return g;

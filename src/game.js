@@ -1273,6 +1273,7 @@ export class Game {
     this.world.setChaosIce(Boolean(effects.ice));
     this.world.setChaosBlackout(Boolean(effects.blackout));
     this.world.setHurricane(Boolean(effects.hurricane));
+    if (effects.hurricane) this._firePatches.clear();
     if (previous.infiniteAmmo !== effects.infiniteAmmo) {
       this.weapon.setInfiniteAmmo(Boolean(effects.infiniteAmmo));
       if (this.localPlayer && !this.weapon.config.melee) this.ui.updateWeapon(this.weapon.hudAmmo, this.weapon.reloading, 0, this.weapon.hudReserve);
@@ -1435,6 +1436,12 @@ export class Game {
     if (!this.inMatch || !msg || msg.type !== MSG.STATE) return;
     if (this._ruleVoteOpen || msg.ruleVoteId !== this._ruleVoteState?.id) return;
 
+    const vortex = this.world.hurricane;
+    // O host envia a fase do percurso para corrigir o relógio de quem entra depois ou fica em segundo plano.
+    if (!this.isHost && peerId === msg.id && vortex && Number.isFinite(msg.hurricaneTime) && msg.hurricaneTime >= 0 &&
+        Math.abs(vortex.travelTime - msg.hurricaneTime) > 0.3) {
+      vortex.moveToTime(msg.hurricaneTime);
+    }
     const targetId = this.isHost ? peerId : msg.id;
     if (targetId === this.localPlayer?.id) return;
     if ((msg.warpId ?? null) !== (this.players.get(targetId)?.warpId ?? null)) return;
@@ -1603,6 +1610,7 @@ export class Game {
           remote.z = pData.z;
           remote.yaw = pData.yaw;
           remote.pitch = pData.pitch;
+          remote.umbrellaOpen = remote.alive && remote.weaponId === 'spring_umbrella' && Boolean(pData.umbrellaOpen);
           remote.warpId = pData.warpId ?? null;
           remote.syncVisuals();
           this.interpolator.pushSnapshot(remote.id, pData, performance.now());
@@ -2650,6 +2658,7 @@ export class Game {
     const local = this.localPlayer;
     if (!local || this._ruleVoteOpen) return;
     this._gameTimeMs += dt * 1000;
+    this.world.stepHurricane(dt);
     const surfaceOpts = {
       applyWind: this.world.hurricane ? (body, step) => this.world.applyPlayerWind(body, step) : null,
       friction: Math.min(this.mapData.groundFriction ?? 1, this._chaosEffects.friction ?? 1),
@@ -2898,6 +2907,7 @@ export class Game {
       const stateMsg = createStateMessage(local.id, local.getStateSnapshot());
       stateMsg.ruleVoteId = this._ruleVoteState?.id;
       stateMsg.warpId = local.warpId;
+      if (this.isHost && this.world.hurricane) stateMsg.hurricaneTime = this.world.hurricane.travelTime;
       this.net.broadcastState(stateMsg);
     }
 
@@ -3058,7 +3068,7 @@ export class Game {
         grenadeType: cfg.id,
         shooterId: grenade.shooterId,
         point: this.world.getGroundBelow(point),
-        duration: cfg.duration,
+        duration: grenade.extinguished ? 0 : cfg.duration,
       };
       this._applyGrenadeExplode(ev);
       this.net.broadcastEvent(ev);
@@ -3159,7 +3169,7 @@ export class Game {
   }
 
   _addFirePatch({ id, point, duration, shooterId }) {
-    if (this._firePatches.has(id)) return;
+    if (this._chaosEffects.hurricane || duration <= 0 || this._firePatches.has(id)) return;
     const { radius } = GRENADES.molotov;
     const flames = [point];
     const colliders = this.world.getColliders();
@@ -3195,6 +3205,7 @@ export class Game {
             endScale: 2.5 + Math.random() * 0.9,
             duration: Math.min(0.42, patch.remaining),
             vy: 2.4,
+            molotov: true,
           });
         }
       }
@@ -3221,7 +3232,11 @@ export class Game {
       : 99;
 
     if (msg.grenadeType === 'molotov') {
-      this._addFirePatch(msg);
+      if (this._chaosEffects.hurricane || msg.duration <= 0) {
+        this.world.addSmokePuff(msg.point, { color: 0xa1a1aa, startScale: 0.45, endScale: 1.2, duration: 0.45 });
+      } else {
+        this._addFirePatch(msg);
+      }
       this.audio.playWindBurst(dist < 22, true);
       if (dist < 14) this._addScreenShake((1 - dist / 14) * 0.65);
       return;
@@ -3272,7 +3287,7 @@ export class Game {
     const cfg = this.weapon.config;
     if (!cfg?.melee || !cfg.skill) return;
     const rem = this._skillCooldowns.get(cfg.id) || 0;
-    if (rem > 0) {
+    if (rem > 0 || (cfg.skill.type === 'umbrella' && this.localPlayer.umbrellaOpen)) {
       this.audio.playEmptyClick();
       return;
     }
@@ -3313,7 +3328,11 @@ export class Game {
       local.vx = fwdX * skill.dashSpeed;
       local.vz = fwdZ * skill.dashSpeed;
     }
-    if (isSkill && local.grounded && (skill.liftSpeed || skill.type === 'pierce_lunge')) {
+    if (isSkill && skill.type === 'umbrella') {
+      local.umbrellaOpen = true;
+      local.vy = Math.max(local.vy, skill.liftSpeed);
+      local.grounded = false;
+    } else if (isSkill && local.grounded && (skill.liftSpeed || skill.type === 'pierce_lunge')) {
       local.vy = skill.liftSpeed ?? 3.2;
       local.grounded = false;
     }
@@ -3422,7 +3441,7 @@ export class Game {
     const skill = cfg.skill;
     if (!skill) return;
 
-    if (skill.type === 'guard' || skill.type === 'recover' || skill.type === 'mobility') {
+    if (['guard', 'recover', 'mobility', 'umbrella'].includes(skill.type)) {
       this.world.addWindBurst({ x: attacker.x, y: attacker.y + 0.8, z: attacker.z }, 1.25, skill.color);
     } else if (skill.type === 'ground_slam') {
       // Onda de choque da Marreta: fumaça suave + faíscas em anel no chão
@@ -3754,6 +3773,7 @@ export class Game {
         p.yaw = sampled.yaw;
         p.pitch = sampled.pitch;
         p.crouching = Boolean(sampled.crouching);
+        p.umbrellaOpen = p.alive && p.weaponId === 'spring_umbrella' && sampled.umbrellaOpen;
       }
       p.setGlueVisual(p.alive && p.gluedUntil > this._gameTimeMs);
       p.updateVisuals(dt, false);

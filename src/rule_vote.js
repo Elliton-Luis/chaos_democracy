@@ -12,7 +12,7 @@ export const BAN_WEAPON = 'ban_weapon';
 export const CHAOS_RULES = {
   hurricane: {
     icon: '🌪️', accent: '#7dd3fc', tag: 'FÍSICA', name: 'Furacão na Arena',
-    description: 'O vento puxa e levanta jogadores e desvia granadas e projéteis até a próxima regra, mesmo se acumular.',
+    description: 'O furacão percorre a arena, puxa jogadores, desvia projéteis e apaga Molotovs até a próxima regra, mesmo se acumular.',
     effects: { hurricane: true }, expiresOnNextRule: true,
   },
   // ---- Novas Regras Criativas de Caos ----

@@ -81,6 +81,7 @@ export function createStateMessage(playerId, snap) {
     yaw: round3(snap.yaw),
     pitch: round3(snap.pitch),
     crouching: Boolean(snap.crouching),
+    umbrellaOpen: Boolean(snap.umbrellaOpen),
   };
 }
 

@@ -49,6 +49,15 @@ const extrudedWeaponMat = new THREE.MeshLambertMaterial({
 const MELEE_IDS = new Set(['knife', 'katana', 'axe', 'sledgehammer', 'scythe', 'spear']);
 const glueRingGeo = new THREE.RingGeometry(0.31, 0.48, 18);
 const glueRingMat = new THREE.MeshBasicMaterial({ color: 0xb6ff36, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
+const umbrellaCanopyGeo = new THREE.ConeGeometry(0.64, 0.27, 8, 1, true).toNonIndexed();
+const umbrellaPanelColors = [new THREE.Color(0x2563eb), new THREE.Color(0x60a5fa)];
+const umbrellaColors = [];
+for (let i = 0; i < umbrellaCanopyGeo.attributes.position.count; i++) {
+  const c = umbrellaPanelColors[Math.floor(i / 3) % 2];
+  umbrellaColors.push(c.r, c.g, c.b);
+}
+umbrellaCanopyGeo.setAttribute('color', new THREE.Float32BufferAttribute(umbrellaColors, 3));
+const umbrellaCanopyMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true });
 
 function buildWeaponMesh(weaponId) {
   const group = new THREE.Group();
@@ -56,12 +65,20 @@ function buildWeaponMesh(weaponId) {
   const mesh = new THREE.Mesh(geo, extrudedWeaponMat);
 
   // Armas brancas ficam em pé (cabo embaixo, lâmina para cima), como no Minecraft!
-  if (MELEE_IDS.has(weaponId)) {
+  if (MELEE_IDS.has(weaponId) || weaponId === 'spring_umbrella') {
     mesh.rotation.x = Math.PI / 2 - 0.18;
     mesh.position.set(0, 0.22, -0.06);
   }
 
   group.add(mesh);
+  if (weaponId === 'spring_umbrella') {
+    const canopy = new THREE.Mesh(umbrellaCanopyGeo, umbrellaCanopyMat);
+    canopy.position.set(0, 0.65, -0.11);
+    canopy.scale.set(0.08, 1, 0.08);
+    canopy.visible = false;
+    group.userData.canopy = canopy;
+    group.add(canopy);
+  }
 
   const flashGeo = new THREE.OctahedronGeometry(0.065, 0);
   const flashMat = new THREE.MeshBasicMaterial({ color: 0xffdd55 });
@@ -111,6 +128,7 @@ export class Player {
     this.yaw = 0;
     this.pitch = 0;
     this.grounded = true;
+    this.umbrellaOpen = false;
     this.crouching = false;
     this.currentEyeHeight = PLAYER.EYE_HEIGHT;
 
@@ -612,6 +630,7 @@ export class Player {
   }
 
   setWeaponModel(weaponId) {
+    if (weaponId !== 'spring_umbrella') this.umbrellaOpen = false;
     this.weaponId = weaponId;
 
     if (this.viewmodel) {
@@ -628,6 +647,7 @@ export class Player {
   }
 
   spawnAt(spawnPoint) {
+    this.umbrellaOpen = false;
     this.x = spawnPoint.x;
     this.y = spawnPoint.y;
     this.z = spawnPoint.z;
@@ -656,6 +676,7 @@ export class Player {
 
   setAlive(alive) {
     this.alive = alive;
+    if (!alive) this.umbrellaOpen = false;
     if (alive) {
       this.ragdoll = null;
       if (this.meshGroup) {
@@ -830,6 +851,16 @@ export class Player {
   }
 
   updateVisuals(dt, isReloading = false, fpAnim = null) {
+    if (this.weaponId === 'spring_umbrella') {
+      const target = this.alive && this.umbrellaOpen ? 1 : 0.08;
+      for (const weapon of [this.viewmodelWeapon, this.remoteWeaponMesh]) {
+        const canopy = weapon?.userData.canopy;
+        if (!canopy) continue;
+        const width = THREE.MathUtils.damp(canopy.scale.x, target, 19, dt);
+        canopy.scale.x = canopy.scale.z = width;
+        canopy.visible = this.alive && (this.umbrellaOpen || width > 0.1);
+      }
+    }
     if (this.ragdoll?.active) {
       this._stepRagdoll(dt);
       return;
@@ -1011,7 +1042,7 @@ export class Player {
         const progress = 1 - this.meleeSwingTimer / this.meleeSwingDuration;
         swingPitch = -Math.sin(progress * Math.PI) * 1.1;
       }
-      this.remoteWeaponPivot.rotation.x = this.pitch + swingPitch;
+      this.remoteWeaponPivot.rotation.x = this.umbrellaOpen ? this.pitch * 0.15 : this.pitch + swingPitch;
     }
   }
 
@@ -1037,6 +1068,7 @@ export class Player {
       yaw: this.yaw,
       pitch: this.pitch,
       crouching: this.crouching,
+      umbrellaOpen: this.umbrellaOpen,
     };
   }
 }
