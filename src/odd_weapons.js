@@ -37,7 +37,7 @@ export const ODD_WEAPONS = [
   sidearm('magnet_pistol', 30, 'Ímã de Geladeira', 'ÍMÃ', 'Puxa quem estiver perto do impacto por 0,9s · Sem dano', 0xfa7fa4,
     { ...orb('pull', 25, 3, 1.0, 3.3), magSize: 1, rpm: 32, reloadTime: 1.9, pullDuration: 0.9, pullAcceleration: 100 }),
   sidearm('remote_pistol', 31, 'Controle de Atalho', 'CONTROLE', 'Teleporte curto até uma superfície livre · Sem dano', 0x6ee7b7,
-    { ...orb('blink', 20, 7, 0.8, 1.6), magSize: 1, rpm: 15, reloadTime: 4 }),
+    { ...orb('blink', 25, 4.5, 1.65, 1.8), magSize: 1, rpm: 36, reloadTime: 1.9 }),
   sidearm('confetti_pistol', 32, 'Pistola de Confete', 'CONFETE', 'Leque de 7 papelotes: 8 de dano cada, ideal de perto', 0xf9a8d4,
     { rpm: 80, damage: 8, pellets: 7, spread: 0.15, adsSpread: 0.11, maxRange: 12, magSize: 2, soundProfile: 'shotgun' }),
   sidearm('prism_pistol', 33, 'Pistola Prisma', 'PRISMA', 'Feixe preciso de longo alcance · 26 de dano', 0x67e8f9,
