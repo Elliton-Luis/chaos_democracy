@@ -149,6 +149,16 @@ test('modo Caos troca a regra após cada minuto sem abrir votação', () => {
   assert.notEqual(round.activeRules[0], first.activeRules[0]);
 });
 
+test('o intervalo configurado de Caos vale para a primeira regra e as seguintes', () => {
+  const round = new RuleVoteRound(() => 0);
+  assert.equal(round.stepAutomatic(500, 15), false);
+  assert.equal(round.snapshot(500, 2).remainingMs, 15_000);
+  assert.equal(round.stepAutomatic(15_499, 15), false);
+  assert.equal(round.stepAutomatic(15_500, 15), true);
+  assert.equal(round.stepAutomatic(30_499, 15), false);
+  assert.equal(round.stepAutomatic(30_500, 15), true);
+});
+
 test('??? revela uma regra aplicável sem sortear Companhia ou uma arma banida', () => {
   const round = new RuleVoteRound(() => 0);
   round.bannedWeapons = ['knife', 'pistol9mm'];

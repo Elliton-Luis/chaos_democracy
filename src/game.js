@@ -15,7 +15,7 @@ import { UI } from './ui.js';
 import { PeerNetwork } from './network/peer.js';
 import { MSG, createShotMessage, createStateMessage } from './network/protocol.js';
 import { StateInterpolator, SyncScheduler } from './network/sync.js';
-import { getChaosEffects, PLAYER_RULE_REQUEST_COOLDOWN_MS, RuleVoteRound } from './rule_vote.js';
+import { DEFAULT_CHAOS_INTERVAL_SECONDS, getChaosEffects, normalizeChaosIntervalSeconds, PLAYER_RULE_REQUEST_COOLDOWN_MS, RuleVoteRound } from './rule_vote.js';
 
 const INFINITE_THROW_INTERVAL = 0.35;
 
@@ -82,6 +82,7 @@ export class Game {
     this._pendingWeaponChoice = null;
     this._weaponRequestSeq = 0;
     this._roomMode = 'democracy';
+    this._chaosIntervalSeconds = DEFAULT_CHAOS_INTERVAL_SECONDS;
     this._bannedWeapons = new Set();
     this.weapon = new Weapon(WEAPONS[MATCH.DEFAULT_LOADOUT.primary]);
 
@@ -544,12 +545,13 @@ export class Game {
     this.world.setHunter(Boolean(this._chaosEffects?.hunter), this.players);
   }
 
-  _startTestRange({ name, skinId, appearance, weaponId, mode = 'democracy' }) {
+  _startTestRange({ name, skinId, appearance, weaponId, mode = 'democracy', chaosIntervalSeconds }) {
     this._setCustomizePreview(false);
     this.net.disconnect();
     this.isHost = true;
     this._isTestMode = true;
     this._roomMode = mode;
+    this._chaosIntervalSeconds = normalizeChaosIntervalSeconds(chaosIntervalSeconds);
     this._loadMap('shooting_range');
     this._enterMatch({
       localId: 'local-tester',
@@ -582,9 +584,10 @@ export class Game {
     this._hostStartRuleVote();
   }
 
-  async _createRoom({ name, skinId, appearance, weaponId, mode, matchMinutes }) {
+  async _createRoom({ name, skinId, appearance, weaponId, mode, matchMinutes, chaosIntervalSeconds }) {
     this._setCustomizePreview(false);
     this._isTestMode = false;
+    this._chaosIntervalSeconds = normalizeChaosIntervalSeconds(chaosIntervalSeconds);
     this._matchDurationMin = Math.max(1, Math.min(60, Math.round(Number(matchMinutes) || 5)));
     this._matchRemainingSec = this._matchDurationMin * 60;
     this._matchEnded = false;
@@ -1423,7 +1426,11 @@ export class Game {
 
   _stepRuleVote(now) {
     if (this._roomMode === 'chaos') {
-      if (!this._matchEnded && this.isHost && this._ruleRound.stepAutomatic(now)) this._publishRuleVoteState(now);
+      if (this.isHost && !this._matchEnded) {
+        const starting = this._ruleRound.nextVoteAt === 0;
+        const changed = this._ruleRound.stepAutomatic(now, this._chaosIntervalSeconds);
+        if (starting || changed) this._publishRuleVoteState(now);
+      }
       if (this._ruleVoteState) this.ui.updateRuleVoteClock(Math.max(0, this._ruleVoteDeadline - now));
       return;
     }
@@ -1620,7 +1627,7 @@ export class Game {
           matchRemainingSec: this._matchRemainingSec,
           players: playersPayload,
           firePatches: [...this._firePatches].map(([id, { point, remaining }]) => ({ id, point, duration: remaining })),
-          ruleVote: this._roomMode !== 'normal' && (this._roomMode === 'democracy' || this._ruleRound.result)
+          ruleVote: this._roomMode !== 'normal' && (this._roomMode === 'democracy' || this._ruleRound.nextVoteAt > 0)
             ? this._ruleRound.snapshot(performance.now(), this._ruleVoters().size) : null,
           hunterPose: this.world.hunter?.snapshot(),
         });

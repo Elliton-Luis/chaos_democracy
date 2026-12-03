@@ -10,7 +10,13 @@ export const REMOVE_RULE = 'remove_rule';
 export const BAN_WEAPON = 'ban_weapon';
 export const MYSTERY_RULE = 'mystery';
 export const CHOOSE_RULE = 'choose_rule';
-export const AUTO_RULE_INTERVAL_MS = 60_000;
+export const DEFAULT_CHAOS_INTERVAL_SECONDS = 60;
+
+export function normalizeChaosIntervalSeconds(value) {
+  const seconds = Number(value);
+  if (value == null || value === '' || !Number.isFinite(seconds)) return DEFAULT_CHAOS_INTERVAL_SECONDS;
+  return Math.min(3600, Math.max(1, Math.round(seconds)));
+}
 
 export const CHAOS_RULES = {
   company: { icon: '👁️', accent: '#e8799a', tag: 'SECRETA', name: 'Companhia', description: 'Você não vai ficar sozinho.', hiddenInCatalog: true, effects: { hunter: true } },
@@ -216,8 +222,12 @@ export class RuleVoteRound {
     });
   }
 
-  stepAutomatic(now) {
-    if (this.nextVoteAt === 0) this.nextVoteAt = now + AUTO_RULE_INTERVAL_MS;
+  stepAutomatic(now, intervalSeconds = DEFAULT_CHAOS_INTERVAL_SECONDS) {
+    const intervalMs = normalizeChaosIntervalSeconds(intervalSeconds) * 1000;
+    if (this.nextVoteAt === 0) {
+      this.stage = 'automatic';
+      this.nextVoteAt = now + intervalMs;
+    }
     if (now < this.nextVoteAt) return false;
     const pool = this.effectCandidates().filter((id) => !this.activeRules.includes(id));
     if (!pool.length) return false;
@@ -226,7 +236,7 @@ export class RuleVoteRound {
     this.stage = 'automatic';
     this.activeRules = [winner];
     this.result = { stage: 'automatic', winner };
-    this.nextVoteAt = now + AUTO_RULE_INTERVAL_MS;
+    this.nextVoteAt = now + intervalMs;
     return true;
   }
 
