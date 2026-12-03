@@ -169,6 +169,35 @@ test('o estande aceita todos os efeitos e mantém o arsenal livre', () => {
   assert.equal(getChaosEffects(['knives_only']).forcedWeapon, 'knife');
 });
 
+test('Companhia sorteia um monstro por ativação e só reúne os três no Acúmulo', () => {
+  const round = new RuleVoteRound(() => 0.5);
+  closeVote(round, 'company');
+  assert.deepEqual(round.snapshot(3, 2).companyRoster, ['crystal']);
+  closeVote(round, ACCUMULATE_RULE);
+  assert.deepEqual(round.snapshot(3, 2).companyRoster, ['hunter', 'crystal', 'ghost']);
+  round.openStage('remove_rule', [ACCUMULATE_RULE], 100);
+  round.cast(round.id, 'player', ACCUMULATE_RULE, 1, new Set(['player']));
+  round.finish(2);
+  assert.deepEqual(round.snapshot(3, 2).companyRoster, ['crystal']);
+  closeVote(round, 'moon');
+  assert.deepEqual(round.snapshot(3, 2).companyRoster, []);
+});
+
+test('Formiguinhas e outros efeitos percentuais acumulam quando voltam a vencer', () => {
+  const round = new RuleVoteRound(() => 0);
+  closeVote(round, 'tiny_players');
+  closeVote(round, 'tiny_players');
+  assert.equal(getChaosEffects(round.activeRules).playerScale, 0.75);
+  closeVote(round, ACCUMULATE_RULE);
+  round.start(0);
+  assert.ok(round.options.includes('tiny_players'));
+  round.cast(round.id, 'player', 'tiny_players', 1, new Set(['player']));
+  round.finish(2);
+  assert.equal(getChaosEffects(round.activeRules).playerScale, 0.65625);
+  closeVote(round, 'turbo');
+  assert.ok(getChaosEffects(round.activeRules).speed > 1.5);
+});
+
 test('??? revela uma regra aplicável sem sortear Companhia ou uma arma banida', () => {
   const round = new RuleVoteRound(() => 0);
   round.bannedWeapons = ['knife', 'pistol9mm'];
@@ -198,13 +227,13 @@ test('Escolher Qualquer Regra abre o catálogo e aplica o voto da segunda etapa'
   assert.equal(round.open, false);
 });
 
-test('Caçador ignora mortos, sofre recuo e cola e encosta só quando atravessa a parede', () => {
+test('Caçador ignora mortos, sofre recuo e cola e contorna a parede pelo chão', () => {
   const scene = new THREE.Scene();
   const hunter = new ImmortalHunter(scene, { x: 0, y: 0, z: 0 });
   const close = { x: 0, y: 0, z: 3, alive: true };
   const players = new Map([
     ['dead', { x: -0.1, y: 0, z: 0, alive: false }],
-    ['far', { x: -8, y: 0, z: 0, alive: true }], ['close', close],
+    ['far', { x: -13, y: 0, z: 0, alive: true }], ['close', close],
   ]);
   const wall = { minX: -4, maxX: 4, minY: 0, maxY: 4, minZ: 2.3, maxZ: 2.55 };
   hunter.wakeTime = 0;
@@ -213,17 +242,49 @@ test('Caçador ignora mortos, sofre recuo e cola e encosta só quando atravessa 
   assert.ok(hunter.z < 0);
   hunter.vz = 0;
   hunter.slowTime = 1;
-  const before = hunter.z;
+  const before = { x: hunter.x, z: hunter.z };
   hunter.step(0.1, players, 15, [wall]);
-  assert.ok(hunter.z > before && hunter.z - before < 0.25);
-  hunter.z = 2.08;
-  assert.equal(hunter.step(0.01, players, 15, [wall]), null);
+  const travel = Math.hypot(hunter.x - before.x, hunter.z - before.z);
+  assert.ok(travel > 0 && travel < 0.25);
   let victim = null;
-  for (let i = 0; i < 120 && !victim; i++) victim = hunter.step(1 / 60, players, 15, [wall]);
+  for (let i = 0; i < 600 && !victim; i++) {
+    victim = hunter.step(1 / 60, players, 15, [wall]);
+    assert.equal(hunter.y, 0);
+    if (hunter.z > wall.minZ && hunter.z < wall.maxZ) assert.ok(Math.abs(hunter.x) > 4);
+  }
   assert.equal(victim, close);
   assert.equal(hunter.hitMesh.userData.playerId, HUNTER_ID);
   hunter.dispose();
   assert.equal(scene.children.length, 0);
+});
+
+test('Caçador pula um caixote baixo e usa uma rampa para alcançar um piso alto', () => {
+  const scene = new THREE.Scene();
+  const crate = { minX: -1, maxX: 1, minY: 0, maxY: 0.75, minZ: 1.8, maxZ: 2.5 };
+  const hunter = new ImmortalHunter(scene, { x: 0, y: 0, z: 0 });
+  hunter.wakeTime = 0;
+  const player = { alive: true, x: 0, y: 0, z: 4 };
+  const players = new Map([['player', player]]);
+  let reached = null;
+  let peak = 0;
+  for (let i = 0; i < 240 && !reached; i++) {
+    reached = hunter.step(1 / 60, players, 15, [crate]);
+    peak = Math.max(peak, hunter.y);
+  }
+  assert.equal(reached, player);
+  assert.ok(peak > 0.75 && peak < 2.1);
+  hunter.dispose();
+
+  const climber = new ImmortalHunter(scene, { x: 0, y: 0, z: 0 });
+  climber.wakeTime = 0;
+  const ramp = { minX: -1.8, maxX: 1.8, minZ: 2, maxZ: 8, yLow: 0, yHigh: 3, dir: '+z' };
+  const deck = { minX: -3, maxX: 3, minY: 0, maxY: 3, minZ: 8, maxZ: 14 };
+  Object.assign(player, { y: 3, z: 11 });
+  reached = null;
+  for (let i = 0; i < 420 && !reached; i++) reached = climber.step(1 / 60, players, 15, [deck], [ramp]);
+  assert.equal(reached, player);
+  assert.ok(climber.y >= 2.8);
+  climber.dispose();
 });
 
 test('Guardião mira no mais próximo e seu cristal marca outro jogador antes do impacto', () => {
@@ -256,9 +317,16 @@ test('Guardião mira no mais próximo e seu cristal marca outro jogador antes do
   assert.deepEqual(hits, []);
   step(0.02);
   assert.deepEqual(hits, [['bystander', 90]]);
+  assert.ok(encounter.tower);
+  encounter.update(0);
+  assert.equal(encounter.towerRoot.visible, true);
+  hits.length = 0;
+  step(0.9);
+  assert.deepEqual(hits, [['bystander', 22]]);
   encounter.hit(CRYSTAL_BOSS_ID, CRYSTAL_BOSS_HEALTH);
   assert.equal(encounter.hp, 0);
   assert.equal(encounter.mark, null);
+  assert.equal(encounter.tower, null);
   assert.equal(encounter.getTarget(CRYSTAL_BOSS_ID), null);
   encounter.dispose();
 });
@@ -285,4 +353,24 @@ test('fantasma copia um jogador, dispara só o efeito visual e some com um tiro'
   assert.equal(encounter.copy.meshGroup.visible, false);
   encounter.dispose();
   assert.equal(scene.children.length, 0);
+});
+
+test('os monstros ignoram a proteção de respawn, inclusive no impacto de um ataque já marcado', () => {
+  const scene = new THREE.Scene();
+  const player = { id: 'player', alive: true, x: 0, y: 0, z: 0.2, yaw: 0, spawnProtectionTimer: 2 };
+  const players = new Map([[player.id, player]]);
+  const hunter = new ImmortalHunter(scene, { x: 0, y: 0, z: 0 });
+  hunter.wakeTime = 0;
+  assert.equal(hunter.step(0.1, players, 15, []), null);
+  assert.equal(hunter.z, 0);
+  const encounter = new CompanyEncounter(scene, { x: 0, y: 0, z: 3 }, () => 0);
+  const arena = { mapData: { size: 50 }, getGroundBelow: ({ x, z }) => ({ x, y: 0, z }), getColliders: () => [] };
+  encounter.setMonsters(true, false);
+  encounter.mark = { x: 0, y: 0, z: 0.2, kind: 'crystal', time: 0.05, impact: false };
+  encounter.step(0.1, arena, players, () => assert.fail('cristal feriu um jogador protegido'));
+  assert.equal(encounter.ghost, null);
+  player.spawnProtectionTimer = 0;
+  assert.equal(hunter.step(0.1, players, 15, []), player);
+  hunter.dispose();
+  encounter.dispose();
 });

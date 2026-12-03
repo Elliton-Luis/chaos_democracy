@@ -1330,13 +1330,14 @@ export class UI {
       empty.textContent = '⚖️ Sem regra de caos ativa';
       this.el.hudRuleActive.appendChild(empty);
     } else {
-      for (const id of state.activeRules) {
+      for (const id of new Set(state.activeRules)) {
         const r = CHAOS_RULES[id];
         if (!r) continue;
         const pill = document.createElement('span');
         pill.className = 'rule-hud-pill';
         pill.style.borderColor = r.accent || '#c084fc';
-        pill.textContent = `${r.icon || '⚡'} ${r.name}`;
+        const stacks = state.activeRules.filter((active) => active === id).length;
+        pill.textContent = `${r.icon || '⚡'} ${r.name}${stacks > 1 ? ` ×${stacks}` : ''}`;
         this.el.hudRuleActive.appendChild(pill);
       }
     }

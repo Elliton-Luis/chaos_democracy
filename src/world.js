@@ -557,7 +557,7 @@ export class World {
   }
 
   updateAtmosphere() {
-    const dim = Boolean(this.company?.hp > 0);
+    const dim = Boolean(this.company?.bossEnabled && this.company.hp > 0);
     if (dim === this._companyDim && this._blackoutActive === this._appliedBlackout) return;
     this._companyDim = dim;
     this._appliedBlackout = this._blackoutActive;
@@ -943,31 +943,42 @@ export class World {
     }
   }
 
-  setHunter(active, players) {
-    if (active === Boolean(this.hunter)) return;
-    if (!active) {
+  setCompanyRoster(roster, players) {
+    const hunter = roster.includes('hunter');
+    const boss = roster.includes('crystal');
+    const ghost = roster.includes('ghost');
+    if (!hunter && this.hunter) {
       this.hunter.dispose();
       this.hunter = null;
+    }
+    if (!boss && !ghost && this.company) {
       this.company?.dispose();
       this.company = null;
-      this.updateAtmosphere();
-      return;
     }
+    if (hunter && !this.hunter) {
+      const spawn = this._findCompanySpawn(players);
+      this.hunter = new ImmortalHunter(this.scene, { x: spawn.x, y: spawn.y ?? 0, z: spawn.z });
+    }
+    if ((boss || ghost) && !this.company) {
+      const spawn = this._findCompanySpawn(players, this.hunter);
+      this.company = new CompanyEncounter(this.scene, { x: spawn.x, y: spawn.y ?? 0, z: spawn.z });
+    }
+    this.company?.setMonsters(boss, ghost);
+    this.updateAtmosphere();
+  }
+
+  _findCompanySpawn(players, avoid = null) {
     const candidates = this.mapData.spawns;
     let spawn = candidates[0];
     let best = -1;
     for (const point of candidates) {
-      let clearance = Infinity;
+      let clearance = avoid ? (avoid.x - point.x) ** 2 + (avoid.z - point.z) ** 2 : Infinity;
       for (const p of players.values()) {
         if (p.alive && !p.isDummy) clearance = Math.min(clearance, (p.x - point.x) ** 2 + (p.z - point.z) ** 2);
       }
       if (clearance > best) { spawn = point; best = clearance; }
     }
-    this.hunter = new ImmortalHunter(this.scene, { x: spawn.x, y: spawn.y ?? 0, z: spawn.z });
-    const bossSpawn = candidates.reduce((best, p) =>
-      Math.hypot(p.x - spawn.x, p.z - spawn.z) > Math.hypot(best.x - spawn.x, best.z - spawn.z) ? p : best, spawn);
-    this.company = new CompanyEncounter(this.scene, { x: bossSpawn.x, y: bossSpawn.y ?? 0, z: bossSpawn.z });
-    this.updateAtmosphere();
+    return spawn;
   }
 
   stepHurricane(dt) {
@@ -1604,7 +1615,7 @@ export class World {
   }
 
   dispose() {
-    this.setHunter(false);
+    this.setCompanyRoster([]);
     this.setHurricane(false);
     this.scene.remove(this.group);
     for (const mesh of this.solidMeshes) {

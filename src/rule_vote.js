@@ -11,6 +11,7 @@ export const BAN_WEAPON = 'ban_weapon';
 export const MYSTERY_RULE = 'mystery';
 export const CHOOSE_RULE = 'choose_rule';
 export const DEFAULT_CHAOS_INTERVAL_SECONDS = 60;
+const COMPANY_MONSTERS = ['hunter', 'crystal', 'ghost'];
 
 export function normalizeChaosIntervalSeconds(value) {
   const seconds = Number(value);
@@ -41,8 +42,8 @@ export const CHAOS_RULES = {
     accent: '#4ade80',
     tag: 'CAOS',
     name: 'Formiguinhas',
-    description: 'Todo mundo encolhe para metade do tamanho e corre 25% mais rápido.',
-    effects: { playerScale: 0.54, speed: 1.25 },
+    description: 'Todo mundo fica 25% menor e corre 25% mais rápido. Repetições no Acúmulo encolhem ainda mais.',
+    effects: { playerScale: 0.75, speed: 1.25 },
   },
   vampire: {
     icon: '🧛',
@@ -152,8 +153,41 @@ export const CHAOS_RULES = {
   },
 };
 
+const MULTIPLIER_LIMITS = {
+  playerScale: [0.48, 2], headScale: [0.5, 4], speed: [0.45, 3], gravity: [0.16, 3],
+  friction: [0.015, 2], jump: [0.45, 3], damage: [0.25, 5],
+};
+const MAX_RULE_STACKS = 4;
+
+function canStack(id, activeRules) {
+  const effects = CHAOS_RULES[id]?.effects;
+  return effects && Object.keys(effects).some((key) => Object.hasOwn(MULTIPLIER_LIMITS, key) || key === 'lifesteal') &&
+    activeRules.filter((rule) => rule === id).length < MAX_RULE_STACKS;
+}
+
 export function getChaosEffects(activeRules, { unrestrictedWeapons = false } = {}) {
-  const effects = Object.assign({}, ...activeRules.map((id) => CHAOS_RULES[id]?.effects));
+  const effects = {};
+  const counts = new Map();
+  for (const id of activeRules) {
+    const rules = CHAOS_RULES[id]?.effects;
+    if (!rules) continue;
+    const count = counts.get(id) ?? 0;
+    if (count >= MAX_RULE_STACKS) continue;
+    const weight = 0.5 ** count;
+    counts.set(id, count + 1);
+    for (const [key, value] of Object.entries(rules)) {
+      if (Object.hasOwn(MULTIPLIER_LIMITS, key)) {
+        effects[key] = (effects[key] ?? 1) * (1 + (value - 1) * weight);
+      } else if (key === 'lifesteal') {
+        effects[key] = Math.min(0.95, 1 - (1 - (effects[key] ?? 0)) * (1 - value * weight));
+      } else {
+        effects[key] = value;
+      }
+    }
+  }
+  for (const [key, [min, max]] of Object.entries(MULTIPLIER_LIMITS)) {
+    if (effects[key] !== undefined) effects[key] = Math.max(min, Math.min(max, effects[key]));
+  }
   if (unrestrictedWeapons) delete effects.forcedWeapon;
   return effects;
 }
@@ -178,6 +212,7 @@ export class RuleVoteRound {
 
   reset() {
     this.activeRules = [];
+    this.companyMonster = null;
     this.accumulating = false;
     this.bannedWeapons = [];
     this.stage = 'rules';
@@ -196,7 +231,7 @@ export class RuleVoteRound {
     if (this.open) return false;
     const pool = [...this.effectCandidates(), MYSTERY_RULE];
     const inactive = shuffled(pool.filter((id) => !this.activeRules.includes(id)), this.random);
-    const active = shuffled(this.activeRules, this.random);
+    const active = shuffled([...new Set(this.activeRules)], this.random);
     const options = [];
     if (!this.accumulating && this.random() < ACCUMULATE_RULE_CHANCE) {
       options.push(ACCUMULATE_RULE);
@@ -204,8 +239,10 @@ export class RuleVoteRound {
     if ((this.activeRules.length || this.accumulating) && this.random() < 0.45) options.push(REMOVE_RULE);
     if (this.banCandidates().length && this.random() < 0.35) options.push(BAN_WEAPON);
     if (this.random() < 0.35) options.push(CHOOSE_RULE);
+    const repeat = this.accumulating && active.find((id) => canStack(id, this.activeRules));
+    if (repeat) options.push(repeat);
     // Se restarem poucas regras novas, ainda ofereça quatro opções distintas.
-    this.options = shuffled([...options, ...inactive, ...active].slice(0, 4), this.random);
+    this.options = shuffled([...new Set([...options, ...inactive, ...active])].slice(0, 4), this.random);
     this.roundDeadline = now + RULE_VOTE_DURATION_MS;
     const hasFollowUp = options.some((id) => id === REMOVE_RULE || id === BAN_WEAPON || id === CHOOSE_RULE);
     this.openStage('rules', this.options, hasFollowUp ? now + RULE_VOTE_DURATION_MS / 2 : this.roundDeadline);
@@ -239,9 +276,20 @@ export class RuleVoteRound {
     this.id++;
     this.stage = 'automatic';
     this.activeRules = [winner];
+    this.syncCompanySelection();
     this.result = { stage: 'automatic', winner };
     this.nextVoteAt = now + intervalMs;
     return true;
+  }
+
+  syncCompanySelection() {
+    if (!this.activeRules.includes('company')) this.companyMonster = null;
+    else this.companyMonster ??= COMPANY_MONSTERS[Math.floor(this.random() * COMPANY_MONSTERS.length)];
+  }
+
+  getCompanyRoster() {
+    if (!this.companyMonster) return [];
+    return this.accumulating ? [...COMPANY_MONSTERS] : [this.companyMonster];
   }
 
   openStage(stage, options, deadline) {
@@ -287,7 +335,7 @@ export class RuleVoteRound {
     const hasFollowUp = this.stage === 'rules' && (winner === REMOVE_RULE || winner === BAN_WEAPON || winner === CHOOSE_RULE);
     if (hasFollowUp && now < this.roundDeadline) {
       let options;
-      if (winner === REMOVE_RULE) options = [...this.activeRules, ...(this.accumulating ? [ACCUMULATE_RULE] : [])];
+      if (winner === REMOVE_RULE) options = [...new Set(this.activeRules), ...(this.accumulating ? [ACCUMULATE_RULE] : [])];
       else if (winner === BAN_WEAPON) options = this.banCandidates();
       else options = this.effectCandidates().sort((a, b) => CHAOS_RULES[a].name.localeCompare(CHAOS_RULES[b].name, 'pt-BR'));
       if (options.length) {
@@ -322,10 +370,11 @@ export class RuleVoteRound {
       if (CHAOS_RULES[winner].effects?.forcedWeapon) {
         this.activeRules = this.activeRules.filter((id) => !CHAOS_RULES[id].effects?.forcedWeapon);
       }
-      if (!this.activeRules.includes(winner)) this.activeRules.push(winner);
+      if (!this.activeRules.includes(winner) || canStack(winner, this.activeRules)) this.activeRules.push(winner);
     } else if (winner && CHAOS_RULES[winner]?.effects) {
       this.activeRules = [winner];
     }
+    this.syncCompanySelection();
     this.result = { winner: hasFollowUp ? null : winner, tie, mystery, stage: this.stage };
     this.options = [];
     this.votes.clear();
@@ -341,6 +390,7 @@ export class RuleVoteRound {
       votes: [...this.votes],
       eligibleCount,
       activeRules: [...this.activeRules],
+      companyRoster: this.getCompanyRoster(),
       accumulating: this.accumulating,
       bannedWeapons: [...this.bannedWeapons],
       result: this.result,

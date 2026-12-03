@@ -13,6 +13,8 @@ const ATTACKS = {
   crystal: { radius: 3.0, charge: 1.55, damage: 90, color: 0x67e8f9, height: 4.6 },
 };
 const ATTACK_CYCLE = ['lance', 'pulse', 'crystal'];
+const TOWER_DURATION = 4.8;
+const TOWER_PULSE_INTERVAL = 0.85;
 const clamp = THREE.MathUtils.clamp;
 
 function mesh(geometry, color, lit = false) {
@@ -26,6 +28,8 @@ export class CompanyEncounter {
     this.scene = scene;
     this.random = random;
     this.hp = CRYSTAL_BOSS_HEALTH;
+    this.bossEnabled = true;
+    this.ghostEnabled = true;
     this.boss = { ...spawn };
     this.attackIndex = 0;
     this.attackCooldown = 2.8;
@@ -35,6 +39,8 @@ export class CompanyEncounter {
     this.lastVisualShot = 0;
     this.hitTime = 0;
     this.mark = null;
+    this.tower = null;
+    this.towerSeq = 0;
     this.ghost = null;
     this.time = 0;
 
@@ -43,6 +49,19 @@ export class CompanyEncounter {
     this.core = mesh(new THREE.OctahedronGeometry(1, 0), 0x8b5cf6, true);
     this.core.scale.set(0.85, 1.28, 0.75);
     this.body.add(this.core);
+    this.mask = new THREE.Group();
+    const mask = mesh(new THREE.OctahedronGeometry(0.83, 0), 0x242039, true);
+    mask.position.z = -0.64;
+    mask.scale.set(1, 0.95, 0.45);
+    this.mask.add(mask);
+    for (const side of [-1, 1]) {
+      const eye = mesh(new THREE.OctahedronGeometry(0.21, 0), 0xff557d);
+      eye.position.set(side * 0.35, 0.16, -0.82);
+      eye.scale.set(1.45, 0.37, 0.7);
+      eye.rotation.z = side * 0.35;
+      this.mask.add(eye);
+    }
+    this.body.add(this.mask);
     this.orbit = new THREE.Group();
     const shardGeo = new THREE.OctahedronGeometry(1, 0);
     const shardMat = new THREE.MeshLambertMaterial({ color: 0x8e79ce, emissive: 0x502a86, flatShading: true });
@@ -71,19 +90,79 @@ export class CompanyEncounter {
     this.ring = new THREE.Mesh(ring, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
     this.disk = new THREE.Mesh(disk, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.15, depthWrite: false, side: THREE.DoubleSide }));
     this.disk.position.y = -0.012;
-    this.crystal = mesh(new THREE.OctahedronGeometry(1, 0), 0x67e8f9, true);
-    this.warning.add(this.disk, this.ring, this.crystal);
+    this.warning.add(this.disk, this.ring);
     this.warning.visible = false;
     this.scene.add(this.warning);
+    this.towerRoot = new THREE.Group();
+    this.towerRoot.visible = false;
+    const base = mesh(new THREE.CylinderGeometry(0.68, 2.1, 1.0, 6), 0x291f49, true);
+    base.position.y = 0.5;
+    const spire = mesh(new THREE.CylinderGeometry(0.74, 1.12, 4.5, 5), 0x27a4d1, true);
+    spire.position.y = 2.6;
+    const crown = mesh(new THREE.ConeGeometry(0.76, 2.0, 5), 0x86f3ff, true);
+    crown.position.y = 5.85;
+    this.towerPillar = new THREE.Group();
+    this.towerPillar.add(base, spire, crown);
+    const shard = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: 0x72ecff }), 5);
+    for (let i = 0; i < 5; i++) {
+      const a = i * Math.PI * 2 / 5;
+      pose.position.set(Math.cos(a) * 1.2, 0.9, Math.sin(a) * 1.2);
+      pose.rotation.set(Math.sin(a) * 0.45, -a, Math.cos(a) * 0.45);
+      pose.scale.set(0.32, 1.55 + i * 0.11, 0.42);
+      pose.updateMatrix();
+      shard.setMatrixAt(i, pose.matrix);
+    }
+    this.towerPillar.add(shard);
+    this.towerRing = mesh(new THREE.RingGeometry(0.91, 1, 32).rotateX(-Math.PI / 2), 0x67e8f9);
+    this.towerRing.material.transparent = true;
+    this.towerRing.material.depthWrite = false;
+    this.towerRing.material.side = THREE.DoubleSide;
+    this.towerRing.scale.setScalar(ATTACKS.crystal.radius);
+    this.towerRoot.add(this.towerPillar, this.towerRing);
+    this.scene.add(this.towerRoot);
     this.update(0);
   }
 
   step(dt, world, players, onDamage) {
-    const alive = [...players.values()].filter((p) => p.alive && !p.isDummy && p.y >= -2);
-    if (this.hp > 0) this.stepBoss(dt, world, alive, onDamage);
-    this.stepGhost(dt, world, alive);
+    const alive = [...players.values()].filter((p) => p.alive && !p.isDummy && p.y >= -2 && !(p.spawnProtectionTimer > 0));
+    if (this.bossEnabled && this.hp > 0) {
+      this.stepTower(dt, alive, onDamage);
+      this.stepBoss(dt, world, alive, onDamage);
+    }
+    if (this.ghostEnabled) this.stepGhost(dt, world, alive);
     this.root.position.set(this.boss.x, this.boss.y, this.boss.z);
     this.root.updateMatrixWorld(true);
+  }
+
+  setMonsters(boss, ghost) {
+    this.bossEnabled = boss;
+    this.ghostEnabled = ghost;
+    if (!boss) {
+      this.mark = null;
+      this.tower = null;
+      this.root.visible = this.warning.visible = false;
+      this.towerRoot.visible = false;
+    }
+    if (!ghost) {
+      this.ghost = null;
+      this.shot = null;
+      if (this.copy) this.copy.meshGroup.visible = false;
+    }
+  }
+
+  stepTower(dt, alive, onDamage) {
+    const tower = this.tower;
+    if (!tower) return;
+    tower.remaining -= dt;
+    if (tower.remaining <= 0) { this.tower = null; return; }
+    tower.untilPulse -= dt;
+    if (tower.untilPulse > 0) return;
+    tower.untilPulse += TOWER_PULSE_INTERVAL;
+    for (const p of alive) {
+      if (Math.hypot(p.x - tower.x, p.z - tower.z) <= ATTACKS.crystal.radius && p.y >= tower.y - 0.7 && p.y <= tower.y + 5.5) {
+        onDamage(p, 22);
+      }
+    }
   }
 
   stepBoss(dt, world, alive, onDamage) {
@@ -92,13 +171,14 @@ export class CompanyEncounter {
       if (this.mark.time > 1e-9) return;
       if (this.mark.impact) {
         this.mark = null;
-        this.attackCooldown = this.hp <= CRYSTAL_BOSS_HEALTH / 2 ? 0.85 : 1.4;
+        this.attackCooldown = this.hp <= CRYSTAL_BOSS_HEALTH / 2 ? 0.5 : 1.4;
         return;
       }
       const { x, y, z, kind } = this.mark;
       const { damage, radius, height } = ATTACKS[kind];
       this.mark.impact = true;
       this.mark.time = 0.55;
+      if (kind === 'crystal') this.tower = { id: ++this.towerSeq, x, y, z, remaining: TOWER_DURATION, untilPulse: TOWER_PULSE_INTERVAL };
       for (const p of alive) {
         if (Math.hypot(p.x - x, p.z - z) <= radius && p.y >= y - 0.7 && p.y <= y + height) onDamage(p, damage);
       }
@@ -110,7 +190,8 @@ export class CompanyEncounter {
     const dx = target.x - this.boss.x;
     const dz = target.z - this.boss.z;
     const distance = Math.hypot(dx, dz);
-    const walk = Math.min(Math.max(0, distance - 3.2), dt * (angry ? 5.1 : 3.8)) / Math.max(distance, 0.01);
+    const walk = Math.min(Math.max(0, distance - 3.2), dt * (angry ? 6.0 : 3.8)) / Math.max(distance, 0.01);
+    this.facing = Math.atan2(-dx, -dz);
     this.boss.x += dx * walk;
     this.boss.z += dz * walk;
     this.boss.y += clamp(Math.max(0, target.y) - this.boss.y, -3.2 * dt, 3.2 * dt);
@@ -120,7 +201,7 @@ export class CompanyEncounter {
     if (kind === 'pulse' && distance > 9) kind = 'lance';
     const point = kind === 'pulse' ? this.boss : kind === 'crystal' ? alive[Math.floor(this.random() * alive.length)] : target;
     const ground = world.getGroundBelow({ x: point.x, y: point.y + 0.2, z: point.z });
-    this.mark = { ...ground, kind, time: ATTACKS[kind].charge, impact: false };
+    this.mark = { ...ground, kind, time: ATTACKS[kind].charge * (angry && kind !== 'crystal' ? 0.8 : 1), impact: false };
   }
 
   stepGhost(dt, world, alive) {
@@ -164,30 +245,31 @@ export class CompanyEncounter {
   }
 
   hit(id, damage) {
-    if (id === GHOST_ID && this.ghost) {
+    if (id === GHOST_ID && this.ghostEnabled && this.ghost) {
       this.ghost = null;
       this.ghostCooldown = 12;
       this.shot = null;
       return true;
     }
-    if (id !== CRYSTAL_BOSS_ID || this.hp <= 0 || damage <= 0) return false;
+    if (id !== CRYSTAL_BOSS_ID || !this.bossEnabled || this.hp <= 0 || damage <= 0) return false;
     this.hp = Math.max(0, this.hp - damage);
     this.hitTime = 0.1;
-    if (this.hp === 0) this.mark = null;
+    if (this.hp === 0) this.mark = this.tower = null;
     return true;
   }
 
   getTarget(id) {
-    return id === CRYSTAL_BOSS_ID && this.hp > 0 ? this.boss : id === GHOST_ID ? this.ghost : null;
+    return id === CRYSTAL_BOSS_ID && this.bossEnabled && this.hp > 0 ? this.boss : id === GHOST_ID && this.ghostEnabled ? this.ghost : null;
   }
 
   getHitMeshes(out) {
-    if (this.hp > 0) out.push(this.bossHit);
-    if (this.ghost && this.copy) this.copy.getHitMeshes(out);
+    if (this.bossEnabled && this.hp > 0) out.push(this.bossHit);
+    if (this.ghostEnabled && this.ghost && this.copy) this.copy.getHitMeshes(out);
   }
 
   snapshot() {
-    return { hp: this.hp, boss: { ...this.boss }, mark: this.mark && { ...this.mark }, ghost: this.ghost && { ...this.ghost }, shot: this.shot };
+    return { hp: this.hp, boss: { ...this.boss }, facing: this.facing, mark: this.mark && { ...this.mark },
+      tower: this.tower && { ...this.tower }, ghost: this.ghost && { ...this.ghost }, shot: this.shot };
   }
 
   receive(state) {
@@ -195,18 +277,21 @@ export class CompanyEncounter {
     if (state.hp < this.hp) this.hitTime = 0.1;
     this.hp = state.hp;
     this.boss = state.boss;
-    this.mark = state.mark;
-    this.ghost = state.ghost;
-    this.shot = state.shot;
+    this.facing = state.facing;
+    this.mark = this.bossEnabled ? state.mark : null;
+    this.tower = this.bossEnabled ? state.tower : null;
+    this.ghost = this.ghostEnabled ? state.ghost : null;
+    this.shot = this.ghostEnabled ? state.shot : null;
   }
 
   update(dt, onGhostShot) {
     this.time += dt;
     this.hitTime -= dt;
-    this.root.visible = this.hp > 0;
+    this.root.visible = this.bossEnabled && this.hp > 0;
     this.root.position.set(this.boss.x, this.boss.y, this.boss.z);
     this.body.position.y = 1.85 + Math.sin(this.time * 4) * 0.16;
     this.core.rotation.set(this.time * 0.72, this.time * 1.13, 0.22);
+    this.mask.rotation.y = this.facing ?? 0;
     this.orbit.rotation.y = this.time * (this.hp < CRYSTAL_BOSS_HEALTH / 2 ? 2.2 : 1.25);
     this.core.material.emissiveIntensity = this.hitTime > 0 ? 1.35 : 0.28;
     this.root.updateMatrixWorld(true);
@@ -221,10 +306,13 @@ export class CompanyEncounter {
       this.ring.material.color.setHex(attack.color);
       this.disk.material.color.setHex(attack.color);
       this.disk.material.opacity = impact ? 0.52 : 0.13 + (Math.sin(this.time * 17) + 1) * 0.075;
-      this.crystal.visible = impact && kind === 'crystal';
-      this.crystal.position.y = 1.85;
-      this.crystal.scale.set(1.22, 2.2, 1.22);
-      this.crystal.rotation.y += dt * 3.2;
+    }
+    this.towerRoot.visible = Boolean(this.tower);
+    if (this.tower) {
+      const { x, y, z, remaining, untilPulse } = this.tower;
+      this.towerRoot.position.set(x, y + 0.05, z);
+      this.towerPillar.scale.y = Math.min(1, 0.22 + (TOWER_DURATION - remaining) * 8, remaining * 3);
+      this.towerRing.material.opacity = 0.38 + 0.57 * (1 - untilPulse / TOWER_PULSE_INTERVAL);
     }
     if (this.ghost && this.ghost.key !== this.copyKey) {
       this.copy?.disposeDecoy();
@@ -250,7 +338,7 @@ export class CompanyEncounter {
 
   dispose() {
     this.copy?.disposeDecoy();
-    for (const root of [this.root, this.warning]) {
+    for (const root of [this.root, this.warning, this.towerRoot]) {
       this.scene.remove(root);
       root.traverse((obj) => { obj.geometry?.dispose(); obj.material?.dispose(); if (obj.isInstancedMesh) obj.dispose(); });
     }

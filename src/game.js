@@ -544,7 +544,7 @@ export class Game {
     this.mapData = nextMap;
     this.world = new World(this.scene, this.mapData);
     this.world.setHurricane(Boolean(this._chaosEffects?.hurricane));
-    this.world.setHunter(Boolean(this._chaosEffects?.hunter), this.players);
+    this.world.setCompanyRoster(this._companyRoster ?? [], this.players);
   }
 
   _startTestRange({ name, skinId, appearance, weaponId }) {
@@ -1289,7 +1289,8 @@ export class Game {
       }
     } else return;
     this._ruleRound.activeRules = [...active];
-    this._applyChaosEffects(this._ruleRound.activeRules);
+    this._ruleRound.syncCompanySelection();
+    this._applyChaosEffects(this._ruleRound.activeRules, [], this._ruleRound.getCompanyRoster());
     this.ui.setTestRules(this._ruleRound.activeRules);
   }
 
@@ -1357,7 +1358,7 @@ export class Game {
     this._ruleVoteOpen = state.options.length > 0;
     this._ruleVoteState = state;
     this._ruleVoteDeadline = now + state.remainingMs;
-    this._applyChaosEffects(state.activeRules, state.bannedWeapons);
+    this._applyChaosEffects(state.activeRules, state.bannedWeapons, state.companyRoster);
 
     if (this._ruleVoteOpen !== wasOpen) {
       this._accumulator = 0;
@@ -1377,7 +1378,7 @@ export class Game {
     this.ui.updateRuleVoteClock(state.remainingMs);
   }
 
-  _applyChaosEffects(activeRules, bannedWeapons = []) {
+  _applyChaosEffects(activeRules, bannedWeapons = [], companyRoster = []) {
     const previous = this._chaosEffects;
     const effects = getChaosEffects(activeRules, { unrestrictedWeapons: this._isTestMode });
     this._chaosEffects = effects;
@@ -1388,6 +1389,7 @@ export class Game {
       this.ui.setBannedWeapons(this._bannedWeapons);
     }
     const bodyScale = effects.playerScale ?? 1;
+    if (this.localPlayer) this.localPlayer.currentEyeHeight *= bodyScale / (previous.playerScale ?? 1);
     this._chaosPhysics = {
       ...PLAYER,
       GRAVITY: PLAYER.GRAVITY * (effects.gravity ?? 1),
@@ -1396,12 +1398,13 @@ export class Game {
       HEIGHT: PLAYER.HEIGHT * bodyScale,
       EYE_HEIGHT: PLAYER.EYE_HEIGHT * bodyScale,
       CROUCH_EYE_HEIGHT: PLAYER.CROUCH_EYE_HEIGHT * bodyScale,
-      RADIUS: PLAYER.RADIUS * Math.max(0.65, bodyScale),
+      RADIUS: PLAYER.RADIUS * bodyScale,
     };
     this.world.setChaosIce(Boolean(effects.ice));
     this.world.setChaosBlackout(Boolean(effects.blackout));
     this.world.setHurricane(Boolean(effects.hurricane));
-    this.world.setHunter(Boolean(effects.hunter), this.players);
+    this._companyRoster = companyRoster;
+    this.world.setCompanyRoster(companyRoster, this.players);
     this._updateCompanyBossHud();
     if (effects.hurricane) this._firePatches.clear();
     if (previous.infiniteAmmo !== effects.infiniteAmmo) {
@@ -2418,6 +2421,7 @@ export class Game {
     // - Se ainda não andou (parado nos 10s iniciais), permanece invulnerável.
     // - Se já andou, 1 tiro ou dano qualquer destrói o círculo de proteção imediatamente!
     if (victim.spawnProtectionTimer > 0) {
+      if (crystalHit) return;
       if (victim.hasMovedSinceSpawn) {
         victim.spawnProtectionTimer = 0;
         this.world.addImpactSparks({ x: victim.x, y: victim.y + 1.1, z: victim.z }, null, 0x38bdf8, 12);
@@ -2948,7 +2952,7 @@ export class Game {
         }
       }
       local.crouching = Boolean(moveInput.crouch);
-      const targetEye = local.crouching ? PLAYER.CROUCH_EYE_HEIGHT : PLAYER.EYE_HEIGHT;
+      const targetEye = local.crouching ? this._chaosPhysics.CROUCH_EYE_HEIGHT : this._chaosPhysics.EYE_HEIGHT;
       local.currentEyeHeight += (targetEye - local.currentEyeHeight) * Math.min(1, dt * 14);
       stepPlayerPhysics(
         local,
@@ -3096,7 +3100,7 @@ export class Game {
     }
 
     if (this.isHost && this.world.hunter) {
-      const victim = this.world.hunter.step(dt, this.players, this.mapData.size / 2 - 0.6, this.world.getColliders());
+      const victim = this.world.hunter.step(dt, this.players, this.mapData.size / 2 - 0.6, this.world.getColliders(), this.world.getRamps());
       if (victim) this._hostKillPlayer(victim, null, { cause: 'hunter', weaponName: 'Toque do Caçador' });
     }
     if (this.isHost && this.world.company) {
@@ -3975,7 +3979,8 @@ export class Game {
   }
 
   _updateCompanyBossHud() {
-    this.ui.setCompanyBossHealth(this.world.company?.hp ?? 0, CRYSTAL_BOSS_HEALTH);
+    const company = this.world.company;
+    this.ui.setCompanyBossHealth(company?.bossEnabled ? company.hp : 0, CRYSTAL_BOSS_HEALTH);
   }
 
   _playGhostShot({ from, to }, weaponId) {
@@ -4056,7 +4061,7 @@ export class Game {
 
     // Ao morrer, a câmera sobe suavemente durante os 3 segundos olhando para baixo
     if (!local.alive) {
-      this.camera.position.set(local.x, local.y + PLAYER.EYE_HEIGHT + this._deathCamRise, local.z);
+      this.camera.position.set(local.x, local.y + this._chaosPhysics.EYE_HEIGHT + this._deathCamRise, local.z);
       this.camera.rotation.y = local.yaw;
       this.camera.rotation.x = Math.max(-1.25, local.pitch - this._deathCamRise * 0.14);
       this.camera.rotation.z = 0;

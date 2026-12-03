@@ -1,11 +1,15 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { hasLineOfSight } from './physics.js';
+import { PLAYER } from './config.js';
+import { hasLineOfSight, stepPlayerPhysics } from './physics.js';
+import { HUNTER_HEIGHT, HUNTER_RADIUS, HunterNavigation } from './hunter_navigation.js';
 
 export const HUNTER_ID = '#immortal-hunter';
 export const HUNTER_NAME = 'Caçador Imortal';
 const SPEED = 5.0;
 const BODY_RADIUS = 0.55;
+const HUNTER_PHYSICS = { ...PLAYER, HEIGHT: HUNTER_HEIGHT, RADIUS: HUNTER_RADIUS, MOVE_SPEED: SPEED, JUMP_SPEED_BOOST: 1 };
+const EMPTY_RAMPS = [];
 const UP = new THREE.Vector3(0, 1, 0);
 
 function sculpt(parent, material, define) {
@@ -134,7 +138,10 @@ function buildAura() {
 export class ImmortalHunter {
   constructor(scene, spawn) {
     Object.assign(this, { scene, x: spawn.x, y: spawn.y, z: spawn.z, yaw: 0, pitch: 0,
-      vx: 0, vz: 0, slowTime: 0, wakeTime: 1.2, stride: 0, pace: 0 });
+      vx: 0, vy: 0, vz: 0, grounded: true, slowTime: 0, wakeTime: 1.2, stride: 0, pace: 0 });
+    this.route = [];
+    this.replanIn = 0;
+    this.moveInput = { moveX: 0, moveZ: 0, jump: false, speedMult: 1 };
     this.root = new THREE.Group();
     Object.assign(this, buildSilhouette(this.root));
     this.aura = buildAura();
@@ -154,38 +161,62 @@ export class ImmortalHunter {
     this.root.updateMatrixWorld(true);
   }
 
-  step(dt, players, half, colliders) {
+  step(dt, players, half, colliders, ramps = EMPTY_RAMPS) {
     let target;
     let best = Infinity;
     for (const player of players.values()) {
-      if (!player.alive || player.isDummy || player.y < -3) continue;
+      if (!player.alive || player.isDummy || player.y < -3 || player.spawnProtectionTimer > 0) continue;
       const distance = (player.x - this.x) ** 2 + (player.y - this.y) ** 2 + (player.z - this.z) ** 2;
       if (distance < best) { target = player; best = distance; }
     }
     this.wakeTime = Math.max(0, this.wakeTime - dt);
     this.slowTime = Math.max(0, this.slowTime - dt);
-    this.pace = 0;
+    let facing = this.yaw;
+    const input = this.moveInput;
+    input.moveZ = 0;
+    input.jump = false;
     if (target) {
       const dx = target.x - this.x;
       const dz = target.z - this.z;
       const distance = Math.hypot(dx, dz);
-      if (distance > 0.01) this.yaw = Math.atan2(dx, dz);
+      if (distance > 0.01) facing = Math.atan2(dx, dz);
       this.pitch = -Math.atan2(target.y + 1.4 - (this.y + 2.95), Math.max(1, distance));
       if (this.wakeTime === 0) {
-        this.pace = this.slowTime > 0 ? 0.3 : 1;
-        const walk = Math.min(distance, SPEED * dt * this.pace) / Math.max(0.001, distance);
-        this.x += dx * walk;
-        this.z += dz * walk;
-        this.y += Math.max(-3.8 * dt, Math.min(3.8 * dt, Math.max(0, target.y) - this.y));
+        if (!this.navigation) this.navigation = new HunterNavigation(colliders, ramps, half);
+        this.replanIn -= dt;
+        const movedGoal = this.goal && Math.hypot(target.x - this.goal.x, target.y - this.goal.y, target.z - this.goal.z) > 1.2;
+        const stuck = this.slowTime <= 0 && Math.hypot(this.vx, this.vz) < 0.3;
+        if (this.grounded && (target !== this.routeTarget || (this.replanIn <= 0 && (!this.route.length || movedGoal || stuck)))) {
+          this.routeTarget = target;
+          this.goal = { x: target.x, y: Math.max(0, target.y), z: target.z };
+          this.route = this.navigation.route(this, this.goal);
+          this.replanIn = 0.34;
+        }
+        while (this.route.length && Math.hypot(this.x - this.route[0].x, this.y - this.route[0].y, this.z - this.route[0].z) < 0.36) {
+          this.route.shift();
+        }
+        const next = this.route[0];
+        if (next) {
+          const mx = next.x - this.x;
+          const mz = next.z - this.z;
+          this.yaw = Math.atan2(mx, mz);
+          input.moveZ = -1;
+          input.speedMult = this.slowTime > 0 ? 0.3 : 1;
+          input.jump = this.grounded && this.slowTime <= 0 && this.navigation.shouldJump(this, mx, mz);
+        }
       }
+    } else {
+      this.route.length = 0;
+      this.routeTarget = null;
     }
-    this.x = THREE.MathUtils.clamp(this.x + this.vx * dt, -half, half);
-    this.z = THREE.MathUtils.clamp(this.z + this.vz * dt, -half, half);
-    const drag = Math.exp(-7 * dt);
-    this.vx *= drag;
-    this.vz *= drag;
+    // Impulsos ainda deslocam o Caçador, mas passam pelas mesmas colisões dos jogadores.
+    stepPlayerPhysics(this, input, colliders, dt, HUNTER_PHYSICS, ramps);
+    this.yaw = facing;
+    this.x = THREE.MathUtils.clamp(this.x, -half, half);
+    this.z = THREE.MathUtils.clamp(this.z, -half, half);
+    this.pace = Math.min(1, Math.hypot(this.vx, this.vz) / SPEED);
     this.syncPosition();
-    if (target && this.wakeTime === 0 && this.contains(target.x, target.y + 0.7, target.z, 0.4) &&
+    if (target && this.wakeTime === 0 && Math.abs(target.y - this.y) < 1.3 && this.contains(target.x, target.y + 0.7, target.z, 0.4) &&
         hasLineOfSight(this.x, this.y + 0.95, this.z, target.x, target.y + 0.75, target.z, colliders)) {
       this.wakeTime = 0.75;
       return target;

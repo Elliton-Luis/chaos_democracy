@@ -43,7 +43,7 @@ O **Mapa de Teste** é um estande livre. Use **T** para ligar ou desligar regras
 
 - **Arsenal (`M`):** experimente as categorias Secundária e Corpo a Corpo. A Placa PARE vira escudo com o botão direito, o Estilingue atira em arco e pistolas de utilidade podem criar fumaça, curar ou empurrar.
 - **Furacão na Arena (Democracia):** o vento puxa jogadores, levanta quem chega perto do centro e desvia granadas, facas arremessadas e outros projéteis. O furacão acaba quando a próxima regra entra, inclusive no modo acumulativo.
-- **Companhia:** além do Caçador Imortal, surge um Guardião de Cristal que pode ser derrotado. Os círculos no chão avisam onde ele vai atacar. Um fantasma copia um jogador, dispara sem causar dano e some ao ser atingido.
+- **Companhia:** sorteia um monstro por ativação — Caçador Imortal, Guardião de Cristal ou Fantasma. Com Acúmulo ativo, os três podem aparecer juntos. Eles ignoram jogadores protegidos pelo respawn. O Caçador persegue por terra; o Guardião marca no chão onde suas torres de cristal vão surgir e pulsar dano.
 
 No início do round (e a cada troca de mapa), a partida congela para uma votação de até 20 segundos. A votação se repete 3 minutos depois do resultado ou quando alguém chama pelo **T**. São quatro opções e um voto por pessoa. A mais votada vence, empate é decidido por sorteio e, sem votos, nada muda.
 
