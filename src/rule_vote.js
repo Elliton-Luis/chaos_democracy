@@ -8,7 +8,7 @@ export const CHAOS_RULES = {
   ice: { name: 'Sabão Congelado', description: 'O chão vira gelo. Boa sorte tentando frear.', effects: { ice: true, friction: 0.11 } },
   sticky: { name: 'Paredes de Cola', description: 'Encostou numa parede no ar? Você fica grudado e desliza bem devagar até se afastar.', effects: { stickyWalls: true } },
   invisible: { name: 'Cadê Todo Mundo?', description: 'Jogadores e seus nomes somem. Tiros e sons ainda entregam posições.', effects: { invisible: true } },
-  infinite_ammo: { name: 'Carregador Sem Fundo', description: 'Munição infinita, sem precisar recarregar.', effects: { infiniteAmmo: true } },
+  infinite_ammo: { name: 'Carregador Sem Fundo', description: 'Munição infinita, sem precisar recarregar. O Lançador de Vento continua limitado.', effects: { infiniteAmmo: true } },
   knives_only: { name: 'Só na Faca', description: 'Todo mundo recebe uma faca. As outras armas e granadas são bloqueadas.', effects: { forcedWeapon: 'knife' } },
   pistols_only: { name: 'Só na Pistola', description: 'Todo mundo recebe a pistola 9 mm. As outras armas e granadas são bloqueadas.', effects: { forcedWeapon: 'pistol9mm' } },
   mirror: { name: 'Teclado do Avesso', description: 'WASD invertido: frente vira trás e esquerda vira direita.', effects: { invertMovement: true } },

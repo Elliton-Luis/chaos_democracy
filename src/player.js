@@ -114,6 +114,7 @@ export class Player {
 
     // Estado de combate
     this.health = PLAYER.MAX_HEALTH;
+    this.limitedWeaponShots = new Map();
     this.healthRegenTimer = 0;
     this.alive = true;
     this.respawnTimer = 0;
@@ -629,6 +630,7 @@ export class Player {
     this.pitch = 0;
     this.grounded = true;
     this.health = PLAYER.MAX_HEALTH;
+    this.limitedWeaponShots.clear();
     this.healthRegenTimer = 0;
     this.alive = true;
     this.respawnTimer = 0;

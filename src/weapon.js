@@ -16,18 +16,23 @@ const _worldNormal = new THREE.Vector3();
 export class Weapon {
   constructor(weaponConfig) {
     this.ammoByWeapon = new Map();
+    this.remainingByWeapon = new Map();
     this.infiniteAmmo = false;
     this.setWeapon(weaponConfig, true);
   }
 
   setWeapon(weaponConfig, resetAmmo = false) {
+    if (resetAmmo) {
+      this.ammoByWeapon.clear();
+      this.remainingByWeapon.clear();
+    }
     if (this.config && !resetAmmo) {
       this.ammoByWeapon.set(this.config.id, this.ammo);
     }
 
     this.config = weaponConfig;
     if (resetAmmo || !this.ammoByWeapon.has(weaponConfig.id)) {
-      this.ammo = weaponConfig.magSize;
+      this.ammo = Math.min(weaponConfig.magSize, this.remainingAmmo);
       this.ammoByWeapon.set(weaponConfig.id, this.ammo);
     } else {
       this.ammo = this.ammoByWeapon.get(weaponConfig.id);
@@ -45,7 +50,8 @@ export class Weapon {
 
   reset() {
     this.ammoByWeapon.clear();
-    this.ammo = this.config.magSize;
+    this.remainingByWeapon.clear();
+    this.ammo = Math.min(this.config.magSize, this.remainingAmmo);
     this.ammoByWeapon.set(this.config.id, this.ammo);
     this.fireCooldown = 0;
     this.reloading = false;
@@ -63,7 +69,7 @@ export class Weapon {
       if (this.reloadTimer <= 0) {
         this.reloading = false;
         this.reloadTimer = 0;
-        this.ammo = this.config.magSize;
+        this.ammo = Math.min(this.config.magSize, this.remainingAmmo);
         this.ammoByWeapon.set(this.config.id, this.ammo);
         return { reloadFinished: true };
       }
@@ -73,7 +79,7 @@ export class Weapon {
   }
 
   startReload() {
-    if (this.config.melee || this.infiniteAmmo) return false;
+    if (this.config.melee || this.hasInfiniteAmmo || this.remainingAmmo <= this.ammo) return false;
     if (this.reloading || this.ammo >= this.config.magSize) {
       return false;
     }
@@ -84,14 +90,26 @@ export class Weapon {
 
   setInfiniteAmmo(active) {
     this.infiniteAmmo = active;
-    if (active) {
+    if (this.hasInfiniteAmmo) {
       this.reloading = false;
       this.reloadTimer = 0;
     }
   }
 
   get hudAmmo() {
-    return this.infiniteAmmo ? '∞' : this.ammo;
+    return this.hasInfiniteAmmo ? '∞' : this.ammo;
+  }
+
+  get hasInfiniteAmmo() {
+    return this.infiniteAmmo && this.config.totalAmmo == null;
+  }
+
+  get remainingAmmo() {
+    return this.remainingByWeapon.get(this.config.id) ?? this.config.totalAmmo ?? Infinity;
+  }
+
+  get hudReserve() {
+    return this.config.totalAmmo == null ? '∞' : this.remainingAmmo - this.ammo;
   }
 
   tryFire(triggerHeld) {
@@ -102,7 +120,7 @@ export class Weapon {
     if (!this.config.automatic && !justPressed) return { fired: false };
     if (this.reloading || this.fireCooldown > 0) return { fired: false };
 
-    if (this.config.melee || this.infiniteAmmo) {
+    if (this.config.melee || this.hasInfiniteAmmo) {
       this.fireCooldown = this.fireInterval;
       return { fired: true, autoReload: false };
     }
@@ -113,6 +131,9 @@ export class Weapon {
     }
 
     this.ammo -= 1;
+    if (this.config.totalAmmo != null) {
+      this.remainingByWeapon.set(this.config.id, this.remainingAmmo - 1);
+    }
     this.ammoByWeapon.set(this.config.id, this.ammo);
     this.fireCooldown = this.fireInterval;
 

@@ -1158,10 +1158,14 @@ export class UI {
     }
   }
 
-  updateWeapon(ammo, reloading, reloadProgress = 0) {
+  updateWeapon(ammo, reloading, reloadProgress = 0, reserve = '∞') {
     if (ammo !== this._lastAmmo) {
       this._lastAmmo = ammo;
       this.el.ammo.textContent = ammo;
+    }
+    if (reserve !== this._lastAmmoReserve) {
+      this._lastAmmoReserve = reserve;
+      this.el.ammoReserve.textContent = `/ ${reserve}`;
     }
     if (reloading !== this._lastReloading) {
       this._lastReloading = reloading;

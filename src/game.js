@@ -801,7 +801,7 @@ export class Game {
     this.ui.updateLoadoutDisplay(this.loadout, this.activeLoadoutSlot);
     this.ui.updateLoadoutWindow(this._loadoutTimer, this._isTestMode);
     this.ui.updateHealth(local.health, PLAYER.MAX_HEALTH);
-    this.ui.updateWeapon(this.weapon.hudAmmo, false, 0);
+    this.ui.updateWeapon(this.weapon.hudAmmo, false, 0, this.weapon.hudReserve);
     this.ui.setSpawnProtection(true, local.spawnProtectionTimer);
     this._refreshScoreboard();
 
@@ -1019,7 +1019,7 @@ export class Game {
         this._loadoutTimer = PLAYER.LOADOUT_WINDOW_TIME;
         this.weapon.reset();
         this.ui.updateHealth(p.health, PLAYER.MAX_HEALTH);
-        this.ui.updateWeapon(this.weapon.hudAmmo, false, 0);
+        this.ui.updateWeapon(this.weapon.hudAmmo, false, 0, this.weapon.hudReserve);
         this.ui.setSpawnProtection(true, p.spawnProtectionTimer);
         this.ui.updateLoadoutWindow(this._loadoutTimer, this._isTestMode);
         this.ui.setDeathState(false);
@@ -1042,7 +1042,7 @@ export class Game {
     this.weapon.setWeapon(cfg, false);
     this.localPlayer.setWeaponModel(cfg.id);
     this.ui.setActiveWeapon(cfg);
-    this.ui.updateWeapon(this.weapon.hudAmmo, false, 0);
+    this.ui.updateWeapon(this.weapon.hudAmmo, false, 0, this.weapon.hudReserve);
     this.audio.playWeaponSwitch();
 
     if (broadcast && this.net.hasConnectedPeers()) {
@@ -1168,7 +1168,7 @@ export class Game {
     this.world.setChaosIce(Boolean(effects.ice));
     if (previous.infiniteAmmo !== effects.infiniteAmmo) {
       this.weapon.setInfiniteAmmo(Boolean(effects.infiniteAmmo));
-      if (this.localPlayer && !this.weapon.config.melee) this.ui.updateWeapon(this.weapon.hudAmmo, false, 0);
+      if (this.localPlayer && !this.weapon.config.melee) this.ui.updateWeapon(this.weapon.hudAmmo, this.weapon.reloading, 0, this.weapon.hudReserve);
     }
     if (previous.forcedWeapon !== effects.forcedWeapon) {
       if (this._arsenalOpen) this._setArsenalOpen(false);
@@ -1634,7 +1634,10 @@ export class Game {
     const last = this._hostLastShotTime.get(shooterId) ?? -Infinity;
     const minIntervalMs = (60 / weaponCfg.rpm) * 750;
     if (now - last < minIntervalMs) return false;
-    if (this._chaosEffects.infiniteAmmo) {
+    const limitedShots = weaponCfg.totalAmmo == null ? null : this.players.get(shooterId).limitedWeaponShots;
+    const shotsUsed = limitedShots?.get(weaponCfg.id) ?? 0;
+    if (limitedShots && shotsUsed >= weaponCfg.totalAmmo) return false;
+    if (!limitedShots && this._chaosEffects.infiniteAmmo) {
       this._hostLastShotTime.set(shooterId, now);
       return true;
     }
@@ -1659,6 +1662,7 @@ export class Game {
     }
 
     state.ammo -= 1;
+    if (limitedShots) limitedShots.set(weaponCfg.id, shotsUsed + 1);
     if (state.ammo === 0) {
       state.reloadUntil = now + weaponCfg.reloadTime * 900;
       state.ammo = weaponCfg.magSize;
@@ -2128,7 +2132,7 @@ export class Game {
       this._loadoutTimer = PLAYER.LOADOUT_WINDOW_TIME;
       this.weapon.reset();
       this.ui.updateHealth(player.health, PLAYER.MAX_HEALTH);
-      this.ui.updateWeapon(this.weapon.hudAmmo, false, 0);
+      this.ui.updateWeapon(this.weapon.hudAmmo, false, 0, this.weapon.hudReserve);
       this.ui.setSpawnProtection(true, player.spawnProtectionTimer);
       this.ui.updateLoadoutWindow(this._loadoutTimer, this._isTestMode);
       this.ui.setDeathState(false);
@@ -2417,7 +2421,7 @@ export class Game {
         if (fireResult.autoReload) {
           this.audio.playReload();
         }
-      } else if (fireResult.empty && fireResult.startedReload) {
+      } else if (fireResult.empty && (fireResult.startedReload || this.weapon.remainingAmmo === 0)) {
         this.audio.playEmptyClick();
       }
 
@@ -2429,7 +2433,7 @@ export class Game {
         const reloadProgress = this.weapon.reloading
           ? 1 - this.weapon.reloadTimer / this.weapon.config.reloadTime
           : 0;
-        this.ui.updateWeapon(this.weapon.hudAmmo, this.weapon.reloading, reloadProgress);
+        this.ui.updateWeapon(this.weapon.hudAmmo, this.weapon.reloading, reloadProgress, this.weapon.hudReserve);
       }
     } else if (!this.isHost && local.respawnTimer > 0) {
       local.respawnTimer = Math.max(0, local.respawnTimer - dt);
