@@ -989,9 +989,9 @@ export class UI {
     this.el.btnPauseArsenal.disabled = restricted || seconds > 0;
   }
 
-  setChaosWeaponRestriction(active) {
+  setChaosWeaponRestriction(active, confiscate = false) {
     this.el.weaponSlots.classList.toggle('hidden', active);
-    document.getElementById('hud-util-slots').classList.toggle('hidden', active);
+    document.getElementById('hud-util-slots').classList.toggle('hidden', active || confiscate);
   }
 
   setActiveWeapon(weaponConfig) {

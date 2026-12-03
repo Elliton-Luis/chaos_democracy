@@ -736,6 +736,7 @@ export class Player {
   }
 
   spawnAt(spawnPoint) {
+    this._chaosJumpHeld = this._chaosAirJumpUsed = false;
     this.knifeThrowStarted = this.knifeThrowRelease = null;
     this.umbrellaOpen = false;
     this.x = spawnPoint.x;

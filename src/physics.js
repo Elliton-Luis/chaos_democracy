@@ -86,10 +86,20 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
   const targetVz = wishZ * maxSpeed;
 
   const friction = surfaceOpts?.friction ?? 1.0;
-  const accel = state.grounded ? cfg.GROUND_ACCEL * friction : cfg.AIR_ACCEL;
+  const accel = state.grounded ? cfg.GROUND_ACCEL * friction : cfg.noAirSteering ? 0 : cfg.AIR_ACCEL;
   const blend = Math.min(1, accel * dt);
   state.vx += (targetVx - state.vx) * blend;
   state.vz += (targetVz - state.vz) * blend;
+  if (cfg.anchorCrouch && state.grounded && input.crouch) {
+    const brake = Math.exp(-40 * dt);
+    state.vx *= brake;
+    state.vz *= brake;
+  }
+
+  const jumpHeld = Boolean(input.manualJump ?? input.jump);
+  const jumpPressed = jumpHeld && !state._chaosJumpHeld;
+  state._chaosJumpHeld = jumpHeld;
+  if (state.grounded) state._chaosAirJumpUsed = false;
 
   // Pulo com ganho de velocidade (mini-bunnyhop fluido!)
   if (input.jump && state.grounded) {
@@ -98,7 +108,8 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
     const boost = cfg.JUMP_SPEED_BOOST ?? 1.18;
     const curSpd = Math.hypot(state.vx, state.vz);
     if (wishLen > 0) {
-      const boosted = Math.min(maxSpeed * 1.42, Math.max(curSpd * boost, maxSpeed * boost));
+      const boosted = cfg.sprintJumpLaunch && input.sprint ? maxSpeed * 2
+        : Math.min(maxSpeed * 1.42, Math.max(curSpd * boost, maxSpeed * boost));
       state.vx = wishX * boosted;
       state.vz = wishZ * boosted;
     } else if (curSpd > 0.5) {
@@ -106,10 +117,14 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
       state.vx = (state.vx / curSpd) * boosted;
       state.vz = (state.vz / curSpd) * boosted;
     }
+  } else if (cfg.doubleJump && !state.grounded && !state._chaosAirJumpUsed && jumpPressed) {
+    state._chaosAirJumpUsed = true;
+    state.vy = cfg.JUMP_SPEED * 0.9;
   }
 
   // Gravidade
-  state.vy -= cfg.GRAVITY * dt * (surfaceOpts?.gravityMult ?? 1);
+  const dive = !state.grounded && input.crouch && cfg.diveGravity && state.vy <= 0 ? cfg.diveGravity : 1;
+  state.vy -= cfg.GRAVITY * dt * (surfaceOpts?.gravityMult ?? 1) * dive;
   surfaceOpts?.applyWind?.(state, dt);
   if (state.umbrellaOpen) state.vy = Math.max(state.vy, -2.3);
 

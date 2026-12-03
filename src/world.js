@@ -610,10 +610,10 @@ export class World {
     this.tracerMesh.instanceColor.needsUpdate = true;
   }
 
-  updateConfettiMarkers(players, now) {
+  updateConfettiMarkers(players, now, traceShooter = false, localId = null) {
     let index = 0;
     for (const p of players.values()) {
-      if (!p.alive || !(p.oddStatus.reveal > now)) continue;
+      if (!p.alive || p.id === localId || !(p.oddStatus.reveal > now || (traceShooter && p.oddStatus.shotTrace > now))) continue;
       this.confettiMarkers ??= [];
       if (!this.confettiMarkers[index]) {
         this.confettiMarkerGeo ??= new THREE.OctahedronGeometry(0.135, 0);

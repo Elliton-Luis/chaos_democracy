@@ -15,6 +15,86 @@ import { ImmortalHunter, HUNTER_ID } from '../src/hunter.js';
 import { CompanyEncounter, CRYSTAL_BOSS_HEALTH, CRYSTAL_BOSS_ID, GHOST_ID } from '../src/company.js';
 import { StateInterpolator } from '../src/network/sync.js';
 import { Game } from '../src/game.js';
+import { EXTRA_CHAOS_RULES, adjustChaosMovement, modifyChaosDamage } from '../src/extra_chaos.js';
+
+test('as 20 regras novas estão disponíveis na votação e no estande', () => {
+  const ids = Object.keys(EXTRA_CHAOS_RULES);
+  assert.equal(ids.length, 20);
+  const pool = new RuleVoteRound().effectCandidates();
+  for (const id of ids) {
+    assert.ok(pool.includes(id) && TEST_RULE_IDS.includes(id), id);
+    assert.ok(Object.keys(getChaosEffects([id])).length > 0, id);
+  }
+});
+
+test('Carrossel muda a direção e a Ré acelera apenas movimentos para trás', () => {
+  const effects = getChaosEffects(['key_carousel', 'reverse_gear']);
+  const input = (time) => {
+    const move = { moveX: 0, moveZ: 1, speedMult: 1 };
+    adjustChaosMovement(move, effects, time);
+    return move;
+  };
+  assert.equal(input(5000).moveX, 1);
+  assert.equal(input(5000).speedMult, 1);
+  assert.equal(input(10000).moveZ, -1);
+  assert.equal(input(10000).speedMult, 2.2);
+});
+
+test('Chute no Ar exige soltar o botão e só funciona uma vez por pouso', () => {
+  const dt = 1 / 60;
+  const cfg = { ...PLAYER, ...getChaosEffects(['double_jump']) };
+  const body = { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, grounded: true };
+  const step = (jump) => stepPlayerPhysics(body, { moveX: 0, moveZ: 0, jump }, [], dt, cfg);
+  step(true);
+  const firstSpeed = body.vy;
+  step(true);
+  assert.ok(body.vy < firstSpeed && !body._chaosAirJumpUsed);
+  for (let i = 0; i < 20; i++) step(false);
+  const before = body.vy;
+  step(true);
+  assert.ok(body.vy > before && body._chaosAirJumpUsed);
+  step(false);
+  step(true);
+  assert.ok(body.vy < cfg.JUMP_SPEED * 0.86);
+});
+
+test('Capacete de Panela limita o tiro na cabeça e a altura altera o dano', () => {
+  const effects = getChaosEffects(['pan_helmet', 'top_floor_vip']);
+  const shooter = { x: 0, y: 4, z: 0, health: 100 };
+  const target = { x: 3, y: 0, z: 0 };
+  const cfg = WEAPONS.sniper;
+  assert.equal(modifyChaosDamage(105, effects, shooter, target, true, cfg), cfg.damage * 1.55);
+  shooter.y = 0;
+  assert.equal(modifyChaosDamage(105, effects, shooter, target, true, cfg), cfg.damage);
+});
+
+test('segunda chance evita uma única morte e Boleto de Sangue não aplica dano em cascata', () => {
+  const attacker = { id: 'a', alive: true, health: 100, oddStatus: {} };
+  const victim = { id: 'v', alive: true, health: 100, oddStatus: {} };
+  const killed = [];
+  const game = Object.assign(Object.create(Game.prototype), {
+    isHost: true, players: new Map([[attacker.id, attacker], [victim.id, victim]]),
+    _chaosEffects: getChaosEffects(['second_chance', 'blood_debt']),
+    _applyDamageEvent() {}, net: { broadcastEvent() {} },
+    _hostKillPlayer(player) { player.alive = false; killed.push(player.id); },
+  });
+  game._hostProcessHit(attacker.id, victim.id, 120, false, false, 'ak47');
+  assert.equal(victim.health, 1);
+  assert.equal(attacker.health, 75.25);
+  game._hostProcessHit(attacker.id, victim.id, 120, false, false, 'ak47');
+  assert.deepEqual(killed, ['v']);
+  assert.equal(attacker.health, 75);
+});
+
+test('a recarga lenta preserva o progresso quando a regra muda', () => {
+  const weapon = new Weapon(WEAPONS.ak47);
+  weapon.ammo--;
+  assert.ok(weapon.startReload());
+  weapon.update(weapon.reloadDuration / 2);
+  weapon.setChaosHandling(getChaosEffects(['slow_reload']).reloadMult, false);
+  assert.equal(weapon.reloadTimer / weapon.reloadDuration, 0.5);
+  assert.ok(weapon.update(weapon.reloadDuration / 2).reloadFinished);
+});
 
 test('os bots de teste completam a patrulha e pulam com a física do estande', () => {
   const map = MAPS.shooting_range;

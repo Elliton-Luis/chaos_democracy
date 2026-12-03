@@ -1,4 +1,5 @@
 import { WEAPON_CATEGORIES } from './config.js';
+import { EXTRA_CHAOS_RULES } from './extra_chaos.js';
 
 // Regras de caos e votação autoritativa. O relógio é passado pelo jogo.
 export const RULE_VOTE_DURATION_MS = 35_000;
@@ -128,6 +129,8 @@ export const CHAOS_RULES = {
   recoil: { icon: '💨', accent: '#38bdf8', tag: 'FÍSICA', name: 'Patada de Recuo', description: 'Todo disparo de arma joga o atirador com força para trás.', effects: { recoil: true } },
   inverted_mouse: { icon: '🙃', accent: '#c084fc', tag: 'CAOS', name: 'Seu Mouse Te Odeia', description: 'O mouse gira a câmera ao contrário nos dois eixos.', effects: { invertLook: true } },
 
+  ...EXTRA_CHAOS_RULES,
+
   // ---- Especiais ----
   [ACCUMULATE_RULE]: {
     icon: '📚',
@@ -156,6 +159,8 @@ export const CHAOS_RULES = {
 const MULTIPLIER_LIMITS = {
   playerScale: [0.48, 2], headScale: [0.5, 4], speed: [0.45, 3], gravity: [0.16, 3],
   friction: [0.015, 2], jump: [0.45, 3], damage: [0.25, 5],
+  reloadMult: [0.3, 5], reverseBoost: [1, 3], diveGravity: [1, 6], crouchVulnerability: [1, 3],
+  closeDamage: [1, 3], highGroundDamage: [1, 3], lastStandDamage: [1, 3],
 };
 const MAX_RULE_STACKS = 4;
 

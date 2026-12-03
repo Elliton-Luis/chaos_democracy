@@ -18,6 +18,8 @@ export class Weapon {
     this.ammoByWeapon = new Map();
     this.remainingByWeapon = new Map();
     this.infiniteAmmo = false;
+    this.reloadMult = 1;
+    this.wildSpread = false;
     this.setWeapon(weaponConfig, true);
   }
 
@@ -46,6 +48,16 @@ export class Weapon {
 
   get fireInterval() {
     return 60 / this.config.rpm;
+  }
+
+  get reloadDuration() {
+    return this.config.reloadTime * this.reloadMult;
+  }
+
+  setChaosHandling(reloadMult, wildSpread) {
+    if (this.reloading) this.reloadTimer *= reloadMult / this.reloadMult;
+    this.reloadMult = reloadMult;
+    this.wildSpread = wildSpread;
   }
 
   reset() {
@@ -84,7 +96,7 @@ export class Weapon {
       return false;
     }
     this.reloading = true;
-    this.reloadTimer = this.config.reloadTime;
+    this.reloadTimer = this.reloadDuration;
     return true;
   }
 
@@ -148,9 +160,10 @@ export class Weapon {
     bouncesLeft = this.config.ricochetBounces ?? 0) {
     const pelletCount = reflectedRange === null ? (this.config.pellets ?? 1) : 1;
     const maxRange = reflectedRange ?? this.config.maxRange;
-    const spread = reflectedRange !== null ? 0 : isAiming && this.config.adsSpread !== undefined
+    const baseSpread = reflectedRange !== null ? 0 : isAiming && this.config.adsSpread !== undefined
       ? this.config.adsSpread
       : (this.config.spread ?? 0);
+    const spread = this.wildSpread && reflectedRange === null ? Math.max(0.055, baseSpread * 2.8) : baseSpread;
     const results = [];
 
     // Base ortonormal perpendicular à mira para espalhamento circular real (cone)
