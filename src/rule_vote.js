@@ -4,29 +4,134 @@ import { WEAPON_CATEGORIES } from './config.js';
 export const RULE_VOTE_DURATION_MS = 20_000;
 export const RULE_VOTE_INTERVAL_MS = 180_000;
 export const ACCUMULATE_RULE = 'accumulate';
+export const ACCUMULATE_RULE_CHANCE = 0.1; // 10% de chance de aparecer na votação
 export const REMOVE_RULE = 'remove_rule';
 export const BAN_WEAPON = 'ban_weapon';
 
 export const CHAOS_RULES = {
-  moon: { name: 'Gravidade de Lua', description: 'A gravidade cai para 40%. Todo mundo demora para pousar.', effects: { gravity: 0.4 } },
-  ice: { name: 'Sabão Congelado', description: 'O chão vira gelo. Boa sorte tentando frear.', effects: { ice: true, friction: 0.11 } },
-  sticky: { name: 'Paredes de Cola', description: 'Encostou numa parede no ar? Você fica grudado e desliza bem devagar até se afastar.', effects: { stickyWalls: true } },
-  invisible: { name: 'Cadê Todo Mundo?', description: 'Jogadores e seus nomes somem. Tiros e sons ainda entregam posições.', effects: { invisible: true } },
-  infinite_ammo: { name: 'Carregador Sem Fundo', description: 'Armas sem recarga e granadas, molotovs e outros arremessáveis à vontade.', effects: { infiniteAmmo: true } },
-  knives_only: { name: 'Só na Faca', description: 'Todo mundo recebe uma faca. As outras armas e granadas são bloqueadas.', effects: { forcedWeapon: 'knife' } },
-  pistols_only: { name: 'Só na Pistola', description: 'Todo mundo recebe a pistola 9 mm. As outras armas e granadas são bloqueadas.', effects: { forcedWeapon: 'pistol9mm' } },
-  mirror: { name: 'Teclado do Avesso', description: 'WASD invertido: frente vira trás e esquerda vira direita.', effects: { invertMovement: true } },
-  turbo: { name: 'Café Demais', description: 'Todo mundo se move 50% mais rápido.', effects: { speed: 1.5 } },
-  glass: { name: 'Todo Mundo de Vidro', description: 'Todo dano é dobrado.', effects: { damage: 2 } },
-  no_regen: { name: 'Plano de Saúde Cancelado', description: 'A vida para de regenerar sozinha.', effects: { disableRegen: true } },
-  trampoline: { name: 'Pernas de Mola', description: 'Pular dá 45% mais impulso vertical.', effects: { jump: 1.45 } },
-  popcorn: { name: 'Chão de Pipoca', description: 'Pisou no chão? Você pula de novo sem pedir.', effects: { autoJump: true } },
-  blackout: { name: 'Apagão', description: 'Uma neblina preta engole o mapa. Só dá para enxergar de perto.', effects: { blackout: true } },
-  recoil: { name: 'Patada de Recuo', description: 'Todo disparo de arma de fogo joga o atirador para trás.', effects: { recoil: true } },
-  inverted_mouse: { name: 'Seu Mouse Te Odeia', description: 'O mouse gira a câmera no sentido contrário em ambos os eixos.', effects: { invertLook: true } },
-  [ACCUMULATE_RULE]: { name: 'Acumular todas as regras de agora em diante', description: 'Mantém as regras atuais e adiciona cada nova vencedora até o fim do round.' },
-  [REMOVE_RULE]: { name: 'Derrubar uma Regra', description: 'Abre uma votação entre todas as regras em vigor. A mais votada sai.' },
-  [BAN_WEAPON]: { name: 'Banir uma Arma', description: 'Abre uma votação entre as armas disponíveis. A mais votada fica proibida até a troca de mapa.' },
+  // ---- Novas Regras Criativas de Caos ----
+  big_head: {
+    icon: '🎈',
+    accent: '#f472b6',
+    tag: 'CAOS',
+    name: 'Cabeção de Balão',
+    description: 'As cabeças (e hitboxes!) inflaram para 2.4x. Festa de headshots!',
+    effects: { headScale: 2.35 },
+  },
+  tiny_players: {
+    icon: '🐜',
+    accent: '#4ade80',
+    tag: 'CAOS',
+    name: 'Formiguinhas',
+    description: 'Todo mundo encolhe para metade do tamanho e corre 25% mais rápido.',
+    effects: { playerScale: 0.54, speed: 1.25 },
+  },
+  vampire: {
+    icon: '🧛',
+    accent: '#e11d48',
+    tag: 'COMBATE',
+    name: 'Modo Vampiro',
+    description: 'Sem cura passiva, mas 65% de todo dano que você causar vira vida!',
+    effects: { lifesteal: 0.65, disableRegen: true },
+  },
+  martyrdom: {
+    icon: '💣',
+    accent: '#fb923c',
+    tag: 'PERIGO',
+    name: 'Presente de Despedida',
+    description: 'Quem morre derruba uma granada armada no corpo que explode logo depois.',
+    effects: { deathBomb: true },
+  },
+  swap_on_hit: {
+    icon: '🌀',
+    accent: '#a855f7',
+    tag: 'CAOS',
+    name: 'Troca-Troca',
+    description: 'Acertou alguém? Vocês trocam de lugar no mapa instantaneamente!',
+    effects: { swapOnHit: true },
+  },
+  floor_lava: {
+    icon: '🌋',
+    accent: '#ef4444',
+    tag: 'PERIGO',
+    name: 'O Chão é Lava',
+    description: 'Ficar no piso térreo queima sua vida! Suba em caixas, telhados ou pule.',
+    effects: { floorIsLava: true },
+  },
+  random_weapon_kill: {
+    icon: '🎰',
+    accent: '#facc15',
+    tag: 'ARMAS',
+    name: 'Roleta de Armas',
+    description: 'A cada eliminação você recebe na hora uma arma aleatória diferente.',
+    effects: { randomWeaponOnKill: true },
+  },
+  knockback_madness: {
+    icon: '🥊',
+    accent: '#38bdf8',
+    tag: 'FÍSICA',
+    name: 'Soco no Espaço',
+    description: 'Cada tiro acertado arremessa a vítima longe pelos ares!',
+    effects: { hitKnockback: 16 },
+  },
+  explosive_shots: {
+    icon: '💥',
+    accent: '#f97316',
+    tag: 'COMBATE',
+    name: 'Balas Explosivas',
+    description: 'TODO disparo de arma cria uma mini-explosão no impacto com dano em área.',
+    effects: { explosiveShots: true },
+  },
+  rocket_fiesta: {
+    icon: '🚀',
+    accent: '#fb7185',
+    tag: 'ARMAS',
+    name: 'Chuva de Bazuca',
+    description: 'Todo mundo só de Bazuca com munição infinita. Rocket-jump liberado!',
+    effects: { forcedWeapon: 'bazooka', infiniteAmmo: true },
+  },
+
+  // ---- Regras Clássicas com Ícones & Cores ----
+  moon: { icon: '🌙', accent: '#60a5fa', tag: 'FÍSICA', name: 'Gravidade de Lua', description: 'A gravidade cai para 40%. Todo mundo flutua antes de pousar.', effects: { gravity: 0.4 } },
+  ice: { icon: '🧊', accent: '#67e8f9', tag: 'FÍSICA', name: 'Sabão Congelado', description: 'O chão vira gelo puro. Boa sorte tentando frear.', effects: { ice: true, friction: 0.11 } },
+  sticky: { icon: '🍯', accent: '#fbbf24', tag: 'FÍSICA', name: 'Paredes de Cola', description: 'Encostou numa parede no ar? Você gruda e desliza bem devagar.', effects: { stickyWalls: true } },
+  invisible: { icon: '👻', accent: '#c4b5fd', tag: 'CAOS', name: 'Cadê Todo Mundo?', description: 'Jogadores e nomes somem. Só tiros e sons entregam posições.', effects: { invisible: true } },
+  infinite_ammo: { icon: '♾️', accent: '#34d399', tag: 'ARMAS', name: 'Carregador Sem Fundo', description: 'Sem recarga e granadas/utilitários liberados quase sem espera.', effects: { infiniteAmmo: true } },
+  knives_only: { icon: '🔪', accent: '#f87171', tag: 'ARMAS', name: 'Só na Faca', description: 'Todo mundo só de faca. Armas de fogo e granadas bloqueadas.', effects: { forcedWeapon: 'knife' } },
+  pistols_only: { icon: '🔫', accent: '#94a3b8', tag: 'ARMAS', name: 'Só na Pistola', description: 'Todo mundo recebe a 9 mm. Demais armas bloqueadas.', effects: { forcedWeapon: 'pistol9mm' } },
+  mirror: { icon: '🔀', accent: '#e879f9', tag: 'CAOS', name: 'Teclado do Avesso', description: 'WASD invertido: frente vira trás e esquerda vira direita.', effects: { invertMovement: true } },
+  turbo: { icon: '⚡', accent: '#fde047', tag: 'FÍSICA', name: 'Café Demais', description: 'Todo mundo se move 50% mais rápido pelo mapa.', effects: { speed: 1.5 } },
+  glass: { icon: '💎', accent: '#f43f5e', tag: 'COMBATE', name: 'Todo Mundo de Vidro', description: 'Todo dano causado é dobrado (2x).', effects: { damage: 2 } },
+  no_regen: { icon: '💔', accent: '#fb7185', tag: 'PERIGO', name: 'Plano de Saúde Cancelado', description: 'A vida para de regenerar sozinha.', effects: { disableRegen: true } },
+  trampoline: { icon: '🦘', accent: '#22c55e', tag: 'FÍSICA', name: 'Pernas de Mola', description: 'Pular dá 45% mais impulso vertical.', effects: { jump: 1.45 } },
+  popcorn: { icon: '🍿', accent: '#f59e0b', tag: 'FÍSICA', name: 'Chão de Pipoca', description: 'Pisou no chão? Você pula de novo automaticamente.', effects: { autoJump: true } },
+  blackout: { icon: '🌑', accent: '#818cf8', tag: 'PERIGO', name: 'Apagão', description: 'Neblina preta engole o mapa. Só dá para enxergar de perto.', effects: { blackout: true } },
+  recoil: { icon: '💨', accent: '#38bdf8', tag: 'FÍSICA', name: 'Patada de Recuo', description: 'Todo disparo de arma joga o atirador com força para trás.', effects: { recoil: true } },
+  inverted_mouse: { icon: '🙃', accent: '#c084fc', tag: 'CAOS', name: 'Seu Mouse Te Odeia', description: 'O mouse gira a câmera ao contrário nos dois eixos.', effects: { invertLook: true } },
+
+  // ---- Especiais ----
+  [ACCUMULATE_RULE]: {
+    icon: '📚',
+    accent: '#fbbf24',
+    tag: 'RARO · 10%',
+    special: true,
+    name: 'Acumular Regras!',
+    description: 'Mantém as regras atuais e acumula cada nova vencedora até o fim do round.',
+  },
+  [REMOVE_RULE]: {
+    icon: '🗑️',
+    accent: '#94a3b8',
+    tag: 'ESPECIAL',
+    name: 'Derrubar uma Regra',
+    description: 'Abre votação entre as regras ativas. A mais votada é removida.',
+  },
+  [BAN_WEAPON]: {
+    icon: '🚫',
+    accent: '#ef4444',
+    tag: 'ESPECIAL',
+    name: 'Banir uma Arma',
+    description: 'Abre votação entre as armas. A mais votada fica proibida até trocar o mapa.',
+  },
 };
 
 export function getChaosEffects(activeRules) {
@@ -70,9 +175,12 @@ export class RuleVoteRound {
     const pool = Object.keys(CHAOS_RULES).filter((id) => CHAOS_RULES[id].effects && !this.bannedWeapons.includes(CHAOS_RULES[id].effects.forcedWeapon));
     const inactive = shuffled(pool.filter((id) => !this.activeRules.includes(id)), this.random);
     const active = shuffled(this.activeRules, this.random);
-    const options = this.accumulating ? [] : [ACCUMULATE_RULE];
-    if (this.activeRules.length || this.accumulating) options.push(REMOVE_RULE);
-    if (this.banCandidates().length) options.push(BAN_WEAPON);
+    const options = [];
+    if (!this.accumulating && this.random() < ACCUMULATE_RULE_CHANCE) {
+      options.push(ACCUMULATE_RULE);
+    }
+    if ((this.activeRules.length || this.accumulating) && this.random() < 0.45) options.push(REMOVE_RULE);
+    if (this.banCandidates().length && this.random() < 0.35) options.push(BAN_WEAPON);
     // Se restarem poucas regras novas, ainda ofereça quatro opções distintas.
     this.options = shuffled([...options, ...inactive, ...active].slice(0, 4), this.random);
     this.roundDeadline = now + RULE_VOTE_DURATION_MS;

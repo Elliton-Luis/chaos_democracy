@@ -71,14 +71,16 @@ html, body {
 }
 
 .rule-vote-panel {
+  max-width: 880px;
   border-color: #a855f7;
+  box-shadow: 0 0 40px rgba(168, 85, 247, 0.25), 0 24px 60px rgba(0, 0, 0, 0.78);
 }
 
 .rule-vote-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  max-height: 60vh;
+  gap: 12px;
+  max-height: 62vh;
   overflow-y: auto;
 }
 
@@ -88,38 +90,186 @@ html, body {
 }
 
 .rule-vote-card {
-  display: grid;
-  gap: 6px;
-  padding: 12px;
-  border: 1px solid #64748b;
-  border-radius: 6px;
-  background: #1e1b2e;
-  color: #f1f5f9;
+  --rule-accent: #a855f7;
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  padding: 14px;
+  border: 2px solid #3f4b5b;
+  border-left: 5px solid var(--rule-accent);
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(22, 26, 38, 0.96), rgba(15, 19, 28, 0.98));
+  color: #f8fafc;
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+}
+
+.rule-vote-card.is-special {
+  background: linear-gradient(135deg, rgba(66, 42, 12, 0.86), rgba(32, 22, 10, 0.96));
+  border-color: #f59e0b;
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.28);
 }
 
 .rule-vote-card.selected,
 .rule-vote-card:enabled:hover,
 .rule-vote-card:focus-visible {
-  border-color: #c084fc;
-  background: #392257;
+  border-color: var(--rule-accent);
+  background: linear-gradient(135deg, rgba(46, 30, 74, 0.96), rgba(24, 20, 42, 0.98));
+  box-shadow: 0 0 18px rgba(192, 132, 252, 0.35);
+  transform: translateY(-2px);
 }
 
 .rule-vote-card:disabled {
   cursor: default;
 }
 
-.rule-hud {
-  display: grid;
-  gap: 3px;
-  max-width: min(430px, 44vw);
-  padding: 5px 8px;
-  background: rgba(27, 17, 47, 0.88);
-  border-left: 2px solid #c084fc;
-  color: #eee4fc;
+.rule-icon-box {
+  width: 58px;
+  min-width: 58px;
+  height: 58px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 2px solid var(--rule-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30px;
+  line-height: 1;
+  align-self: center;
+  box-shadow: inset 0 0 12px rgba(255, 255, 255, 0.06);
+}
+
+.rule-weapon-thumb {
+  width: 52px;
+  height: 32px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.rule-card-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rule-card-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.rule-key-badge {
+  background: var(--rule-accent);
+  color: #09090b;
   font-size: 11px;
+  font-weight: 900;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.rule-card-top strong {
+  font-size: 16px;
+  font-weight: 900;
+  color: #ffffff;
+  flex: 1;
+  min-width: 110px;
+}
+
+.rule-tag-pill {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  color: var(--rule-accent);
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid var(--rule-accent);
+}
+
+.rule-card-desc {
+  font-size: 13px;
+  font-weight: 600;
+  color: #cbd5e1;
+  line-height: 1.35;
+}
+
+.rule-card-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+}
+
+.rule-card-foot small {
+  font-size: 12px;
+  font-weight: 800;
+  color: #fbbf24;
+  white-space: nowrap;
+}
+
+.rule-vote-bar-bg {
+  flex: 1;
+  height: 6px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.9);
+  overflow: hidden;
+}
+
+.rule-vote-bar-fill {
+  height: 100%;
+  background: var(--rule-accent);
+  transition: width 0.2s ease;
+}
+
+.rule-hud {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-width: min(460px, 46vw);
+  padding: 7px 10px;
+  background: rgba(19, 15, 34, 0.9);
+  border: 1px solid rgba(192, 132, 252, 0.45);
+  border-left: 4px solid #c084fc;
+  border-radius: 6px;
+  color: #eee4fc;
+  font-size: 12px;
+}
+
+#hud-rule-active {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+
+.rule-hud-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #ffffff;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid #c084fc;
+  border-radius: 5px;
+  padding: 3px 8px;
+}
+
+.rule-hud-pill.is-special {
+  border-color: #fbbf24;
+  color: #fde047;
+  background: rgba(66, 42, 12, 0.85);
+}
+
+.rule-hud-empty {
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbd5e1;
 }
 
 .panel {

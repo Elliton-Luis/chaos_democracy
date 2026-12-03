@@ -3,7 +3,7 @@
 // rede P2P a 30 Hz, proteção de respawn, validação no host, sprite 2.5D, áudio e diagnóstico F3.
 
 import * as THREE from 'three';
-import { GRAPHICS_PRESETS, GRENADES, MAPS, MATCH, PLAYABLE_MAP_IDS, PLAYER, SIMULATION, WEAPONS, WEAPON_CATEGORIES } from './config.js';
+import { GRAPHICS_PRESETS, GRENADES, MAPS, MATCH, PLAYABLE_MAP_IDS, PLAYER, SIMULATION, WEAPONS, WEAPON_CATEGORIES, WEAPON_LIST } from './config.js';
 import { World } from './world.js';
 import { Player } from './player.js';
 import { Weapon } from './weapon.js';
@@ -122,6 +122,7 @@ export class Game {
     this._ruleVoteTimeout = null;
     this._chaosEffects = {};
     this._chaosPhysics = PLAYER;
+    this._swapCooldowns = new Map();
     this._pingTimer = 0;
     this._lastPingMs = null;
     this._nextSpawnSlot = 0;
@@ -1220,11 +1221,16 @@ export class Game {
       this._bannedWeapons = new Set(bannedWeapons);
       this.ui.setBannedWeapons(this._bannedWeapons);
     }
+    const bodyScale = effects.playerScale ?? 1;
     this._chaosPhysics = {
       ...PLAYER,
       GRAVITY: PLAYER.GRAVITY * (effects.gravity ?? 1),
       MOVE_SPEED: PLAYER.MOVE_SPEED * (effects.speed ?? 1),
       JUMP_SPEED: PLAYER.JUMP_SPEED * (effects.jump ?? 1),
+      HEIGHT: PLAYER.HEIGHT * bodyScale,
+      EYE_HEIGHT: PLAYER.EYE_HEIGHT * bodyScale,
+      CROUCH_EYE_HEIGHT: PLAYER.CROUCH_EYE_HEIGHT * bodyScale,
+      RADIUS: PLAYER.RADIUS * Math.max(0.65, bodyScale),
     };
     this.world.setChaosIce(Boolean(effects.ice));
     this.world.setChaosBlackout(Boolean(effects.blackout));
@@ -1248,11 +1254,13 @@ export class Game {
 
   _applyPlayerChaosEffects(player) {
     if (player.isLocal) return;
-    const { forcedWeapon, invisible } = this._chaosEffects;
+    const { forcedWeapon, invisible, headScale, playerScale } = this._chaosEffects;
     for (const category of Object.keys(player.loadout)) {
       player.loadout[category] = this._replaceBannedWeapon(player.loadout[category]);
     }
     player.chaosInvisible = Boolean(invisible);
+    player.chaosHeadScale = headScale ?? 1;
+    player.chaosBodyScale = playerScale ?? 1;
     player.meshGroup.visible = !player.chaosInvisible && (player.alive || Boolean(player.ragdoll?.active));
     if (forcedWeapon) {
       player.weaponBeforeChaos ??= player.weaponId;
@@ -1783,6 +1791,8 @@ export class Game {
       if (weaponCfg.explosive) {
         this.world.addExplosion(p.hitPoint, weaponCfg.splashRadius, weaponCfg.tracerColor);
         this.audio.playExplosion(false);
+      } else if (this._chaosEffects.explosiveShots && !weaponCfg.isFlamethrower && p.hitPoint) {
+        this.world.addExplosion(p.hitPoint, 2.2, 0xf97316);
       } else if (p.hitNormal && !weaponCfg.noBulletHole) {
         this.world.addBulletHole(p.hitPoint, p.hitNormal);
         this.world.addImpactSparks(p.hitPoint, p.hitNormal, 0xfde047, sparkPerPellet);
@@ -2077,6 +2087,22 @@ export class Game {
     for (const [victimId, totalDamage] of damageByVictim.entries()) {
       this._hostProcessHit(shooterId, victimId, totalDamage, Boolean(headByVictim.get(victimId)), false, weaponCfg.id);
     }
+
+    // Regra Balas Explosivas: cada impacto causa mini-explosão com dano em área!
+    if (this._chaosEffects.explosiveShots && !weaponCfg.isFlamethrower && pellets.length > 0) {
+      const pt = pellets[0].hitPoint;
+      if (pt) {
+        const radius = 2.8;
+        for (const victim of this.players.values()) {
+          if (!victim.alive || victim.id === shooterId) continue;
+          const dist = Math.hypot(victim.x - pt.x, victim.y + 0.9 - pt.y, victim.z - pt.z);
+          if (dist <= radius) {
+            const splash = Math.max(8, Math.round(22 * (1 - dist / radius)));
+            this._hostProcessHit(shooterId, victim.id, splash, false, false, weaponCfg.id);
+          }
+        }
+      }
+    }
   }
 
   _hostProcessHit(attackerId, victimId, damage, isHead = false, allowSelf = false, weaponId = null, weaponNameOverride = null) {
@@ -2108,6 +2134,24 @@ export class Game {
     const actualDamage = Math.round(prevHealth - victim.health);
     if (attackerId !== victimId && actualDamage > 0) {
       attacker.damageDealt = (attacker.damageDealt || 0) + actualDamage;
+      // Regra Modo Vampiro: roubo de vida sobre o dano causado
+      if (this._chaosEffects.lifesteal > 0 && attacker.alive) {
+        this._hostHeal(attacker, Math.max(1, Math.round(actualDamage * this._chaosEffects.lifesteal)));
+      }
+    }
+
+    // Regra Troca-Troca: troca posição do atirador com a vítima (cooldown 2.2s)
+    let swapPos = null;
+    if (this._chaosEffects.swapOnHit && attackerId !== victimId && attacker.alive && victim.alive) {
+      const nowMs = performance.now();
+      const lastSwap = this._swapCooldowns.get(attackerId) || 0;
+      if (nowMs - lastSwap > 2200) {
+        this._swapCooldowns.set(attackerId, nowMs);
+        swapPos = {
+          ax: victim.x, ay: victim.y + 0.1, az: victim.z,
+          vx: attacker.x, vy: attacker.y + 0.1, vz: attacker.z,
+        };
+      }
     }
 
     const resolvedWeaponId = weaponId || attacker.weaponId || '';
@@ -2123,11 +2167,36 @@ export class Game {
       isHead,
       weaponId: resolvedWeaponId,
       weaponName: resolvedWeaponName,
+      swapPos,
     };
     this._applyDamageEvent(damageEvent);
     this.net.broadcastEvent(damageEvent);
 
     if (victim.health <= 0) {
+      // Regra Presente de Despedida: derruba uma granada armada no corpo ao morrer!
+      if (this._chaosEffects.deathBomb) {
+        const gCfg = GRENADES.frag;
+        const gId = `martyr-${victim.id}-${++this._grenadeSeq}`;
+        const gOrigin = { x: victim.x, y: victim.y + 0.85, z: victim.z };
+        const gVel = { x: (Math.random() - 0.5) * 1.5, y: 2.8, z: (Math.random() - 0.5) * 1.5 };
+        this.world.spawnGrenade({
+          id: gId,
+          shooterId: victim.id,
+          grenadeType: 'frag',
+          origin: gOrigin,
+          velocity: gVel,
+          fuse: 1.25,
+          color: gCfg.color,
+        });
+        this.net.broadcastEvent({
+          type: MSG.GRENADE_THROW,
+          id: gId,
+          shooterId: victim.id,
+          grenadeType: 'frag',
+          origin: gOrigin,
+          velocity: gVel,
+        });
+      }
       this._hostKillPlayer(victim, attacker, { isHead, weaponId: resolvedWeaponId, weaponName: resolvedWeaponName });
     }
   }
@@ -2203,6 +2272,17 @@ export class Game {
       this.ui.updateHealth(victim.health, PLAYER.MAX_HEALTH);
       this.ui.showDamageFlash();
       this.audio.playDamage();
+      // Regra Soco no Espaço: cada tiro arremessa a vítima longe!
+      if (this._chaosEffects.hitKnockback > 0 && attacker && attacker.id !== victim.id) {
+        const dx = victim.x - attacker.x;
+        const dz = victim.z - attacker.z;
+        const len = Math.hypot(dx, dz) || 1;
+        const kb = this._chaosEffects.hitKnockback;
+        victim.vx += (dx / len) * kb;
+        victim.vz += (dz / len) * kb;
+        victim.vy = Math.min(16, victim.vy + 6.5);
+        victim.grounded = false;
+      }
     } else {
       victim.triggerHitFlash();
       // Faíscas vermelhas visíveis no adversário para deixar claro que o hit acertou!
@@ -2212,6 +2292,18 @@ export class Game {
         0xff2a2a,
         msg.isHead ? 10 : 5
       );
+    }
+
+    // Regra Troca-Troca: troca as posições sincronizadas
+    if (msg.swapPos && attacker && victim) {
+      attacker.x = msg.swapPos.ax;
+      attacker.y = msg.swapPos.ay;
+      attacker.z = msg.swapPos.az;
+      victim.x = msg.swapPos.vx;
+      victim.y = msg.swapPos.vy;
+      victim.z = msg.swapPos.vz;
+      this.interpolator.clearPlayer(attacker.id);
+      this.interpolator.clearPlayer(victim.id);
     }
   }
 
@@ -2262,10 +2354,21 @@ export class Game {
     if (
       attacker &&
       attacker.id === this.localPlayer?.id &&
-      victim.id !== this.localPlayer?.id &&
-      (attacker.killStreak || 0) > 1
+      victim.id !== this.localPlayer?.id
     ) {
-      this.ui.showCombo(attacker.killStreak);
+      if ((attacker.killStreak || 0) > 1) {
+        this.ui.showCombo(attacker.killStreak);
+      }
+      // Regra Roleta de Armas: troca imediatamente para uma arma aleatória ao eliminar alguém!
+      if (this._chaosEffects.randomWeaponOnKill && !this._chaosEffects.forcedWeapon && this.localPlayer?.alive) {
+        const pool = WEAPON_LIST
+          .map((w) => w.id)
+          .filter((id) => id !== this.weapon.config.id && !this._bannedWeapons.has(id));
+        if (pool.length > 0) {
+          const nextId = pool[Math.floor(Math.random() * pool.length)];
+          this._switchLocalWeapon(nextId);
+        }
+      }
     }
 
     const weaponName = fellIntoVoid ? '' : msg.weaponName || WEAPONS[msg.weaponId]?.name || 'Arma';
@@ -2630,6 +2733,20 @@ export class Game {
         if (player.alive) {
           if (player === local || player.isDummy) this._hostCheckVoidFall(player, player.y);
           this._hostStepHealthRegen(player, dt);
+          // Regra O Chão é Lava: ficar no piso térreo (y < 0.22) queima a vida!
+          if (this._chaosEffects.floorIsLava && player.y < 0.22 && player.spawnProtectionTimer <= 0) {
+            player._lavaTimer = (player._lavaTimer || 0) + dt;
+            if (player._lavaTimer >= 0.5) {
+              player._lavaTimer -= 0.5;
+              this.world.addFirePuff(
+                { x: player.x, y: 0.2, z: player.z },
+                { color: 0xf97316, startScale: 0.45, endScale: 1.1, duration: 0.35, vy: 1.2 }
+              );
+              this._hostProcessHit(player.id, player.id, 7, false, true, null, 'Chão de Lava');
+            }
+          } else {
+            player._lavaTimer = 0;
+          }
           continue;
         }
         if (player.respawnTimer > 0) {
@@ -3469,6 +3586,9 @@ export class Game {
         this.world.addFlameStream(_tracerStart, p.hitPoint);
       } else {
         this.world.addTracer(_tracerStart, p.hitPoint, cfg.tracerColor, cfg.tracerDuration, cfg.tracerSpeed);
+      }
+      if (this._chaosEffects.explosiveShots && !cfg.isFlamethrower && p.hitPoint) {
+        this.world.addExplosion(p.hitPoint, 2.2, 0xf97316);
       }
       if (p.hitNormal && !cfg.noBulletHole) {
         this.world.addBulletHole(p.hitPoint, p.hitNormal);

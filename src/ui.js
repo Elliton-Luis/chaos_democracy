@@ -1086,8 +1086,31 @@ export class UI {
     this._ruleVoteClockKey = null;
     if (!state) return;
 
-    const names = state.activeRules.map((id) => CHAOS_RULES[id].name);
-    this.el.hudRuleActive.textContent = [state.accumulating ? 'Acúmulo ativo' : '', names.join(' + ')].filter(Boolean).join(' · ') || 'Sem regra de caos';
+    // HUD de regras ativas com ícones e pílulas coloridas bem visíveis
+    this.el.hudRuleActive.innerHTML = '';
+    if (state.accumulating) {
+      const accPill = document.createElement('span');
+      accPill.className = 'rule-hud-pill is-special';
+      accPill.textContent = '📚 ACÚMULO ATIVO';
+      this.el.hudRuleActive.appendChild(accPill);
+    }
+    if (state.activeRules.length === 0 && !state.accumulating) {
+      const empty = document.createElement('span');
+      empty.className = 'rule-hud-empty';
+      empty.textContent = '⚖️ Sem regra de caos ativa';
+      this.el.hudRuleActive.appendChild(empty);
+    } else {
+      for (const id of state.activeRules) {
+        const r = CHAOS_RULES[id];
+        if (!r) continue;
+        const pill = document.createElement('span');
+        pill.className = 'rule-hud-pill';
+        pill.style.borderColor = r.accent || '#c084fc';
+        pill.textContent = `${r.icon || '⚡'} ${r.name}`;
+        this.el.hudRuleActive.appendChild(pill);
+      }
+    }
+
     const result = state.result;
     const bans = state.bannedWeapons.map((id) => WEAPONS[id].name);
     let resultText = '';
@@ -1095,38 +1118,96 @@ export class UI {
       const { stage, winner, tie } = result;
       if (!winner) resultText = 'Sem decisão · Tudo mantido';
       else {
-        const label = stage === BAN_WEAPON ? 'Banida' : stage === REMOVE_RULE ? 'Removida' : 'Vencedora';
-        const name = stage === BAN_WEAPON ? WEAPONS[winner].name : winner === ACCUMULATE_RULE ? 'Acumular regras' : CHAOS_RULES[winner].name;
-        resultText = `${label}: ${name}${tie ? ' (desempate por sorteio)' : ''}`;
+        const label = stage === BAN_WEAPON ? '🚫 Banida' : stage === REMOVE_RULE ? '🗑️ Removida' : '🏆 Ativada';
+        const rObj = stage === BAN_WEAPON ? WEAPONS[winner] : CHAOS_RULES[winner];
+        const name = stage === BAN_WEAPON ? rObj.name : `${rObj?.icon || ''} ${rObj?.name || winner}`.trim();
+        resultText = `${label}: ${name}${tie ? ' (sorteio)' : ''}`;
       }
     }
-    this.el.hudRuleResult.textContent = [resultText, bans.length ? `Banidas: ${bans.join(', ')}` : ''].filter(Boolean).join(' · ');
+    this.el.hudRuleResult.textContent = [resultText, bans.length ? `🚫 Banidas: ${bans.join(', ')}` : ''].filter(Boolean).join(' · ');
     if (!open) return;
 
     const votes = new Map(state.votes);
     const banStage = state.stage === BAN_WEAPON;
-    this.el.ruleVoteTitle.textContent = banStage ? 'QUAL ARMA VAI SER BANIDA?' : state.stage === REMOVE_RULE ? 'QUAL REGRA VAI CAIR?' : 'VOTAÇÃO DE CAOS';
+    this.el.ruleVoteTitle.textContent = banStage
+      ? '🚫 QUAL ARMA VAI SER BANIDA?'
+      : state.stage === REMOVE_RULE
+        ? '🗑️ QUAL REGRA VAI CAIR?'
+        : '⚖️ VOTAÇÃO DE CAOS';
     if (this._lastRuleBallotId !== state.id) this.el.ruleVoteGrid.scrollTop = 0;
     this._lastRuleBallotId = state.id;
     const picked = votes.get(localId);
     const counts = new Map(state.options.map((id) => [id, 0]));
     for (const id of votes.values()) counts.set(id, counts.get(id) + 1);
-    this.el.ruleVoteStatus.textContent = `${votes.size}/${state.eligibleCount} votaram${picked ? ' · Seu voto foi registrado' : ' · Um voto por jogador'}`;
+    const totalVotes = votes.size;
+    this.el.ruleVoteStatus.textContent = `${totalVotes}/${state.eligibleCount} votaram${picked ? ' · Seu voto foi registrado' : ' · Clique ou aperte 1–4 para votar'}`;
     this.el.ruleVoteGrid.replaceChildren(...state.options.map((id, index) => {
       const rule = banStage ? WEAPONS[id] : CHAOS_RULES[id];
+      const accent = banStage ? '#ef4444' : (rule.accent || '#a855f7');
+      const count = counts.get(id) || 0;
+      const pct = totalVotes > 0 ? Math.round((count / totalVotes) * 100) : 0;
+
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'rule-vote-card';
-      button.classList.toggle('selected', id === picked);
+      if (id === picked) button.classList.add('selected');
+      if (rule.special) button.classList.add('is-special');
+      button.style.setProperty('--rule-accent', accent);
       button.dataset.ruleSlot = index;
       button.disabled = Boolean(picked);
+
+      // Ícone grande em destaque à esquerda (ou imagem da arma no estágio de banimento)
+      const iconBox = document.createElement('div');
+      iconBox.className = 'rule-icon-box';
+      if (banStage) {
+        const img = document.createElement('img');
+        img.className = 'rule-weapon-thumb';
+        img.src = createWeaponIconDataURL(id);
+        img.alt = rule.name;
+        iconBox.appendChild(img);
+      } else {
+        iconBox.textContent = rule.icon || '⚡';
+      }
+
+      const body = document.createElement('div');
+      body.className = 'rule-card-body';
+
+      const topRow = document.createElement('div');
+      topRow.className = 'rule-card-top';
+
+      const keyBadge = document.createElement('span');
+      keyBadge.className = 'rule-key-badge';
+      keyBadge.textContent = index < 4 ? `[${index + 1}]` : '•';
+
       const title = document.createElement('strong');
-      title.textContent = index < 4 ? `${index + 1}. ${rule.name}` : rule.name;
-      const description = document.createElement('span');
+      title.textContent = rule.name;
+
+      const tag = document.createElement('span');
+      tag.className = 'rule-tag-pill';
+      tag.textContent = banStage ? 'BANIR' : (rule.tag || 'CAOS');
+
+      topRow.append(keyBadge, title, tag);
+
+      const description = document.createElement('p');
+      description.className = 'rule-card-desc';
       description.textContent = banStage ? rule.summary : rule.description;
+
+      const foot = document.createElement('div');
+      foot.className = 'rule-card-foot';
+
       const votesLabel = document.createElement('small');
-      votesLabel.textContent = `${counts.get(id)} voto(s)${state.activeRules.includes(id) ? ' · Já ativa' : ''}`;
-      button.append(title, description, votesLabel);
+      votesLabel.textContent = `${count} ${count === 1 ? 'voto' : 'votos'}${state.activeRules.includes(id) ? ' · Já ativa' : ''}`;
+
+      const barBg = document.createElement('div');
+      barBg.className = 'rule-vote-bar-bg';
+      const barFill = document.createElement('div');
+      barFill.className = 'rule-vote-bar-fill';
+      barFill.style.width = `${pct}%`;
+      barBg.appendChild(barFill);
+
+      foot.append(votesLabel, barBg);
+      body.append(topRow, description, foot);
+      button.append(iconBox, body);
       return button;
     }));
   }

@@ -989,7 +989,11 @@ export class Player {
     this.meshGroup.rotation.y = this.yaw;
     const sqY = this._squashY ?? (this.crouching ? 0.72 : 1.0);
     const sqXZ = 1 + (1 - sqY) * 0.38;
-    this.meshGroup.scale.set(sqXZ, sqY, sqXZ);
+    const bodySc = this.chaosBodyScale ?? 1;
+    this.meshGroup.scale.set(sqXZ * bodySc, sqY * bodySc, sqXZ * bodySc);
+    const headSc = this.chaosHeadScale ?? 1;
+    if (this.headGroup) this.headGroup.scale.setScalar(headSc);
+    if (this.headHitMesh) this.headHitMesh.scale.setScalar(headSc);
     if (this.shieldMesh) {
       this.shieldMesh.visible = this.alive && this.spawnProtectionTimer > 0;
       if (this.shieldMesh.visible) {
