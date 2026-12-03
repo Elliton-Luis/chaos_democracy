@@ -144,9 +144,10 @@ export class Weapon {
   }
 
   // Retorna lista de impactos hitscan (com normal da parede, headshot e interceptação de mísseis no ar)
-  performHitscan(origin, baseDirection, worldMeshes, playerMeshes, isAiming = false, rocketMeshes = []) {
-    const pelletCount = this.config.pellets ?? 1;
-    const spread = isAiming && this.config.adsSpread !== undefined
+  performHitscan(origin, baseDirection, worldMeshes, playerMeshes, isAiming = false, rocketMeshes = [], reflectedRange = null) {
+    const pelletCount = reflectedRange === null ? (this.config.pellets ?? 1) : 1;
+    const maxRange = reflectedRange ?? this.config.maxRange;
+    const spread = reflectedRange !== null ? 0 : isAiming && this.config.adsSpread !== undefined
       ? this.config.adsSpread
       : (this.config.spread ?? 0);
     const results = [];
@@ -177,11 +178,11 @@ export class Weapon {
 
       raycaster.set(origin, _dir);
       raycaster.near = 0.05;
-      raycaster.far = this.config.maxRange;
+      raycaster.far = maxRange;
 
       const worldHits = raycaster.intersectObjects(worldMeshes, false);
       const closestWorldHit = worldHits.length > 0 ? worldHits[0] : null;
-      const closestWorldDist = closestWorldHit ? closestWorldHit.distance : this.config.maxRange;
+      const closestWorldDist = closestWorldHit ? closestWorldHit.distance : maxRange;
 
       const playerHits = playerMeshes.length > 0 ? raycaster.intersectObjects(playerMeshes, false) : [];
       const closestPlayerHit = playerHits.length > 0 ? playerHits[0] : null;
@@ -273,6 +274,14 @@ export class Weapon {
           _worldNormal.copy(closestWorldHit.face.normal).applyMatrix3(_normalMatrix).normalize();
           hitNormal = { x: _worldNormal.x, y: _worldNormal.y, z: _worldNormal.z };
         }
+        if (this.config.ricochet && reflectedRange === null && hitNormal && maxRange - closestWorldDist > 1) {
+          const direction = _dir.clone().reflect(_worldNormal);
+          const bouncePoint = closestWorldHit.point;
+          const nextOrigin = bouncePoint.clone().addScaledVector(direction, 0.06);
+          const [next] = this.performHitscan(nextOrigin, direction, worldMeshes, playerMeshes, isAiming, rocketMeshes, maxRange - closestWorldDist - 0.06);
+          results.push({ ...next, bouncePoint, distance: next.distance + closestWorldDist + 0.06 });
+          continue;
+        }
         results.push({
           hitPoint: {
             x: closestWorldHit.point.x,
@@ -289,16 +298,16 @@ export class Weapon {
       } else {
         results.push({
           hitPoint: {
-            x: origin.x + _dir.x * this.config.maxRange,
-            y: origin.y + _dir.y * this.config.maxRange,
-            z: origin.z + _dir.z * this.config.maxRange,
+            x: origin.x + _dir.x * maxRange,
+            y: origin.y + _dir.y * maxRange,
+            z: origin.z + _dir.z * maxRange,
           },
           hitNormal: null,
           hitPlayerId: null,
           hitRocketId: null,
           isHead: false,
           hitZone: null,
-          distance: this.config.maxRange,
+          distance: maxRange,
         });
       }
     }

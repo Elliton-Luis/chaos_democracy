@@ -610,6 +610,27 @@ export class World {
     this.tracerMesh.instanceColor.needsUpdate = true;
   }
 
+  updateConfettiMarkers(players, now) {
+    let index = 0;
+    for (const p of players.values()) {
+      if (!p.alive || !(p.oddStatus.reveal > now)) continue;
+      this.confettiMarkers ??= [];
+      if (!this.confettiMarkers[index]) {
+        this.confettiMarkerGeo ??= new THREE.OctahedronGeometry(0.135, 0);
+        this.confettiMarkerMat ??= new THREE.MeshBasicMaterial({ color: 0xff70cf, depthTest: false, depthWrite: false, fog: false });
+        const marker = new THREE.Mesh(this.confettiMarkerGeo, this.confettiMarkerMat);
+        marker.renderOrder = 20;
+        this.group.add(marker);
+        this.confettiMarkers.push(marker);
+      }
+      const marker = this.confettiMarkers[index++];
+      marker.position.set(p.x, p.y + (p.crouching ? 1.34 : 2.05) * (p.chaosBodyScale ?? 1), p.z);
+      marker.rotation.y = now / 260;
+      marker.visible = true;
+    }
+    for (; index < (this.confettiMarkers?.length ?? 0); index++) this.confettiMarkers[index].visible = false;
+  }
+
   addBulletHole(point, normal, lifetime = EFFECTS.BULLET_HOLE_LIFETIME) {
     if (!point || !normal) return;
 
@@ -1061,6 +1082,7 @@ export class World {
       speed,
       launchSpeed: speed,
       isPellet,
+      bouncesLeft: cfg?.projectileBounces ?? 0,
       splashRadius,
       damage,
       age: 0,
@@ -1103,7 +1125,7 @@ export class World {
     for (const r of this.rockets.values()) {
       r.age += dt;
       if (this.hurricane) applyHurricaneWind(this.hurricane, r, dt);
-      if (r.gravity > 0 || this.hurricane) {
+      if (r.gravity > 0 || this.hurricane || r.redirected) {
         r.vy -= r.gravity * dt;
         const mag = Math.hypot(r.vx, r.vy, r.vz) || 1;
         r.speed = mag;
@@ -1120,10 +1142,23 @@ export class World {
       _dir.set(r.dx, r.dy, r.dz);
       this._rocketRay.set(_from, _dir);
       this._rocketRay.near = 0;
-      this._rocketRay.far = stepDist + 0.28;
+      this._rocketRay.far = stepDist + (r.isPellet ? 0 : 0.28);
 
       const wallHits = this._rocketRay.intersectObjects(this.solidMeshes, false);
       if (wallHits.length > 0) {
+        const hit = wallHits[0];
+        if (r.bouncesLeft > 0 && hit.face && r.age < r.maxAge) {
+          r.bouncesLeft--;
+          _normal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld);
+          _pos.set(r.vx, r.vy, r.vz).reflect(_normal).multiplyScalar(0.82);
+          this.redirectProjectile(r, _pos.x, _pos.y, _pos.z);
+          _from.copy(hit.point).addScaledVector(_normal, 0.055);
+          r.x = _from.x; r.y = _from.y; r.z = _from.z;
+          r.group.position.copy(_from);
+          r.group.updateMatrixWorld(true);
+          this.addImpactSparks(hit.point, _normal, r.trailColor, 3);
+          continue;
+        }
         toDetonate.push({
           rocket: r,
           point: { x: wallHits[0].point.x, y: wallHits[0].point.y, z: wallHits[0].point.z },
@@ -1221,6 +1256,10 @@ export class World {
     for (const item of toDetonate) {
       if (onDetonate) onDetonate(item.rocket, item.point, item.directHitPlayerId);
     }
+  }
+
+  redirectProjectile(projectile, vx, vy, vz) {
+    Object.assign(projectile, { vx, vy, vz, redirected: true });
   }
 
   // ---- Granadas, Flashbang e Bombas de Recursão (com física de arco e quique) ----
@@ -1615,6 +1654,8 @@ export class World {
   }
 
   dispose() {
+    this.confettiMarkerGeo?.dispose();
+    this.confettiMarkerMat?.dispose();
     this.setCompanyRoster([]);
     this.setHurricane(false);
     this.scene.remove(this.group);

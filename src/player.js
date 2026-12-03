@@ -71,6 +71,11 @@ function buildWeaponMesh(weaponId) {
   }
 
   group.add(mesh);
+  if (weaponId === 'throwing_knives') {
+    mesh.rotation.x = 1.08;
+    mesh.position.set(0, 0.19, -0.16);
+    group.userData.knife = mesh;
+  }
   if (weaponId === 'spring_umbrella') {
     const canopy = new THREE.Mesh(umbrellaCanopyGeo, umbrellaCanopyMat);
     canopy.position.set(0, 0.65, -0.11);
@@ -138,6 +143,7 @@ export class Player {
     this.gluedUntil = 0;
     this.guard = null;
     this.oddSkillReady = new Map();
+    this.oddStatus = {};
     this.gravityPull = null;
     this.glueRing = null;
     this.warpId = null;
@@ -632,12 +638,20 @@ export class Player {
   setWeaponModel(weaponId) {
     if (weaponId !== 'spring_umbrella') this.umbrellaOpen = false;
     this.weaponId = weaponId;
+    this.knifeThrowStarted = null;
+    this.knifeThrowRelease = null;
 
     if (this.viewmodel) {
       if (this.viewmodelWeapon) {
         this.viewmodel.remove(this.viewmodelWeapon);
       }
       this.viewmodelWeapon = buildWeaponMesh(weaponId);
+      if (weaponId === 'throwing_knives') {
+        const grip = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.145, 0.27),
+          flatMat(COSMETICS.skinTones[this.appearance.skinTone].color));
+        grip.position.set(0, 0.01, -0.095);
+        this.viewmodelWeapon.add(grip);
+      }
       this.viewmodel.add(this.viewmodelWeapon);
     }
 
@@ -647,6 +661,7 @@ export class Player {
   }
 
   spawnAt(spawnPoint) {
+    this.knifeThrowStarted = this.knifeThrowRelease = null;
     this.umbrellaOpen = false;
     this.x = spawnPoint.x;
     this.y = spawnPoint.y;
@@ -664,6 +679,7 @@ export class Player {
     this.gluedUntil = 0;
     this.guard = null;
     this.oddSkillReady.clear();
+    this.oddStatus = {};
     this.gravityPull = null;
     this.setGlueVisual(false);
     this.healthRegenTimer = 0;
@@ -850,7 +866,12 @@ export class Player {
     }
   }
 
+  playRemoteKnifeThrow() {
+    this.remoteKnifeTime = 0.26;
+  }
+
   updateVisuals(dt, isReloading = false, fpAnim = null) {
+    if (this.remoteKnifeTime > 0) this.remoteKnifeTime = Math.max(0, this.remoteKnifeTime - dt);
     if (this.weaponId === 'spring_umbrella') {
       const target = this.alive && this.umbrellaOpen ? 1 : 0.08;
       for (const weapon of [this.viewmodelWeapon, this.remoteWeaponMesh]) {
@@ -898,6 +919,22 @@ export class Player {
 
       // Animação de golpe corpo a corpo (slash, thrust, heavy)
       let swingX = 0, swingY = 0, swingZ = 0, swingRotX = 0, swingRotY = 0, swingRotZ = 0;
+      const knife = this.viewmodelWeapon?.userData.knife;
+      if (knife) {
+        const elapsed = fpAnim?.knifeThrowElapsed ?? Infinity;
+        knife.visible = elapsed < 0.14 || elapsed > 0.37;
+        if (elapsed < 0.14) {
+          const draw = elapsed / 0.14;
+          swingZ = 0.22 * draw;
+          swingY = 0.12 * draw;
+          swingRotX = 0.78 * draw;
+        } else if (elapsed < 0.4) {
+          const follow = (0.4 - elapsed) / 0.26;
+          swingZ = -0.31 * follow;
+          swingX = -0.09 * follow;
+          swingRotX = -0.49 * follow;
+        }
+      }
       if (this.meleeSwingTimer > 0) {
         this.meleeSwingTimer = Math.max(0, this.meleeSwingTimer - dt);
         const progress = 1 - this.meleeSwingTimer / this.meleeSwingDuration;
@@ -1037,6 +1074,11 @@ export class Player {
     }
     if (this.remoteWeaponPivot) {
       let swingPitch = 0;
+      const remoteKnife = this.remoteWeaponMesh?.userData.knife;
+      if (remoteKnife) {
+        remoteKnife.visible = !(this.remoteKnifeTime > 0.06);
+        if (this.remoteKnifeTime > 0) swingPitch = -0.9 * this.remoteKnifeTime / 0.26;
+      }
       if (this.meleeSwingTimer > 0) {
         this.meleeSwingTimer = Math.max(0, this.meleeSwingTimer - 0.016);
         const progress = 1 - this.meleeSwingTimer / this.meleeSwingDuration;

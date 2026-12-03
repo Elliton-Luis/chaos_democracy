@@ -1038,18 +1038,13 @@ function drawWeaponPixelArt64(weaponId) {
     px(51, 13, 12, 6, '#111827');
     px(52, 14, 10, 1, '#4b5563');
   } else if (weaponId === 'throwing_knives') {
-    // Par de facas arremessáveis afiadas estilo kunai/tática
+    // Uma única faca na mão, pronta para o arremesso.
     px(10, 16, 12, 4, '#1f2937');
     px(12, 17, 8, 2, '#dc2626');
     px(22, 15, 22, 6, '#94a3b8');
     px(24, 15, 18, 2, '#e2e8f0');
     px(44, 16, 8, 4, '#cbd5e1');
     px(52, 17, 5, 2, '#ffffff');
-    // Segunda faca levemente deslocada embaixo
-    px(16, 23, 10, 3, '#1f2937');
-    px(26, 22, 18, 5, '#64748b');
-    px(44, 23, 8, 3, '#cbd5e1');
-    px(52, 24, 4, 1, '#ffffff');
   } else {
     // SMG (Metralhadora) 64px: coronha retrátil, corpo compacto, trilho superior, carregador vertical, cano + supressor curto
     // Coronha metálica retrátil

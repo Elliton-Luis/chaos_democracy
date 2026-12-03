@@ -13,6 +13,7 @@ export const MSG = {
   PLAYER_LEFT: 'player_left',
   WEAPON_CHANGE: 'weapon_change',
   SHOT: 'shot',
+  WEAPON_EFFECT: 'weapon_effect',
   MELEE_ATTACK: 'melee_attack',
   ROCKET_SPAWN: 'rocket_spawn',
   ROCKET_EXPLODE: 'rocket_explode',
@@ -95,6 +96,7 @@ export function createShotMessage(shooterId, weaponId, origin, pellets) {
     origin: { x: round3(origin.x), y: round3(origin.y), z: round3(origin.z) },
     pellets: pellets.map((p) => ({
       hitPoint: { x: round3(p.hitPoint.x), y: round3(p.hitPoint.y), z: round3(p.hitPoint.z) },
+      ...(p.bouncePoint ? { bouncePoint: { x: round3(p.bouncePoint.x), y: round3(p.bouncePoint.y), z: round3(p.bouncePoint.z) } } : {}),
       hitNormal: p.hitNormal
         ? { x: round3(p.hitNormal.x), y: round3(p.hitNormal.y), z: round3(p.hitNormal.z) }
         : null,

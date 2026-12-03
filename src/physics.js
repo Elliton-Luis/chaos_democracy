@@ -109,7 +109,7 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
   }
 
   // Gravidade
-  state.vy -= cfg.GRAVITY * dt;
+  state.vy -= cfg.GRAVITY * dt * (surfaceOpts?.gravityMult ?? 1);
   surfaceOpts?.applyWind?.(state, dt);
   if (state.umbrellaOpen) state.vy = Math.max(state.vy, -2.3);
 
@@ -127,6 +127,11 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
   const arenaHalfSize = surfaceOpts?.arenaHalfSize ?? Infinity;
   resolveVerticalCollisions(state, prevY, radius, height, colliders, ramps, arenaHalfSize);
   if (state.grounded && state.umbrellaOpen) state.umbrellaOpen = false;
+  if (!wasGrounded && state.grounded && state.foamBounce) {
+    state.foamBounce = false;
+    state.vy = Math.max(7.2, Math.min(13, Math.abs(preLandVy) * 0.85));
+    state.grounded = false;
+  }
 
   // Efeito bouncy ao aterrissar: registra impacto para squash/câmera e dá um leve quique em quedas altas
   state.landImpact = 0;

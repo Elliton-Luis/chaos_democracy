@@ -9,10 +9,11 @@ import { ACCUMULATE_RULE, CHOOSE_RULE, MYSTERY_RULE, RuleVoteRound, TEST_RULE_ID
 import { stepPlayerPhysics } from '../src/physics.js';
 import { World } from '../src/world.js';
 import { applyHurricaneWind } from '../src/hurricane.js';
-import { createStateMessage, generateRoomCode, parseRoomCode } from '../src/network/protocol.js';
+import { createShotMessage, createStateMessage, generateRoomCode, parseRoomCode } from '../src/network/protocol.js';
 import { ImmortalHunter, HUNTER_ID } from '../src/hunter.js';
 import { CompanyEncounter, CRYSTAL_BOSS_HEALTH, CRYSTAL_BOSS_ID, GHOST_ID } from '../src/company.js';
 import { StateInterpolator } from '../src/network/sync.js';
+import { Game } from '../src/game.js';
 
 test('os 20 itens entram no arsenal com silhuetas próprias e podem ser usados', () => {
   assert.equal(new Set(ODD_WEAPONS.map(({ id }) => id)).size, 20);
@@ -31,6 +32,57 @@ test('os 20 itens entram no arsenal com silhuetas próprias e podem ser usados',
     if (cfg.melee) assert.ok(cfg.skill.cooldown > 0);
   }
   assert.equal(silhouettes.size, 20);
+});
+
+test('Prisma atinge um alvo pelo reflexo de uma parede e transmite o ponto da quicada', () => {
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(20, 6, 0.2), new THREE.MeshBasicMaterial());
+  wall.position.set(0, 1, -4.1);
+  wall.updateMatrixWorld();
+  const player = new THREE.Mesh(new THREE.BoxGeometry(0.8, 2, 0.8), new THREE.MeshBasicMaterial());
+  player.position.set(7, 1, -1);
+  player.userData.playerId = 'alvo';
+  player.updateMatrixWorld();
+  const origin = new THREE.Vector3(0, 1, 0);
+  const direction = new THREE.Vector3(1, 0, -1).normalize();
+  const weapon = new Weapon(WEAPONS.prism_pistol);
+  const [pellet] = weapon.performHitscan(origin, direction, [wall], [player], true);
+  assert.equal(pellet.hitPlayerId, 'alvo');
+  assert.ok(pellet.bouncePoint.x > 3.9 && pellet.bouncePoint.x < 4.1);
+  const msg = createShotMessage('atirador', 'prism_pistol', origin, [pellet]);
+  assert.equal(msg.pellets[0].bouncePoint.z, -4);
+  assert.ok(pellet.distance > origin.distanceTo(pellet.hitPoint));
+});
+
+test('espuma transforma o próximo pouso em um único salto', () => {
+  const body = { x: 0, y: 0.01, z: 0, vx: 0, vy: -3, vz: 0, yaw: 0, grounded: false, foamBounce: true };
+  stepPlayerPhysics(body, { moveX: 0, moveZ: 0 }, [], 1 / 60, PLAYER);
+  assert.ok(body.vy >= 7 && !body.grounded);
+  assert.equal(body.foamBounce, false);
+  Object.assign(body, { y: 0.01, vy: -3 });
+  stepPlayerPhysics(body, { moveX: 0, moveZ: 0 }, [], 1 / 60, PLAYER);
+  assert.ok(body.grounded && body.vy === 0);
+});
+
+test('Discoteca lança no terceiro acerto rápido, mas reinicia a contagem quando passa o tempo', () => {
+  const source = { id: 'source', oddStatus: {} };
+  const target = { id: 'target', alive: true, health: 100 };
+  const effects = [];
+  const game = Object.assign(Object.create(Game.prototype), {
+    world: { rockets: new Map() }, players: new Map([[source.id, source], [target.id, target]]), _chaosEffects: {},
+    _hostProcessHit: (_, __, damage) => { target.health -= damage; },
+    _emitOddWeaponEffect: (effect) => effects.push(effect),
+  });
+  const hit = (time) => {
+    game._gameTimeMs = time;
+    game._hostResolveShotDamage(source.id, WEAPONS.disco_pistol, [{ hitPlayerId: target.id }]);
+  };
+  hit(100);
+  hit(180);
+  hit(1000);
+  hit(1080);
+  assert.equal(effects.length, 0);
+  hit(1160);
+  assert.deepEqual(effects, [{ kind: 'rhythm', targetId: target.id, weaponId: 'disco_pistol' }]);
 });
 
 function closeVote(round, choice) {

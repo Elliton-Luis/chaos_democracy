@@ -1838,6 +1838,10 @@ export class Game {
         if (!this.isHost) this._applyRocketExplode(msg);
         break;
       }
+      case MSG.WEAPON_EFFECT: {
+        if (!this.isHost) this._applyOddWeaponEffect(msg);
+        break;
+      }
 
       case MSG.GRENADE_THROW: {
         this._handleIncomingGrenadeThrow(peerId, msg);
@@ -1939,6 +1943,7 @@ export class Game {
   }
 
   _hostValidateAmmoAndCadence(shooterId, weaponCfg) {
+    if (this.players.get(shooterId)?.oddStatus?.startle > this._gameTimeMs) return false;
     if (!this._allowsChaosWeapon(weaponCfg.id)) return false;
     const now = this._gameTimeMs;
     const last = this._hostLastShotTime.get(shooterId) ?? -Infinity;
@@ -2002,13 +2007,7 @@ export class Game {
       if (weaponCfg.isFlamethrower) {
         this.world.addFlameStream(msg.origin, p.hitPoint);
       } else {
-        this.world.addTracer(
-          msg.origin,
-          p.hitPoint,
-          weaponCfg.tracerColor,
-          weaponCfg.tracerDuration,
-          weaponCfg.tracerSpeed
-        );
+        this._drawWeaponTracer(msg.origin, p, weaponCfg);
       }
       if (weaponCfg.explosive) {
         this.world.addExplosion(p.hitPoint, weaponCfg.splashRadius, weaponCfg.tracerColor);
@@ -2043,7 +2042,8 @@ export class Game {
     }
 
     shooter.spawnProtectionTimer = 0;
-    shooter.triggerMuzzleFlash();
+    if (weaponCfg.isThrowingKnife) shooter.playRemoteKnifeThrow();
+    else shooter.triggerMuzzleFlash();
     this.audio.playShoot(false, weaponCfg.soundProfile || 'rocket');
 
     this.world.spawnRocket({
@@ -2177,6 +2177,48 @@ export class Game {
 
   _resolveUtilityImpact(event, cfg, rocket, directHitPlayerId, detonatedById) {
     const point = event.point;
+    const direct = this.players.get(directHitPlayerId);
+    if (cfg.utilityImpact === 'float' || cfg.utilityImpact === 'mustard') {
+      const candidates = cfg.utilityImpact === 'float' ? [direct] : this.players.values();
+      for (const p of candidates) {
+        if (!p?.alive || p.id === rocket.shooterId || p.spawnProtectionTimer > 0) continue;
+        if (p !== direct && (Math.hypot(p.x - point.x, p.y + 0.8 - point.y, p.z - point.z) > rocket.splashRadius ||
+            !hasLineOfSight(point.x - rocket.dx * 0.14, point.y - rocket.dy * 0.14, point.z - rocket.dz * 0.14,
+              p.x, p.y + 0.8, p.z, this.world.getColliders()))) continue;
+        this._emitOddWeaponEffect({ kind: cfg.utilityImpact, targetId: p.id, weaponId: cfg.id });
+      }
+      return;
+    }
+    if (cfg.utilityImpact === 'swap') {
+      const shooter = this.players.get(rocket.shooterId);
+      if (!shooter?.alive || shooter.deaths !== rocket.ownerDeaths || detonatedById) return;
+      if (direct?.alive && direct !== shooter && !(direct.spawnProtectionTimer > 0)) {
+        event.swaps = [shooter, direct].map((p) => ({ playerId: p.id, from: { x: p.x, y: p.y + 0.8, z: p.z },
+          landing: { x: p === shooter ? direct.x : shooter.x, y: p === shooter ? direct.y : shooter.y, z: p === shooter ? direct.z : shooter.z } }));
+      } else if (!directHitPlayerId) {
+        const landing = this.world.findBlinkLanding(point, rocket, this.players, shooter.id);
+        if (landing) event.warp = { playerId: shooter.id, from: { x: shooter.x, y: shooter.y + 0.8, z: shooter.z }, landing };
+      }
+      return;
+    }
+    if (cfg.utilityImpact === 'magnet') {
+      event.redirects = [];
+      for (const [group, projectiles] of [['rocket', this.world.rockets], ['grenade', this.world.grenades]]) {
+        for (const projectile of projectiles.values()) {
+          if (projectile === rocket) continue;
+          const dx = point.x - projectile.x;
+          const dy = point.y - projectile.y;
+          const dz = point.z - projectile.z;
+          const d = Math.hypot(dx, dy, dz);
+          if (d < 0.1 || d > rocket.splashRadius ||
+              !hasLineOfSight(point.x - rocket.dx * 0.14, point.y - rocket.dy * 0.14, point.z - rocket.dz * 0.14,
+                projectile.x, projectile.y, projectile.z, this.world.getColliders())) continue;
+          const strength = (group === 'rocket' ? 19 : 13) / d;
+          event.redirects.push({ group, id: projectile.id, vx: dx * strength, vy: dy * strength, vz: dz * strength });
+        }
+      }
+      return;
+    }
     if (cfg.utilityImpact === 'heal') {
       const shooter = this.players.get(rocket.shooterId);
       if (shooter?.alive && shooter.deaths === rocket.ownerDeaths && !detonatedById &&
@@ -2279,6 +2321,11 @@ export class Game {
         }
       }
       if (msg.warp) this._applyBlinkWarp(msg.id, msg.warp, weaponCfg.tracerColor);
+      for (const swap of msg.swaps || []) this._applyBlinkWarp(msg.id, swap, weaponCfg.tracerColor);
+      for (const redirect of msg.redirects || []) {
+        const p = (redirect.group === 'rocket' ? this.world.rockets : this.world.grenades).get(redirect.id);
+        if (p) this.world.redirectProjectile(p, redirect.vx, redirect.vy, redirect.vz);
+      }
       if (dist < 16) this._addScreenShake((1 - dist / 16) * 0.7);
       return;
     }
@@ -2336,6 +2383,46 @@ export class Game {
     if (dy > 0.35) player.vy += (Math.min(6, dy * 4) - player.vy) * blend;
   }
 
+  _emitOddWeaponEffect(effect) {
+    const msg = { type: MSG.WEAPON_EFFECT, ...effect };
+    this._applyOddWeaponEffect(msg);
+    this.net.broadcastEvent(msg);
+  }
+
+  _applyOddWeaponEffect({ kind, targetId, shooterId, weaponId, impulse, removed }) {
+    const color = WEAPONS[weaponId]?.tracerColor ?? WEAPONS[weaponId]?.skill?.color ?? 0xf9a8d4;
+    if (removed) {
+      for (const { id, group, point } of removed) {
+        if (group === 'rocket') this.world.removeRocket(id);
+        else this.world.removeGrenade(id);
+        this.world.addImpactSparks(point, null, color, 5);
+      }
+      return;
+    }
+    const p = this.players.get(targetId);
+    if (!p?.alive) return;
+    if (kind === 'reveal') {
+      if (shooterId === this.localPlayer?.id) p.oddStatus.reveal = this._gameTimeMs + 4000;
+      return;
+    }
+    const duration = { float: 1100, mustard: 2000, startle: 1000, slip: 2500 }[kind];
+    if (duration) p.oddStatus[kind] = this._gameTimeMs + duration;
+    if (p === this.localPlayer || p.isDummy) {
+      if (kind === 'float' || kind === 'rhythm') {
+        p.vy = Math.max(p.vy, kind === 'float' ? 5.4 : 8.4);
+        p.grounded = false;
+      }
+      if (impulse) {
+        p.vx += impulse.x;
+        p.vz += impulse.z;
+        p.vy = Math.max(p.vy, impulse.y);
+        p.grounded = false;
+      }
+    }
+    this.world.addWindBurst({ x: p.x, y: p.y + 0.8, z: p.z }, 0.95, color);
+    if (p === this.localPlayer) this.audio.playWindBurst(true, true);
+  }
+
   _hostResolveShotDamage(shooterId, weaponCfg, pellets) {
     // Se uma bala acertou um míssil/RPG no ar, explode o míssil imediatamente!
     for (const p of pellets) {
@@ -2389,7 +2476,20 @@ export class Game {
         }
         continue;
       }
+      const victim = this.players.get(victimId);
+      const healthBefore = victim?.health;
       this._hostProcessHit(shooterId, victimId, totalDamage, Boolean(headByVictim.get(victimId)), false, weaponCfg.id);
+      if (weaponCfg.hitEffect && victim?.alive && victim.health < healthBefore) {
+        if (weaponCfg.hitEffect === 'reveal') {
+          this._emitOddWeaponEffect({ kind: 'reveal', shooterId, targetId: victimId, weaponId: weaponCfg.id });
+        } else if (weaponCfg.hitEffect === 'rhythm') {
+          const shooter = this.players.get(shooterId);
+          const beat = shooter?.oddStatus.rhythm;
+          const count = beat?.id === victimId && this._gameTimeMs < beat.until ? beat.count + 1 : 1;
+          if (shooter) shooter.oddStatus.rhythm = { id: victimId, until: this._gameTimeMs + 700, count: count % 3 };
+          if (count === 3) this._emitOddWeaponEffect({ kind: 'rhythm', targetId: victimId, weaponId: weaponCfg.id });
+        }
+      }
     }
 
     // Regra Balas Explosivas: cada impacto causa mini-explosão com dano em área!
@@ -2433,6 +2533,11 @@ export class Game {
       return;
     }
 
+    if (attacker && attacker !== victim && WEAPONS[weaponId] && !WEAPONS[weaponId].melee && victim.oddStatus?.parry > this._gameTimeMs) {
+      victim.oddStatus.parry = 0;
+      this._emitOddWeaponEffect({ kind: 'parry', targetId: victimId, weaponId: 'cast_iron_pan' });
+      return;
+    }
     damage *= this._chaosEffects.damage ?? 1;
     if (attackerId !== victimId && victim.guard?.until > this._gameTimeMs) damage *= victim.guard.damageMult;
     const prevHealth = victim.health;
@@ -2766,6 +2871,7 @@ export class Game {
 
         if (!this._ruleVoteOpen) {
           this._updateRemotePlayers(now, frameDt);
+          this.world.updateConfettiMarkers(this.players, this._gameTimeMs);
           this._cameraKick = Math.max(0, this._cameraKick - frameDt * 0.28);
           this._screenShake = Math.max(0, this._screenShake - frameDt * 2.4);
           if (this._flashBlind > 0) {
@@ -2881,6 +2987,7 @@ export class Game {
 
     this.ui.updateWeaponSprite();
     local.updateVisuals(dt, this.weapon.reloading, {
+      knifeThrowElapsed: local.knifeThrowStarted == null ? Infinity : (this._gameTimeMs - local.knifeThrowStarted) / 1000,
       scoped: this._isAiming && Boolean(this.weapon.config.hasScope),
       transparentSight: this._isAiming && Boolean(this.weapon.config.transparentSight),
       aiming: this._isAiming,
@@ -2936,6 +3043,9 @@ export class Game {
     if (local.alive) {
       const moveInput = this.input.getMoveInput();
       if (this._chaosEffects.autoJump) moveInput.jump = true;
+      if (local.oddStatus.mustard > this._gameTimeMs) moveInput.jump = moveInput.sprint = false;
+      if (local.oddStatus.startle > this._gameTimeMs) moveInput.fire = false;
+      local.foamBounce = local.oddStatus.foam > this._gameTimeMs;
       if (this._chaosEffects.invertMovement) {
         moveInput.moveX *= -1;
         moveInput.moveZ *= -1;
@@ -2961,8 +3071,12 @@ export class Game {
         dt,
         this._chaosPhysics,
         this.world.getRamps(),
-        surfaceOpts
+        (local.oddStatus.slip > this._gameTimeMs || local.oddStatus.float > this._gameTimeMs)
+          ? { ...surfaceOpts, friction: local.oddStatus.slip > this._gameTimeMs ? Math.min(0.07, surfaceOpts.friction) : surfaceOpts.friction,
+            gravityMult: local.oddStatus.float > this._gameTimeMs ? 0.18 : 1 }
+          : surfaceOpts
       );
+      if (!local.foamBounce) local.oddStatus.foam = 0;
 
       // Mola bouncy na câmera em 1ª pessoa (afunda e quica ao aterrissar + balanço leve ao correr/strafe)
       if (local.landImpact > 0) {
@@ -3016,12 +3130,21 @@ export class Game {
 
       const fireResult = this.weapon.tryFire(moveInput.fire);
       if (fireResult.fired) {
-        this._performLocalShot();
+        if (this.weapon.config.isThrowingKnife) {
+          local.knifeThrowStarted = this._gameTimeMs;
+          local.knifeThrowRelease = this._gameTimeMs + 140;
+        } else {
+          this._performLocalShot();
+        }
         if (fireResult.autoReload) {
           this.audio.playReload();
         }
       } else if (fireResult.empty && (fireResult.startedReload || this.weapon.remainingAmmo === 0)) {
         this.audio.playEmptyClick();
+      }
+      if (local.knifeThrowRelease != null && this._gameTimeMs >= local.knifeThrowRelease) {
+        local.knifeThrowRelease = null;
+        if (this.weapon.config.isThrowingKnife && !(local.oddStatus.startle > this._gameTimeMs)) this._performLocalShot();
       }
 
       if (this.weapon.config.melee) {
@@ -3053,10 +3176,21 @@ export class Game {
         if (player.isDummy && player.alive) {
           this._stepGravityPull(player, dt);
           if (this.world.hurricane || !player.grounded || Math.hypot(player.vx, player.vz) > 0.01) {
-            stepPlayerPhysics(player, { moveX: 0, moveZ: 0 }, this.world.getColliders(), dt, this._chaosPhysics, this.world.getRamps(), surfaceOpts);
+            const slip = player.oddStatus.slip > this._gameTimeMs;
+            const floating = player.oddStatus.float > this._gameTimeMs;
+            const opts = slip || floating ? { ...surfaceOpts, friction: slip ? Math.min(0.07, surfaceOpts.friction) : surfaceOpts.friction,
+              gravityMult: floating ? 0.18 : 1 } : surfaceOpts;
+            stepPlayerPhysics(player, { moveX: 0, moveZ: 0 }, this.world.getColliders(), dt, this._chaosPhysics, this.world.getRamps(), opts);
           }
         }
         if (player.alive) {
+          const cut = player.oddStatus.slice;
+          if (cut && cut.next <= this._gameTimeMs) {
+            cut.next += 450;
+            if (--cut.remaining === 0) delete player.oddStatus.slice;
+            this._hostProcessHit(cut.source, player.id, 6, false, false, 'pizza_cutter');
+            if (!player.alive) continue;
+          }
           if (player === local || player.isDummy) this._hostCheckVoidFall(player, player.y);
           this._hostStepHealthRegen(player, dt);
           // Regra O Chão é Lava: ficar no piso térreo (y < 0.22) queima a vida!
@@ -3534,6 +3668,10 @@ export class Game {
   _performMeleeSkill() {
     const cfg = this.weapon.config;
     if (!cfg?.melee || !cfg.skill) return;
+    if (this.localPlayer.oddStatus.startle > this._gameTimeMs || (cfg.skill.type === 'foam' && this.localPlayer.grounded)) {
+      this.audio.playEmptyClick();
+      return;
+    }
     const rem = this._skillCooldowns.get(cfg.id) || 0;
     if (rem > 0 || (cfg.skill.type === 'umbrella' && this.localPlayer.umbrellaOpen)) {
       this.audio.playEmptyClick();
@@ -3570,6 +3708,16 @@ export class Game {
     _shotDir.set(0, 0, -1).applyQuaternion(this.camera.quaternion).normalize();
 
     // Movimento de Dash / Investida da Skill (Faca, Katana, Lança)
+    if (isSkill && skill.type === 'foam') local.oddStatus.foam = this._gameTimeMs + 3500;
+    if (isSkill && skill.type === 'grapple') {
+      const [anchor] = new THREE.Raycaster(origin, _shotDir, 1.8, skill.range).intersectObjects(this.world.getSolidMeshes(), false);
+      if (anchor) {
+        local.vx = _shotDir.x * 16;
+        local.vz = _shotDir.z * 16;
+        local.vy = Math.max(1.6, _shotDir.y * 13 + 2);
+        local.grounded = false;
+      }
+    }
     if (isSkill && skill.dashSpeed) {
       const fwdX = -Math.sin(local.yaw);
       const fwdZ = -Math.cos(local.yaw);
@@ -3589,7 +3737,7 @@ export class Game {
     if (isSkill) {
       this._spawnMeleeSkillVfx(local, cfg, origin, _shotDir);
     }
-    const utilityOnly = isSkill && skill.damage === 0;
+    const utilityOnly = isSkill && skill.damage === 0 && !skill.hitEffect;
 
     // Detecção de alvos atingidos (cone frontal ou 360° em área)
     const isAoE = isSkill && (skill.type === 'ground_slam' || skill.type === 'reap_spin');
@@ -3689,7 +3837,13 @@ export class Game {
     const skill = cfg.skill;
     if (!skill) return;
 
-    if (['guard', 'recover', 'mobility', 'umbrella'].includes(skill.type)) {
+    if (skill.type === 'grapple') {
+      const [anchor] = new THREE.Raycaster(new THREE.Vector3(origin.x, origin.y, origin.z), new THREE.Vector3(dir.x, dir.y, dir.z), 1.8, skill.range)
+        .intersectObjects(this.world.getSolidMeshes(), false);
+      if (anchor) this.world.addTracer(origin, anchor.point, skill.color, 0.2, 95);
+    } else if (skill.type === 'sonic') {
+      this.world.addWindBurst({ x: attacker.x, y: attacker.y + 0.95, z: attacker.z }, skill.radius, skill.color);
+    } else if (['guard', 'recover', 'mobility', 'umbrella', 'foam', 'parry'].includes(skill.type)) {
       this.world.addWindBurst({ x: attacker.x, y: attacker.y + 0.8, z: attacker.z }, 1.25, skill.color);
     } else if (skill.type === 'ground_slam') {
       // Onda de choque da Marreta: fumaça suave + faíscas em anel no chão
@@ -3763,7 +3917,7 @@ export class Game {
   _hostResolveMelee(attackerId, cfg, isSkill, hits) {
     if (!this.isHost) return;
     const attacker = this.players.get(attackerId);
-    if (!attacker || !attacker.alive) return;
+    if (!attacker || !attacker.alive || attacker.oddStatus.startle > this._gameTimeMs) return;
     const skill = cfg.skill;
 
     if (isSkill && cfg.category) {
@@ -3771,7 +3925,20 @@ export class Game {
       attacker.oddSkillReady.set(cfg.id, this._gameTimeMs + skill.cooldown * 1000);
       if (skill.guardDuration) attacker.guard = { until: this._gameTimeMs + skill.guardDuration * 1000, damageMult: skill.guardDamageMult };
       if (skill.healAmount) this._hostHeal(attacker, skill.healAmount);
-      if (!skill.damage) return;
+      if (skill.type === 'parry') attacker.oddStatus.parry = this._gameTimeMs + 800;
+      if (skill.type === 'sonic') {
+        const removed = [];
+        for (const [group, projectiles] of [['rocket', this.world.rockets], ['grenade', this.world.grenades]]) {
+          for (const p of projectiles.values()) {
+            if (Math.hypot(p.x - attacker.x, p.y - attacker.y - 0.95, p.z - attacker.z) <= skill.radius &&
+                hasLineOfSight(attacker.x, attacker.y + 0.95, attacker.z, p.x, p.y, p.z, this.world.getColliders())) {
+              removed.push({ id: p.id, group, point: { x: p.x, y: p.y, z: p.z } });
+            }
+          }
+        }
+        if (removed.length) this._emitOddWeaponEffect({ kind: 'sonic', removed, weaponId: cfg.id });
+      }
+      if (!skill.damage && !skill.hitEffect) return;
     }
     const maxRange = isSkill ? (skill.radius || skill.range || cfg.range) : cfg.range;
     const seen = new Set();
@@ -3806,6 +3973,15 @@ export class Game {
 
       const healthBefore = victim.health;
       this._hostProcessHit(attackerId, victim.id, dmg, isSpecial, false, cfg.id);
+      if (isSkill && skill.hitEffect && victim.alive && !(victim.spawnProtectionTimer > 0) &&
+          (dmg === 0 || victim.health < healthBefore)) {
+        if (skill.hitEffect === 'slice') {
+          victim.oddStatus.slice = { source: attackerId, next: this._gameTimeMs + 450, remaining: 3 };
+        } else {
+          const impulse = skill.hitEffect === 'peel' ? { x: Math.cos(attacker.yaw) * 13, y: 3.2, z: -Math.sin(attacker.yaw) * 13 } : null;
+          this._emitOddWeaponEffect({ kind: skill.hitEffect, targetId: victim.id, weaponId: cfg.id, impulse });
+        }
+      }
 
       // Foice: Roubo de vida (Lifesteal)
       const healAmount = isSkill ? (skill.lifesteal || 0) : (cfg.lifesteal || 0);
@@ -3832,7 +4008,7 @@ export class Game {
     local.spawnProtectionTimer = 0;
 
     this.audio.playShoot(true, cfg.soundProfile);
-    local.triggerRecoil(cfg.recoilKick);
+    if (!cfg.isThrowingKnife) local.triggerRecoil(cfg.recoilKick);
 
     // Calcula a mira ANTES de aplicar o cameraKick/shake para o tiro ir exatamente no centro da mira!
     this._syncCamera(true);
@@ -3957,7 +4133,7 @@ export class Game {
       if (cfg.isFlamethrower) {
         this.world.addFlameStream(_tracerStart, p.hitPoint);
       } else {
-        this.world.addTracer(_tracerStart, p.hitPoint, cfg.tracerColor, cfg.tracerDuration, cfg.tracerSpeed);
+        this._drawWeaponTracer(_tracerStart, p, cfg);
       }
       if (this._chaosEffects.explosiveShots && !cfg.isFlamethrower && p.hitPoint) {
         this.world.addExplosion(p.hitPoint, 2.2, 0xf97316);
@@ -3981,6 +4157,15 @@ export class Game {
   _updateCompanyBossHud() {
     const company = this.world.company;
     this.ui.setCompanyBossHealth(company?.bossEnabled ? company.hp : 0, CRYSTAL_BOSS_HEALTH);
+  }
+
+  _drawWeaponTracer(from, pellet, cfg) {
+    const bounce = cfg.ricochet ? pellet.bouncePoint : null;
+    if (bounce) {
+      this.world.addTracer(from, bounce, cfg.tracerColor, cfg.tracerDuration, cfg.tracerSpeed);
+      this.world.addImpactSparks(bounce, null, cfg.tracerColor, 4);
+    }
+    this.world.addTracer(bounce || from, pellet.hitPoint, cfg.tracerColor, cfg.tracerDuration, cfg.tracerSpeed);
   }
 
   _playGhostShot({ from, to }, weaponId) {
