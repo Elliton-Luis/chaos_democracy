@@ -178,11 +178,13 @@ test('Escolher Qualquer Regra abre o catálogo e aplica o voto da segunda etapa'
   round.finish(102);
   assert.equal(round.stage, CHOOSE_RULE);
   assert.ok(round.options.length > 4);
-  assert.ok(!round.options.includes('company') && !round.options.includes('knives_only') && !round.options.includes(CHOOSE_RULE));
-  assert.equal(round.cast(firstBallot, 'player', 'moon', 103, eligible), false);
-  assert.equal(round.cast(round.id, 'player', 'moon', 103, eligible), true);
+  assert.ok(round.options.includes('company'));
+  assert.ok(!round.options.includes('knives_only') && !round.options.includes(CHOOSE_RULE));
+  assert.equal(round.cast(firstBallot, 'player', 'company', 103, eligible), false);
+  assert.equal(round.cast(round.id, 'player', 'company', 103, eligible), true);
   round.finish(104);
-  assert.deepEqual(round.activeRules, ['moon']);
+  assert.deepEqual(round.activeRules, ['company']);
+  assert.equal(getChaosEffects(round.activeRules).hunter, true);
   assert.equal(round.open, false);
 });
 

@@ -19,7 +19,7 @@ export function normalizeChaosIntervalSeconds(value) {
 }
 
 export const CHAOS_RULES = {
-  company: { icon: '👁️', accent: '#e8799a', tag: 'SECRETA', name: 'Companhia', description: 'Você não vai ficar sozinho.', hiddenInCatalog: true, effects: { hunter: true } },
+  company: { icon: '👁️', accent: '#e8799a', tag: 'SECRETA', name: 'Companhia', description: 'Você não vai ficar sozinho.', excludeFromMystery: true, effects: { hunter: true } },
   [MYSTERY_RULE]: { icon: '❔', accent: '#c084fc', tag: 'ESPECIAL', special: true, name: '???', description: 'Sorteia e revela uma regra surpresa.' },
   [CHOOSE_RULE]: { icon: '📜', accent: '#38bdf8', tag: 'ESPECIAL', special: true, name: 'Escolher Qualquer Regra', description: 'Abre o catálogo de regras disponíveis para uma segunda votação.' },
   hurricane: {
@@ -199,7 +199,7 @@ export class RuleVoteRound {
     }
     if ((this.activeRules.length || this.accumulating) && this.random() < 0.45) options.push(REMOVE_RULE);
     if (this.banCandidates().length && this.random() < 0.35) options.push(BAN_WEAPON);
-    if (this.effectCandidates(false).length && this.random() < 0.35) options.push(CHOOSE_RULE);
+    if (this.random() < 0.35) options.push(CHOOSE_RULE);
     // Se restarem poucas regras novas, ainda ofereça quatro opções distintas.
     this.options = shuffled([...options, ...inactive, ...active].slice(0, 4), this.random);
     this.roundDeadline = now + RULE_VOTE_DURATION_MS;
@@ -215,10 +215,10 @@ export class RuleVoteRound {
     });
   }
 
-  effectCandidates(includeSecret = true) {
+  effectCandidates() {
     return Object.keys(CHAOS_RULES).filter((id) => {
       const rule = CHAOS_RULES[id];
-      return rule.effects && (includeSecret || !rule.hiddenInCatalog) && !this.bannedWeapons.includes(rule.effects.forcedWeapon);
+      return rule.effects && !this.bannedWeapons.includes(rule.effects.forcedWeapon);
     });
   }
 
@@ -285,7 +285,7 @@ export class RuleVoteRound {
       let options;
       if (winner === REMOVE_RULE) options = [...this.activeRules, ...(this.accumulating ? [ACCUMULATE_RULE] : [])];
       else if (winner === BAN_WEAPON) options = this.banCandidates();
-      else options = this.effectCandidates(false).sort((a, b) => CHAOS_RULES[a].name.localeCompare(CHAOS_RULES[b].name, 'pt-BR'));
+      else options = this.effectCandidates().sort((a, b) => CHAOS_RULES[a].name.localeCompare(CHAOS_RULES[b].name, 'pt-BR'));
       if (options.length) {
         this.openStage(winner, options, this.roundDeadline);
         return true;
@@ -294,7 +294,7 @@ export class RuleVoteRound {
 
     const mystery = this.stage === 'rules' && winner === MYSTERY_RULE;
     if (mystery) {
-      const pool = this.effectCandidates(false);
+      const pool = this.effectCandidates().filter((id) => !CHAOS_RULES[id].excludeFromMystery);
       const fresh = pool.filter((id) => !this.activeRules.includes(id));
       const choices = fresh.length ? fresh : pool;
       winner = choices[Math.floor(this.random() * choices.length)] ?? null;

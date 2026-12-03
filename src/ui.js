@@ -347,7 +347,7 @@ export class UI {
 
   _renderRulesCatalog() {
     if (!this.el.rulesCatalogGrid) return;
-    const entries = Object.entries(CHAOS_RULES).filter(([, rule]) => !rule.hiddenInCatalog);
+    const entries = Object.entries(CHAOS_RULES);
     if (this.el.rulesCatalogCount) {
       this.el.rulesCatalogCount.textContent = `${entries.length} REGRAS`;
     }
