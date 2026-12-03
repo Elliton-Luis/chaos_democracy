@@ -58,8 +58,14 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(18, 20, 22, 0.78);
+  background: rgba(10, 14, 22, 0.58);
+  backdrop-filter: blur(3px);
   z-index: 20;
+}
+
+.overlay-menu {
+  background: radial-gradient(circle at center, rgba(10, 15, 24, 0.14) 0%, rgba(10, 15, 24, 0.44) 100%);
+  backdrop-filter: none;
 }
 
 #settings-overlay {
@@ -273,27 +279,119 @@ html, body {
 }
 
 .panel {
-  width: 94%;
-  max-width: 660px;
-  max-height: 92vh;
+  width: 92%;
+  max-width: 680px;
+  max-height: 90vh;
   overflow-y: auto;
-  background: rgba(18, 23, 31, 0.96);
-  border: 2px solid #475569;
-  border-radius: 10px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 24px 60px rgba(0, 0, 0, 0.72);
-  padding: 26px 30px;
+  background: rgba(14, 19, 28, 0.90);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  border-top: 3px solid #f59e0b;
+  border-radius: 14px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 28px 70px rgba(0, 0, 0, 0.65);
+  padding: 26px 32px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 18px;
+}
+
+.panel-menu {
+  max-width: 820px;
+  background: rgba(13, 18, 27, 0.84);
+}
+
+.panel-pause {
+  max-width: 560px;
 }
 
 .panel-compact {
-  max-width: 460px;
+  max-width: 480px;
   text-align: center;
 }
 
 .panel-arsenal {
-  max-width: 820px;
+  max-width: 860px;
+}
+
+.menu-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  align-items: start;
+}
+
+.menu-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: rgba(15, 23, 36, 0.52);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 10px;
+  padding: 16px 18px;
+}
+
+.menu-section-title {
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: #fbbf24;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+  padding-bottom: 7px;
+}
+
+.duration-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: rgba(15, 20, 29, 0.82);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+.duration-bar label {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #e2e8f0;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+}
+
+.btn-play-main {
+  padding: 14px 20px;
+  font-size: 16px;
+  letter-spacing: 1.4px;
+  background: linear-gradient(135deg, #d97706, #f59e0b);
+  box-shadow: 0 6px 20px rgba(245, 158, 11, 0.35);
+}
+
+.btn-play-main:hover:not(:disabled) {
+  background: linear-gradient(135deg, #ea580c, #fbbf24);
+  box-shadow: 0 8px 26px rgba(245, 158, 11, 0.5);
+}
+
+.menu-bottom-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.pause-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+@media (max-width: 740px) {
+  .menu-columns,
+  .menu-bottom-bar,
+  .pause-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .hub-header {
@@ -511,23 +609,98 @@ h2 {
   border: 0;
 }
 
-.mode-picker legend { margin-bottom: 8px; font-weight: 700; }
-.mode-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.mode-card {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 4px 8px;
-  align-items: center;
-  padding: 9px 10px;
-  border: 1px solid #64748b;
-  border-radius: 6px;
-  background: #18202b;
-  cursor: pointer;
+.mode-picker legend {
+  margin-bottom: 8px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #e2e8f0;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
 }
-.mode-card:has(input:checked) { border-color: #fbbf24; background: #352b20; }
-.mode-card:focus-within { outline: 2px solid #fbbf24; outline-offset: 2px; }
-.mode-card input { margin: 0; accent-color: #fbbf24; }
-.mode-card small { grid-column: 2; color: #cbd5e1; line-height: 1.3; }
+
+.mode-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.mode-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 3px;
+  padding: 10px 6px;
+  border: 2px solid #3f4c5e;
+  border-radius: 8px;
+  background: rgba(15, 22, 32, 0.9);
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease, transform 0.08s ease;
+}
+
+.mode-card:hover {
+  border-color: #94a3b8;
+  transform: translateY(-1px);
+}
+
+.mode-card:has(input:checked) {
+  border-color: #fbbf24;
+  background: rgba(66, 42, 12, 0.78);
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.28);
+}
+
+.mode-card:focus-within {
+  outline: 2px solid #fbbf24;
+  outline-offset: 2px;
+}
+
+.mode-card input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mode-card strong {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.mode-card small {
+  font-size: 11px;
+  color: #cbd5e1;
+  line-height: 1.25;
+}
+
+/* Scrollbar discreta e bonita para todos os menus */
+.panel::-webkit-scrollbar,
+.hub-grid::-webkit-scrollbar,
+.rule-vote-grid::-webkit-scrollbar,
+.lobby-players-list::-webkit-scrollbar {
+  width: 7px;
+}
+
+.panel::-webkit-scrollbar-track,
+.hub-grid::-webkit-scrollbar-track,
+.rule-vote-grid::-webkit-scrollbar-track,
+.lobby-players-list::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.5);
+  border-radius: 4px;
+}
+
+.panel::-webkit-scrollbar-thumb,
+.hub-grid::-webkit-scrollbar-thumb,
+.rule-vote-grid::-webkit-scrollbar-thumb,
+.lobby-players-list::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.4);
+  border-radius: 4px;
+}
+
+.panel::-webkit-scrollbar-thumb:hover,
+.hub-grid::-webkit-scrollbar-thumb:hover,
+.rule-vote-grid::-webkit-scrollbar-thumb:hover {
+  background: rgba(245, 158, 11, 0.7);
+}
 
 .field label,
 .setting-row label {

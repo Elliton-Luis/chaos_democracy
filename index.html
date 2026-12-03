@@ -18,87 +18,95 @@
   </div>
 
   <!-- Menu Inicial -->
-  <div id="menu-screen" class="overlay">
-    <div class="panel">
+  <div id="menu-screen" class="overlay overlay-menu">
+    <div class="panel panel-menu">
       <div class="brand">
         <h1>CHAOS DEMOCRACY</h1>
-        <p class="subtitle">FPS Multiplayer P2P · Estética Low-Poly Retrô</p>
+        <p class="subtitle">FPS Multiplayer P2P · Votação de Regras &amp; Caos</p>
       </div>
 
-      <div class="field">
-        <label for="player-name">Nome do Jogador</label>
-        <input id="player-name" type="text" maxlength="16" placeholder="Jogador" />
-      </div>
+      <div class="menu-columns">
+        <!-- Coluna Esquerda: Perfil, Personagem e Arma -->
+        <div class="menu-col">
+          <div class="menu-section-title">Seu Perfil</div>
 
-      <div class="field">
-        <label>Personagem &amp; Cosméticos</label>
-        <div class="map-picker-row">
-          <img id="menu-selected-outfit-img" class="menu-picker-thumb menu-picker-thumb-sq" alt="" />
-          <div class="map-picker-current">
-            <strong id="menu-selected-outfit-name">Roupa Comum (Jaqueta)</strong>
-            <small id="menu-selected-outfit-desc">Sem Acessório · Sem Colete</small>
+          <div class="field">
+            <label for="player-name">Nome do Jogador</label>
+            <input id="player-name" type="text" maxlength="16" placeholder="Jogador" />
           </div>
-          <button type="button" id="btn-open-customize" class="btn btn-secondary btn-map-open">Customizar</button>
-        </div>
-      </div>
 
-      <div class="field">
-        <label>Arma Grande Inicial</label>
-        <div class="map-picker-row">
-          <img id="menu-selected-weapon-img" class="menu-picker-thumb menu-picker-thumb-wep" alt="" />
-          <div class="map-picker-current">
-            <strong id="menu-selected-weapon-name">AK-47</strong>
-            <small id="menu-selected-weapon-desc">500 RPM · 22 dano · 30</small>
+          <div class="field">
+            <label>Personagem</label>
+            <div class="map-picker-row">
+              <img id="menu-selected-outfit-img" class="menu-picker-thumb menu-picker-thumb-sq" alt="" />
+              <div class="map-picker-current">
+                <strong id="menu-selected-outfit-name">Roupa Comum (Jaqueta)</strong>
+                <small id="menu-selected-outfit-desc">Sem Acessório · Sem Colete</small>
+              </div>
+              <button type="button" id="btn-open-customize" class="btn btn-secondary btn-map-open">Customizar</button>
+            </div>
           </div>
-          <button type="button" id="btn-open-weapon-select" class="btn btn-secondary btn-map-open">Escolher Arma</button>
+
+          <div class="field">
+            <label>Arma Inicial</label>
+            <div class="map-picker-row">
+              <img id="menu-selected-weapon-img" class="menu-picker-thumb menu-picker-thumb-wep" alt="" />
+              <div class="map-picker-current">
+                <strong id="menu-selected-weapon-name">AK-47</strong>
+                <small id="menu-selected-weapon-desc">500 RPM · 22 dano · 30</small>
+              </div>
+              <button type="button" id="btn-open-weapon-select" class="btn btn-secondary btn-map-open">Escolher</button>
+            </div>
+          </div>
         </div>
-      </div>
 
-      <fieldset class="mode-picker">
-        <legend>Modo de jogo — sala e estande</legend>
-        <div class="mode-options">
-          <label class="mode-card">
-            <input type="radio" name="room-mode" value="normal" />
-            <strong>FPS</strong><small>Combate sem votação de regras</small>
-          </label>
-          <label class="mode-card">
-            <input type="radio" name="room-mode" value="democracy" checked />
-            <strong>Democracia</strong><small>O combate muda com as regras votadas</small>
-          </label>
+        <!-- Coluna Direita: Modo, Tempo e Entrar/Criar Sala -->
+        <div class="menu-col">
+          <div class="menu-section-title">Partida</div>
+
+          <fieldset class="mode-picker">
+            <legend>Modo de Jogo</legend>
+            <div class="mode-options">
+              <label class="mode-card">
+                <input type="radio" name="room-mode" value="normal" />
+                <strong>FPS</strong><small>Sem regras</small>
+              </label>
+              <label class="mode-card">
+                <input type="radio" name="room-mode" value="democracy" checked />
+                <strong>Democracia</strong><small>Votação</small>
+              </label>
+              <label class="mode-card">
+                <input type="radio" name="room-mode" value="chaos" />
+                <strong>Caos</strong><small>1 regra/min</small>
+              </label>
+            </div>
+          </fieldset>
+
+          <div class="duration-bar">
+            <label for="match-duration-input">Tempo da Partida</label>
+            <div class="duration-input-row">
+              <input id="match-duration-input" type="number" min="1" max="60" step="1" value="5" />
+              <span class="duration-unit">min</span>
+            </div>
+          </div>
+
+          <button id="btn-create" class="btn btn-primary btn-play-main">▶ Criar Sala (Host)</button>
+
+          <div class="divider"><span>ou entrar por código</span></div>
+
+          <div class="join-row">
+            <input id="room-code-input" type="text" maxlength="8" placeholder="Ex.: D-ABC234" aria-label="Código da sala" autocomplete="off" />
+            <button id="btn-join" class="btn btn-secondary">Entrar</button>
+          </div>
         </div>
-      </fieldset>
-      <div class="field match-duration-field">
-        <label for="match-duration-input">Tempo da Partida (minutos)</label>
-        <div class="duration-input-row">
-          <input id="match-duration-input" type="number" min="1" max="60" step="1" value="5" />
-          <span class="duration-unit">min</span>
-        </div>
-      </div>
-
-      <button id="btn-create" class="btn btn-primary">Jogar / Criar Sala (Host)</button>
-      <button id="btn-test-range" class="btn btn-secondary">Mapa de Teste (Dummy)</button>
-
-      <div class="divider"><span>ou entrar por código</span></div>
-
-      <div class="join-row">
-        <input id="room-code-input" type="text" maxlength="8" placeholder="D-ABC234 ou N-ABC234" aria-label="Código da sala" autocomplete="off" />
-        <button id="btn-join" class="btn btn-secondary">Entrar</button>
-      </div>
-
-      <div class="modal-footer-row">
-        <button type="button" id="btn-open-rules-catalog" class="btn btn-secondary">📜 Todas as Regras</button>
-        <button type="button" id="btn-open-settings" class="btn btn-ghost">Configurações</button>
       </div>
 
       <p id="menu-status" class="status-text"></p>
 
-      <div class="controls-hint">
-        <span><b>WASD</b> Mover</span>
-        <span><b>Mouse</b> Mirar</span>
-        <span><b>Esq / Dir</b> Tiro / Mira</span>
-        <span><b>1–3 / Scroll</b> Loadout</span>
-        <span><b>M / V</b> Armas / Votar Mapa</span>
-        <span><b>R / Tab / F3</b> Recarga / Placar / FPS</span>
+      <div class="menu-bottom-bar">
+        <button id="btn-test-range" class="btn btn-secondary">🎯 Mapa de Teste</button>
+        <button type="button" id="btn-open-rules-catalog" class="btn btn-secondary">📜 Todas as Regras</button>
+        <button type="button" id="btn-open-settings" class="btn btn-ghost">⚙️ Configurações</button>
       </div>
     </div>
   </div>
@@ -348,7 +356,7 @@
       <div id="hud-rule-state" class="rule-hud hidden">
         <strong id="hud-rule-active"></strong>
         <span id="hud-rule-result"></span>
-        <span>[T] Chamar votação · Próxima em <b id="hud-rule-timer">3:00</b></span>
+        <span><span id="hud-rule-timer-label">[T] Chamar votação · Próxima em</span> <b id="hud-rule-timer">3:00</b></span>
       </div>
     </div>
 
@@ -471,18 +479,26 @@
 
   <!-- Overlay de Pausa / Cursor Liberado -->
   <div id="pause-overlay" class="overlay hidden">
-    <div class="panel panel-compact">
-      <h2>PAUSADO</h2>
-      <p class="subtitle">SALA: <strong id="pause-room-code">------</strong></p>
-      <button id="btn-resume" class="btn btn-primary">Voltar ao Jogo</button>
-      <button id="btn-pause-arsenal" class="btn btn-secondary">Hub de Armas (M)</button>
-      <button id="btn-pause-map-vote" class="btn btn-secondary">Votar Mapa (V)</button>
-      <button id="btn-pause-rule-vote" class="btn btn-secondary">Chamar Votação de Regras (T)</button>
-      <button id="btn-pause-rules-catalog" class="btn btn-secondary">📜 Ver Todas as Regras</button>
-      <button id="btn-pause-settings" class="btn btn-secondary">Configurações</button>
-      <button id="btn-toggle-music" class="btn btn-secondary">Música: Ligada (N)</button>
-      <button id="btn-copy-link" class="btn btn-secondary">Copiar Link de Convite</button>
-      <button id="btn-leave" class="btn btn-danger">Sair da Sala</button>
+    <div class="panel panel-pause">
+      <div class="hub-header">
+        <div>
+          <h2>PAUSADO</h2>
+          <p class="subtitle">SALA: <strong id="pause-room-code">------</strong></p>
+        </div>
+      </div>
+      <button id="btn-resume" class="btn btn-primary btn-play-main">▶ Voltar ao Jogo</button>
+      <div class="pause-grid">
+        <button id="btn-pause-arsenal" class="btn btn-secondary">🔫 Hub de Armas (M)</button>
+        <button id="btn-pause-map-vote" class="btn btn-secondary">🗺️ Votar Mapa (V)</button>
+        <button id="btn-pause-rule-vote" class="btn btn-secondary">⚖️ Chamar Votação (T)</button>
+        <button id="btn-pause-rules-catalog" class="btn btn-secondary">📜 Todas as Regras</button>
+        <button id="btn-pause-settings" class="btn btn-secondary">⚙️ Configurações</button>
+        <button id="btn-toggle-music" class="btn btn-secondary">🎵 Música: Ligada (N)</button>
+      </div>
+      <div class="modal-footer-row">
+        <button id="btn-copy-link" class="btn btn-ghost">🔗 Copiar Link</button>
+        <button id="btn-leave" class="btn btn-danger">Sair da Sala</button>
+      </div>
       <p id="pause-feedback" class="status-text"></p>
     </div>
   </div>
