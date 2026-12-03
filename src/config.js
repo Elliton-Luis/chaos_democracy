@@ -28,7 +28,7 @@ export const PLAYER = {
   MOVE_SPEED: 7.74, // m/s
   SPRINT_MULTIPLIER: 1.42, // correr (Shift)
   CROUCH_MULTIPLIER: 0.55, // agachar (Z toggle)
-  JUMP_SPEED: 8.4, // m/s (pulo alto e bouncy!)
+  JUMP_SPEED: 7.74, // m/s (altura do pulo reduzida em ~15%)
   JUMP_SPEED_BOOST: 1.22, // ganho de velocidade ao pular!
   GRAVITY: 14.8, // m/s² (gravidade um pouco menor para pulos mais leves e elásticos)
   VOID_DEATH_Y: -12,
