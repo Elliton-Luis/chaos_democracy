@@ -1513,6 +1513,7 @@ export class Game {
 
     const p = this.players.get(peerId);
     if (p) {
+      this.ui.addPlayerPresenceCard(p.name, false, p.appearance);
       if (p.meshGroup) this.scene.remove(p.meshGroup);
       this.players.delete(peerId);
       this.interpolator.clearPlayer(peerId);
@@ -1592,6 +1593,7 @@ export class Game {
           weaponId: msg.weaponId || MATCH.DEFAULT_WEAPON,
           spawnIndex,
         });
+        this.ui.addPlayerPresenceCard(remote.name, true, remote.appearance);
 
         const playersPayload = [...this.players.values()].map((p) => ({
           id: p.id,
@@ -1751,7 +1753,8 @@ export class Game {
 
       case MSG.PLAYER_JOINED: {
         if (msg.player.id !== this.localPlayer?.id) {
-          this._addRemotePlayer(msg.player);
+          const remote = this._addRemotePlayer(msg.player);
+          this.ui.addPlayerPresenceCard(remote.name, true, remote.appearance);
         }
         break;
       }
@@ -1759,6 +1762,7 @@ export class Game {
       case MSG.PLAYER_LEFT: {
         const p = this.players.get(msg.id);
         if (p) {
+          this.ui.addPlayerPresenceCard(p.name, false, p.appearance);
           if (p.meshGroup) this.scene.remove(p.meshGroup);
           this.players.delete(msg.id);
           this.interpolator.clearPlayer(msg.id);

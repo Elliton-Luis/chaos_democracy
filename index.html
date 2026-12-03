@@ -77,16 +77,16 @@
               </label>
               <label class="mode-card">
                 <input type="radio" name="room-mode" value="chaos" />
-                <strong>Caos</strong><small>1 regra/min</small>
+                <strong>Caos</strong><small>Regras automáticas</small>
               </label>
             </div>
           </fieldset>
 
-          <div class="duration-bar">
-            <label for="match-duration-input">Tempo da Partida</label>
+          <div id="chaos-interval-field" class="duration-bar hidden">
+            <label for="chaos-interval-input">Intervalo entre regras</label>
             <div class="duration-input-row">
-              <input id="match-duration-input" type="number" min="1" max="60" step="1" value="5" />
-              <span class="duration-unit">min</span>
+              <input id="chaos-interval-input" type="number" min="1" max="3600" step="1" value="60" />
+              <span class="duration-unit">s</span>
             </div>
           </div>
 

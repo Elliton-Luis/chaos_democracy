@@ -2,7 +2,7 @@
 // Inclui cache de valores para evitar atualizações redundantes de DOM.
 
 import { COSMETICS, DEFAULT_APPEARANCE, MAPS, PLAYABLE_MAP_IDS, SKINS, WEAPONS, WEAPON_CATEGORIES } from './config.js';
-import { ACCUMULATE_RULE, BAN_WEAPON, CHAOS_RULES, CHOOSE_RULE, REMOVE_RULE } from './rule_vote.js';
+import { ACCUMULATE_RULE, BAN_WEAPON, CHAOS_RULES, CHOOSE_RULE, normalizeChaosIntervalSeconds, REMOVE_RULE } from './rule_vote.js';
 import { ROOM_MODES } from './network/protocol.js';
 import { createCosmeticIconDataURL, createMapPreviewDataURL, createWeaponIconDataURL, createWeaponSpriteDataURL } from './textures.js';
 
@@ -16,6 +16,8 @@ export class UI {
       roomCodeInput: document.getElementById('room-code-input'),
       btnCreate: document.getElementById('btn-create'),
       matchDurationInput: document.getElementById('match-duration-input'),
+      chaosIntervalField: document.getElementById('chaos-interval-field'),
+      chaosIntervalInput: document.getElementById('chaos-interval-input'),
       btnTestRange: document.getElementById('btn-test-range'),
       btnJoin: document.getElementById('btn-join'),
       btnOpenSettings: document.getElementById('btn-open-settings'),
@@ -195,6 +197,7 @@ export class UI {
     this.selectedMap = (saved.mapId === 'random' || MAPS[saved.mapId]) ? saved.mapId : 'arena_01';
     this.selectedWeapon = WEAPONS[saved.weaponId] ? saved.weaponId : 'ak47';
     this.matchDurationMin = this._clampMinutes(saved.matchDurationMin ?? 5);
+    this.el.chaosIntervalInput.value = String(normalizeChaosIntervalSeconds(saved.chaosIntervalSeconds));
     if (this.el.matchDurationInput) this.el.matchDurationInput.value = String(this.matchDurationMin);
     if (this.el.lobbyDurationInput) this.el.lobbyDurationInput.value = String(this.matchDurationMin);
     this._lastMatchTimerSec = -1;
@@ -280,14 +283,13 @@ export class UI {
   }
 
   getMatchDurationMinutes() {
-    const raw = this.el.matchDurationInput?.value ?? this.matchDurationMin;
+    const raw = this.el.lobbyDurationInput?.value ?? this.matchDurationMin;
     this.matchDurationMin = this._clampMinutes(raw);
     return this.matchDurationMin;
   }
 
   setMatchDurationMinutes(minutes) {
     this.matchDurationMin = this._clampMinutes(minutes);
-    if (this.el.matchDurationInput) this.el.matchDurationInput.value = String(this.matchDurationMin);
     if (this.el.lobbyDurationInput) this.el.lobbyDurationInput.value = String(this.matchDurationMin);
   }
 
@@ -300,6 +302,7 @@ export class UI {
         mapId: this.selectedMap,
         weaponId: this.selectedWeapon,
         matchDurationMin: this.matchDurationMin,
+        chaosIntervalSeconds: this.getChaosIntervalSeconds(),
       };
       localStorage.setItem(PROFILE_KEY, JSON.stringify(data));
     } catch {
@@ -450,6 +453,17 @@ export class UI {
 
   _bindSelectors() {
     this.el.playerName?.addEventListener('input', () => this._saveProfile());
+    const updateChaosIntervalVisibility = () => {
+      this.el.chaosIntervalField.classList.toggle('hidden', this.getRoomMode() !== 'chaos');
+    };
+    for (const radio of this.el.menuScreen.querySelectorAll('input[name="room-mode"]')) {
+      radio.addEventListener('change', updateChaosIntervalVisibility);
+    }
+    updateChaosIntervalVisibility();
+    this.el.chaosIntervalInput.addEventListener('change', () => {
+      this.el.chaosIntervalInput.value = String(this.getChaosIntervalSeconds());
+      this._saveProfile();
+    });
     this.el.matchDurationInput?.addEventListener('change', () => {
       this.setMatchDurationMinutes(this.el.matchDurationInput.value);
       this._saveProfile();
@@ -646,6 +660,7 @@ export class UI {
         weaponId: this.selectedWeapon,
         mode: this.getRoomMode(),
         matchMinutes: this.getMatchDurationMinutes(),
+        chaosIntervalSeconds: this.getChaosIntervalSeconds(),
       });
     });
 
@@ -658,6 +673,7 @@ export class UI {
           appearance: { ...this.selectedAppearance },
           weaponId: this.selectedWeapon,
           mode: this.getRoomMode(),
+          chaosIntervalSeconds: this.getChaosIntervalSeconds(),
         });
       }
     });
@@ -821,6 +837,10 @@ export class UI {
 
   getRoomMode() {
     return this.el.menuScreen.querySelector('input[name="room-mode"]:checked').value;
+  }
+
+  getChaosIntervalSeconds() {
+    return normalizeChaosIntervalSeconds(this.el.chaosIntervalInput.value);
   }
 
   setMenuBusy(busy, message = '', isError = false) {
@@ -1650,6 +1670,32 @@ export class UI {
     setTimeout(() => {
       item.remove();
     }, 2800);
+  }
+
+  addPlayerPresenceCard(playerName, joined = true, appearance = null) {
+    if (!this.el.killFeed) return;
+    const item = document.createElement('div');
+    item.className = `kill-item ${joined ? 'kill-join' : 'kill-leave'}`;
+
+    const app = appearance || DEFAULT_APPEARANCE;
+    const outfit = COSMETICS.outfits[app.outfit] || COSMETICS.outfits.comum_urbano;
+    const img = document.createElement('img');
+    img.className = 'kill-join-icon';
+    img.src = createCosmeticIconDataURL('outfit', outfit.id, outfit.previewColor);
+    img.alt = playerName;
+
+    const strong = document.createElement('strong');
+    strong.textContent = playerName || 'Jogador';
+
+    const text = document.createElement('span');
+    text.textContent = joined ? 'entrou na partida' : 'saiu da partida';
+
+    item.append(img, strong, text);
+    this.el.killFeed.prepend(item);
+
+    setTimeout(() => {
+      item.remove();
+    }, 5500);
   }
 
   addKillFeed(killerName, victimName, isHead = false, weaponName = '', fellIntoVoid = false) {

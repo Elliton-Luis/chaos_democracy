@@ -1403,6 +1403,27 @@ input[type="range"] {
   background: rgba(69, 20, 24, 0.88);
 }
 
+.kill-item.kill-join {
+  border-color: #22c55e;
+  background: rgba(16, 54, 32, 0.92);
+  color: #dcfce7;
+}
+
+.kill-item.kill-leave {
+  border-color: #94a3b8;
+  background: rgba(30, 36, 46, 0.92);
+  color: #cbd5e1;
+}
+
+.kill-join-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
+
 .kill-weapon-tag {
   background: rgba(15, 23, 42, 0.85);
   border: 1px solid rgba(251, 191, 36, 0.65);
