@@ -8,6 +8,7 @@ import { Weapon } from '../src/weapon.js';
 import { ACCUMULATE_RULE, CHOOSE_RULE, MYSTERY_RULE, RuleVoteRound, TEST_RULE_IDS, getChaosEffects } from '../src/rule_vote.js';
 import { buildCollidersFromMap, stepPlayerPhysics } from '../src/physics.js';
 import { PracticeBot } from '../src/practice_bot.js';
+import { PRACTICE_COURSES, PracticeChallenges } from '../src/practice_challenges.js';
 import { World } from '../src/world.js';
 import { applyHurricaneWind } from '../src/hurricane.js';
 import { createShotMessage, createStateMessage, generateRoomCode, parseRoomCode } from '../src/network/protocol.js';
@@ -16,6 +17,50 @@ import { CompanyEncounter, CRYSTAL_BOSS_HEALTH, CRYSTAL_BOSS_ID, GHOST_ID } from
 import { StateInterpolator } from '../src/network/sync.js';
 import { Game } from '../src/game.js';
 import { EXTRA_CHAOS_RULES, adjustChaosMovement, modifyChaosDamage } from '../src/extra_chaos.js';
+
+test('as plataformas dos dois percursos podem ser alcançadas com saltos normais', () => {
+  const colliders = buildCollidersFromMap(MAPS.shooting_range);
+  for (const { id, pads } of PRACTICE_COURSES) {
+    for (let i = 1; i < pads.length; i++) {
+      const [x, y, z] = pads[i - 1];
+      const [tx, ty, tz, size] = pads[i];
+      const yaw = Math.atan2(x - tx, z - tz);
+      let reachable = false;
+      for (let release = 14; release <= 42 && !reachable; release += 2) {
+        const player = { x, y, z, yaw, vx: 0, vy: 0, vz: 0, grounded: true };
+        for (let tick = 0; tick < 65 && !reachable; tick++) {
+          stepPlayerPhysics(player, { moveX: 0, moveZ: tick < release ? 1 : 0, jump: tick === 0 }, colliders, 1 / 60, PLAYER);
+          reachable = player.grounded && Math.abs(player.y - ty) < 0.02 &&
+            Math.abs(player.x - tx) <= size / 2 && Math.abs(player.z - tz) <= size / 2;
+        }
+      }
+      assert.ok(reachable, `${id} · salto ${i}`);
+    }
+  }
+});
+
+test('a conquista de parkour exige todos os checkpoints e chegar com outra arma', () => {
+  const data = new Map();
+  const storage = { getItem: (key) => data.get(key), setItem: (key, value) => data.set(key, value) };
+  const challenge = new PracticeChallenges(storage);
+  const { id, pads } = PRACTICE_COURSES[0];
+  const land = ([x, y, z], weapon) => challenge.step({ x, y, z, alive: true, grounded: true }, weapon);
+  assert.equal(land(pads.at(-1), 'knife'), null);
+  land(pads[0], 'knife');
+  assert.equal(land(pads.at(-1), 'knife'), null);
+  for (const pad of pads.slice(1, -1)) land(pad, 'knife');
+  assert.equal(land(pads.at(-1), 'minigun'), null);
+  assert.match(challenge.courseHint, /Minigun/);
+  assert.equal(land(pads.at(-1), 'knife'), id);
+  assert.ok(new PracticeChallenges(storage).unlocked.has(id));
+});
+
+test('um acerto distante no estande registra conquistas de mira por alvo e trajeto', () => {
+  const challenges = new PracticeChallenges();
+  assert.deepEqual(challenges.recordShot({ distance: 34.9, movingBot: false, weaponId: 'prism_pistol', bounces: 1 }), []);
+  assert.deepEqual(challenges.recordShot({ distance: 36, movingBot: true, weaponId: 'prism_pistol', bounces: 2 }),
+    ['long_shot', 'moving_shot', 'prism_shot']);
+});
 
 test('as 20 regras novas estão disponíveis na votação e no estande', () => {
   const ids = Object.keys(EXTRA_CHAOS_RULES);

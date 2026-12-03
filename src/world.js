@@ -234,6 +234,7 @@ export class World {
         this.solidMeshes.push(mesh);
       }
     }
+    this._addPracticeCourseMarkers();
 
     // Alçapões / bueiros discretos no chão para passagens subterrâneas secretas
     if (this.mapData.secretPortals && this.mapData.secretPortals.length > 0) {
@@ -295,6 +296,28 @@ export class World {
         this._freezeStatic(c2);
         this.group.add(c2);
       }
+    }
+  }
+
+  _addPracticeCourseMarkers() {
+    if (!this.mapData.practiceCourses) return;
+    this.practiceMarkerAssets = new Set();
+    for (const { pads, color } of this.mapData.practiceCourses) {
+      const material = new THREE.MeshBasicMaterial({ color });
+      this.practiceMarkerAssets.add(material);
+      const add = (geometry, x, y, z) => {
+        const marker = new THREE.Mesh(geometry, material);
+        marker.position.set(x, y, z);
+        this.practiceMarkerAssets.add(geometry);
+        this.group.add(marker);
+      };
+      pads.forEach(([x, y, z, size], i) => {
+        const stripe = new THREE.BoxGeometry(size * 0.76, 0.025, i === 0 ? 0.45 : 0.16);
+        add(stripe, x, y + 0.019, z + size * 0.34);
+      });
+      const [x, y, z] = pads.at(-1);
+      add(new THREE.BoxGeometry(0.08, 1.9, 0.08), x + 1, y + 0.95, z - 1);
+      add(new THREE.BoxGeometry(0.75, 0.4, 0.05), x + 0.63, y + 1.65, z - 1);
     }
   }
 
@@ -1654,6 +1677,7 @@ export class World {
   }
 
   dispose() {
+    this.practiceMarkerAssets?.forEach((asset) => asset.dispose());
     this.confettiMarkerGeo?.dispose();
     this.confettiMarkerMat?.dispose();
     this.setCompanyRoster([]);

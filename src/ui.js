@@ -4,6 +4,7 @@
 import { COSMETICS, DEFAULT_APPEARANCE, MAPS, PLAYABLE_MAP_IDS, SKINS, WEAPONS, WEAPON_CATEGORIES } from './config.js';
 import { ACCUMULATE_RULE, BAN_WEAPON, CHAOS_RULES, CHOOSE_RULE, normalizeChaosIntervalSeconds, REMOVE_RULE } from './rule_vote.js';
 import { ROOM_MODES } from './network/protocol.js';
+import { PRACTICE_ACHIEVEMENTS } from './practice_challenges.js';
 import { createCosmeticIconDataURL, createMapPreviewDataURL, createWeaponIconDataURL, createWeaponSpriteDataURL } from './textures.js';
 
 const PROFILE_KEY = 'arena97_profile_v1';
@@ -68,6 +69,14 @@ export class UI {
       utilRecursion: document.getElementById('util-recursion'),
       utilRecursionCd: document.getElementById('util-recursion-cd'),
       hudRoomCode: document.getElementById('hud-room-code'),
+      practiceHud: document.getElementById('practice-hud'),
+      practiceCount: document.getElementById('practice-count'),
+      practiceCourseHint: document.getElementById('practice-course-hint'),
+      practiceChallengeList: document.getElementById('practice-challenge-list'),
+      practiceAchievement: document.getElementById('practice-achievement'),
+      practiceAchievementArt: document.getElementById('practice-achievement-art'),
+      practiceAchievementTitle: document.getElementById('practice-achievement-title'),
+      practiceAchievementText: document.getElementById('practice-achievement-text'),
       companyBossHud: document.getElementById('company-boss-hud'),
       companyBossHealth: document.getElementById('company-boss-health'),
       btnCopyCode: document.getElementById('btn-copy-code'),
@@ -890,6 +899,7 @@ export class UI {
   }
 
   showMenu() {
+    this.setPracticeChallenges(null);
     this.setTestRules(null);
     this.el.rulesCatalogOverlay.classList.add('hidden');
     this.el.menuScreen.classList.remove('hidden');
@@ -904,6 +914,7 @@ export class UI {
   }
 
   showGame(roomCode, weaponConfig, mode = 'democracy', testMode = false) {
+    this.setPracticeChallenges(null);
     this._currentRoomCode = roomCode;
     this.el.hudRoomCode.textContent = `${roomCode} · ${testMode ? 'Modo livre' : ROOM_MODES[mode].label}`;
     this.el.pauseRoomCode.textContent = this.el.hudRoomCode.textContent;
@@ -1627,6 +1638,56 @@ export class UI {
     const bar = this.el.companyBossHealth;
     if (bar.max !== maxHealth) bar.max = maxHealth;
     if (bar.value !== health) bar.value = health;
+  }
+
+  setPracticeChallenges(progress) {
+    clearTimeout(this._practiceToastTimer);
+    this._practiceToastTimer = null;
+    this._practiceToastQueue = [];
+    this.el.practiceAchievement.classList.add('hidden');
+    this.el.practiceHud.classList.toggle('hidden', !progress);
+    if (!progress) return;
+    this._renderPracticeChallenges(progress);
+    this.updatePracticeCourse(progress.courseHint);
+  }
+
+  _renderPracticeChallenges(progress) {
+    const entries = Object.entries(PRACTICE_ACHIEVEMENTS);
+    this.el.practiceCount.textContent = `${progress.unlocked.size}/${entries.length}`;
+    this.el.practiceChallengeList.replaceChildren(...entries.map(([id, badge]) => {
+      const item = document.createElement('li');
+      const earned = progress.unlocked.has(id);
+      item.classList.toggle('earned', earned);
+      item.textContent = earned ? badge.title : badge.hint;
+      return item;
+    }));
+  }
+
+  updatePracticeCourse(hint) {
+    if (this.el.practiceCourseHint.textContent !== hint) this.el.practiceCourseHint.textContent = hint;
+  }
+
+  showPracticeAchievement(id, progress) {
+    this._renderPracticeChallenges(progress);
+    this._practiceToastQueue.push(PRACTICE_ACHIEVEMENTS[id]);
+    if (!this._practiceToastTimer) this._playPracticeToast();
+  }
+
+  _playPracticeToast() {
+    const badge = this._practiceToastQueue.shift();
+    if (!badge) {
+      this.el.practiceAchievement.classList.add('hidden');
+      return;
+    }
+    this.el.practiceAchievement.style.setProperty('--badge-color', badge.color);
+    this.el.practiceAchievementArt.src = `${import.meta.env.BASE_URL}badges/${badge.art}.svg`;
+    this.el.practiceAchievementTitle.textContent = badge.title;
+    this.el.practiceAchievementText.textContent = badge.text;
+    this.el.practiceAchievement.classList.remove('hidden');
+    this._practiceToastTimer = setTimeout(() => {
+      this._practiceToastTimer = null;
+      this._playPracticeToast();
+    }, 4800);
   }
 
   showHitmarker(isHead = false) {

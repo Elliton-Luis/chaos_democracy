@@ -2,6 +2,7 @@
 // Estruturado para facilitar balanceamento e futuras expansões (novas armas, skins, mapas, modos).
 
 import { ODD_WEAPONS } from './odd_weapons.js';
+import { PRACTICE_COURSES, practiceCourseObstacles } from './practice_challenges.js';
 
 export const SIMULATION = {
   FIXED_DT: 1 / 60,
@@ -1876,7 +1877,9 @@ export const MAPS = {
       { x: 12, y: 1.2, z: -6, w: 3.0, h: 2.4, d: 2.0, mat: 'rust' },
       // Parede alvo dedicada ao lado para testar marcas de tiro (10s) e explosões
       { x: -14, y: 1.8, z: 14, w: 1.2, h: 3.6, d: 6.0, mat: 'concrete' },
+      ...practiceCourseObstacles(),
     ],
+    practiceCourses: PRACTICE_COURSES,
     spawns: [
       { x: 0, y: 0, z: 18, yaw: 0 },
     ],

@@ -7,6 +7,7 @@ import { GRAPHICS_PRESETS, GRENADES, MAPS, MATCH, PLAYABLE_MAP_IDS, PLAYER, SIMU
 import { World } from './world.js';
 import { Player } from './player.js';
 import { PracticeBot } from './practice_bot.js';
+import { PracticeChallenges } from './practice_challenges.js';
 import { adjustChaosMovement, modifyChaosDamage } from './extra_chaos.js';
 import { Weapon } from './weapon.js';
 import { HUNTER_ID, HUNTER_NAME } from './hunter.js';
@@ -566,6 +567,10 @@ export class Game {
     this.localPlayer.spawnProtectionTimer = 0;
     this.ui.setSpawnProtection(false);
     this.ui.setTestRules([]);
+    let storage;
+    try { storage = window.localStorage; } catch { /* Perfil opcional. */ }
+    this.practiceChallenges = new PracticeChallenges(storage);
+    this.ui.setPracticeChallenges(this.practiceChallenges);
     const bots = this.mapData.practiceBots || [];
     this.ui.setNetworkStatus(`Estande livre · ${bots.length} bots móveis · [T] Regras · [M] Arsenal`);
 
@@ -2446,6 +2451,8 @@ export class Game {
   }
 
   _hostResolveShotDamage(shooterId, weaponCfg, pellets) {
+    const practice = this._isTestMode && shooterId === this.localPlayer?.id ? this.practiceChallenges : null;
+    const practiceHits = practice ? new Map() : null;
     // Se uma bala acertou um míssil/RPG no ar, explode o míssil imediatamente!
     for (const p of pellets) {
       if (p.hitRocketId) {
@@ -2466,6 +2473,7 @@ export class Game {
           const pp = p.piercedPlayers[i];
           if (!pp.playerId || pp.playerId === shooterId) continue;
           const dmg = computeWeaponDamage(weaponCfg, Boolean(pp.isHead), pp.distance || 0, pp.hitZone, i, firstZone);
+          if (practiceHits) practiceHits.set(pp.playerId, { distance: pp.distance, bounces: 0 });
           damageByVictim.set(pp.playerId, (damageByVictim.get(pp.playerId) || 0) + dmg);
           if (pp.isHead) headByVictim.set(pp.playerId, true);
         }
@@ -2473,6 +2481,9 @@ export class Game {
       }
 
       if (p.hitPlayerId && p.hitPlayerId !== shooterId) {
+        if (practiceHits && (!practiceHits.has(p.hitPlayerId) || p.distance > practiceHits.get(p.hitPlayerId).distance)) {
+          practiceHits.set(p.hitPlayerId, { distance: p.distance, bounces: p.bouncePoints?.length ?? 0 });
+        }
         const dmg = computeWeaponDamage(weaponCfg, Boolean(p.isHead), p.distance || 0, p.hitZone, 0, null);
         damageByVictim.set(p.hitPlayerId, (damageByVictim.get(p.hitPlayerId) || 0) + dmg);
         if (p.isHead) headByVictim.set(p.hitPlayerId, true);
@@ -2501,6 +2512,15 @@ export class Game {
       const victim = this.players.get(victimId);
       const healthBefore = victim?.health;
       this._hostProcessHit(shooterId, victimId, totalDamage, Boolean(headByVictim.get(victimId)), false, weaponCfg.id);
+      const practiceHit = practiceHits?.get(victimId);
+      if (victim?.isDummy && victim.health < healthBefore && practiceHit) {
+        const movingBot = Boolean(victim.practiceBot) && (Math.hypot(victim.vx, victim.vz) > 0.5 || !victim.grounded);
+        const shooter = this.localPlayer;
+        const distance = Math.min(practiceHit.distance, Math.hypot(victim.x - shooter.x, victim.y - shooter.y, victim.z - shooter.z));
+        for (const id of practice.recordShot({ ...practiceHit, distance, movingBot, weaponId: weaponCfg.id })) {
+          this.ui.showPracticeAchievement(id, practice);
+        }
+      }
       if (weaponCfg.hitEffect && victim?.alive && victim.health < healthBefore) {
         if (weaponCfg.hitEffect === 'reveal') {
           this._emitOddWeaponEffect({ kind: 'reveal', shooterId, targetId: victimId, weaponId: weaponCfg.id });
@@ -2850,6 +2870,7 @@ export class Game {
     if (!player) return;
 
     player.spawnAt(msg.spawn);
+    if (player === this.localPlayer && this._isTestMode) this.practiceChallenges?.resetCourse();
     player.practiceBot?.reset();
     player.setAlive(true);
     this.interpolator.clearPlayer(player.id);
@@ -3119,6 +3140,11 @@ export class Game {
           : surfaceOpts
       );
       if (!local.foamBounce) local.oddStatus.foam = 0;
+      if (this._isTestMode && this.practiceChallenges) {
+        const id = this.practiceChallenges.step(local, this.weapon.config.id);
+        if (id) this.ui.showPracticeAchievement(id, this.practiceChallenges);
+        this.ui.updatePracticeCourse(this.practiceChallenges.courseHint);
+      }
 
       // Mola bouncy na câmera em 1ª pessoa (afunda e quica ao aterrissar + balanço leve ao correr/strafe)
       if (local.landImpact > 0) {
