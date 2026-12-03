@@ -39,7 +39,7 @@ export const MSG = {
 
 export const ROOM_MODES = {
   democracy: { prefix: 'D', label: 'Democracia' },
-  normal: { prefix: 'N', label: 'Normal' },
+  normal: { prefix: 'N', label: 'FPS' },
 };
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

@@ -47,6 +47,8 @@ const extrudedWeaponMat = new THREE.MeshLambertMaterial({
 });
 
 const MELEE_IDS = new Set(['knife', 'katana', 'axe', 'sledgehammer', 'scythe', 'spear']);
+const glueRingGeo = new THREE.RingGeometry(0.31, 0.48, 18);
+const glueRingMat = new THREE.MeshBasicMaterial({ color: 0xb6ff36, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
 
 function buildWeaponMesh(weaponId) {
   const group = new THREE.Group();
@@ -116,6 +118,8 @@ export class Player {
     this.health = PLAYER.MAX_HEALTH;
     this.limitedWeaponShots = new Map();
     this.gluedUntil = 0;
+    this.gravityPull = null;
+    this.glueRing = null;
     this.warpId = null;
     this.lastUtilityThrowAt = new Map();
     this.weaponSwitchReadyAt = 0;
@@ -636,6 +640,8 @@ export class Player {
     this.health = PLAYER.MAX_HEALTH;
     this.limitedWeaponShots.clear();
     this.gluedUntil = 0;
+    this.gravityPull = null;
+    this.setGlueVisual(false);
     this.healthRegenTimer = 0;
     this.alive = true;
     this.respawnTimer = 0;
@@ -784,6 +790,17 @@ export class Player {
 
   triggerHitFlash() {
     this.hitFlashTimer = 0.2;
+  }
+
+  setGlueVisual(active) {
+    if (!this.meshGroup) return;
+    if (active && !this.glueRing) {
+      this.glueRing = new THREE.Mesh(glueRingGeo, glueRingMat);
+      this.glueRing.rotation.x = -Math.PI / 2;
+      this.glueRing.position.y = 0.08;
+      this.meshGroup.add(this.glueRing);
+    }
+    if (this.glueRing) this.glueRing.visible = active;
   }
 
   triggerRecoil(amount) {

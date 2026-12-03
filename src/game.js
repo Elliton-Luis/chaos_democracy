@@ -524,12 +524,12 @@ export class Game {
     this.world = new World(this.scene, this.mapData);
   }
 
-  _startTestRange({ name, skinId, appearance, weaponId }) {
+  _startTestRange({ name, skinId, appearance, weaponId, mode = 'democracy' }) {
     this._setCustomizePreview(false);
     this.net.disconnect();
     this.isHost = true;
     this._isTestMode = true;
-    this._roomMode = 'democracy';
+    this._roomMode = mode;
     this._loadMap('shooting_range');
     this._enterMatch({
       localId: 'local-tester',
@@ -1841,6 +1841,7 @@ export class Game {
       point: { x: point.x, y: point.y, z: point.z },
       splashRadius: rocket.splashRadius,
       weaponId: rocket.weaponId,
+      shooterId: rocket.shooterId,
     };
     if (weaponCfg?.windImpulse) {
       explodeEvent.impulses = this._computeWindImpulses(rocket, point, directHitPlayerId, weaponCfg.windImpulse);
@@ -1919,8 +1920,13 @@ export class Game {
 
     const colliders = this.world.getColliders();
     const source = { x: point.x - rocket.dx * 0.14, y: point.y - rocket.dy * 0.14, z: point.z - rocket.dz * 0.14 };
-    event.impulses = [];
-    event.glued = [];
+    if (cfg.utilityImpact === 'pull') {
+      source.y = Math.max(0.12, source.y);
+      event.pullCenter = source;
+      event.pulled = [];
+    } else {
+      event.glued = [];
+    }
     for (const player of this.players.values()) {
       if (!player.alive) continue;
       if (cfg.utilityImpact === 'glue' && player.id === rocket.shooterId) continue;
@@ -1929,14 +1935,11 @@ export class Game {
       const dy = source.y - centerY;
       const dz = source.z - player.z;
       const dist = Math.hypot(dx, dy, dz);
-      if (dist >= rocket.splashRadius || (player.id !== directHitPlayerId &&
+      if (player.id !== directHitPlayerId && (dist >= rocket.splashRadius ||
         !hasLineOfSight(source.x, source.y, source.z, player.x, centerY, player.z, colliders))) continue;
       if (cfg.utilityImpact === 'glue') {
         event.glued.push(player.id);
-      } else if (dist > 0.05) {
-        const pull = Math.min(cfg.pullImpulse * (1 - dist / rocket.splashRadius * 0.65), dist * 9);
-        event.impulses.push({ playerId: player.id, x: dx / dist * pull, y: Math.max(1.8, Math.min(11, dy / dist * pull)), z: dz / dist * pull });
-      }
+      } else event.pulled.push(player.id);
     }
   }
 
@@ -1964,9 +1967,19 @@ export class Game {
         const target = this.players.get(playerId);
         if (!target?.alive) continue;
         target.gluedUntil = this._gameTimeMs + weaponCfg.glueDuration * 1000;
+        target.setGlueVisual(true);
         if (target === local || target.isDummy) {
-          target.vx *= 0.45;
-          target.vz *= 0.45;
+          target.vx *= weaponCfg.glueSpeedMult;
+          target.vz *= weaponCfg.glueSpeedMult;
+        }
+      }
+      if (msg.glued?.length && msg.shooterId === local?.id) this.ui.showHitmarker();
+      if (msg.pullCenter) {
+        this.world.addSmokePuff(msg.pullCenter, { color: weaponCfg.tracerColor, startScale: 2.5, endScale: 0.6, duration: weaponCfg.pullDuration, maxOpacity: 0.9, vy: 0 });
+        for (const playerId of msg.pulled || []) {
+          const target = this.players.get(playerId);
+          if (!target?.alive || (target !== local && !target.isDummy)) continue;
+          target.gravityPull = { center: msg.pullCenter, until: this._gameTimeMs + weaponCfg.pullDuration * 1000 };
         }
       }
       if (msg.warp) this._applyBlinkWarp(msg.id, msg.warp, weaponCfg.tracerColor);
@@ -2004,6 +2017,28 @@ export class Game {
     this.world.addWindBurst(from, 1.5, color);
     this.world.addWindBurst(landing, 1.5, color);
     if (target === this.localPlayer) this._syncCamera(true);
+  }
+
+  _stepGravityPull(player, dt) {
+    if (!player.gravityPull) return;
+    const { center, until } = player.gravityPull;
+    if (until <= this._gameTimeMs) {
+      player.gravityPull = null;
+      return;
+    }
+    const cfg = WEAPONS.gravity_launcher;
+    const y = player.y + 0.9;
+    const dx = center.x - player.x;
+    const dy = center.y - y;
+    const dz = center.z - player.z;
+    const distance = Math.hypot(dx, dy, dz);
+    if (distance > cfg.splashRadius || !hasLineOfSight(center.x, center.y, center.z, player.x, y, player.z, this.world.getColliders())) return;
+    // Converge para o centro sem arremessar o alvo para o outro lado.
+    const blend = Math.min(1, dt * 11);
+    const speedScale = Math.min(4, cfg.pullAcceleration / (11 * Math.max(distance, 1)));
+    player.vx += (dx * speedScale - player.vx) * blend;
+    player.vz += (dz * speedScale - player.vz) * blend;
+    if (dy > 0.35) player.vy += (Math.min(6, dy * 4) - player.vy) * blend;
   }
 
   _hostResolveShotDamage(shooterId, weaponCfg, pellets) {
@@ -2478,6 +2513,7 @@ export class Game {
       }
       moveInput.speedMult = this.weapon.config.moveSpeedMult ?? 1;
       if (localGlued) moveInput.speedMult *= WEAPONS.glue_launcher.glueSpeedMult;
+      this._stepGravityPull(local, dt);
 
       // Assim que o jogador anda pela primeira vez após nascer, a proteção cai para 2s (e quebra com 1 dano)
       if (!local.hasMovedSinceSpawn && (moveInput.moveX !== 0 || moveInput.moveZ !== 0 || moveInput.jump)) {
@@ -2585,8 +2621,11 @@ export class Game {
 
     if (this.isHost) {
       for (const player of this.players.values()) {
-        if (player.isDummy && player.alive && (!player.grounded || Math.hypot(player.vx, player.vz) > 0.01)) {
-          stepPlayerPhysics(player, { moveX: 0, moveZ: 0 }, this.world.getColliders(), dt, this._chaosPhysics, this.world.getRamps(), surfaceOpts);
+        if (player.isDummy && player.alive) {
+          this._stepGravityPull(player, dt);
+          if (!player.grounded || Math.hypot(player.vx, player.vz) > 0.01) {
+            stepPlayerPhysics(player, { moveX: 0, moveZ: 0 }, this.world.getColliders(), dt, this._chaosPhysics, this.world.getRamps(), surfaceOpts);
+          }
         }
         if (player.alive) {
           if (player === local || player.isDummy) this._hostCheckVoidFall(player, player.y);
@@ -3493,6 +3532,7 @@ export class Game {
         p.pitch = sampled.pitch;
         p.crouching = Boolean(sampled.crouching);
       }
+      p.setGlueVisual(p.alive && p.gluedUntil > this._gameTimeMs);
       p.updateVisuals(dt, false);
 
       if (p.nameTag) {

@@ -437,9 +437,9 @@ export const WEAPONS = {
   },
   gravity_launcher: {
     id: 'gravity_launcher', slot: 22, name: 'Buraco de Bolso', shortName: 'GRAVIDADE',
-    summary: 'Puxa jogadores para o impacto · Sem dano',
-    utilityImpact: 'pull', splashRadius: 7, pullImpulse: 27,
-    explosive: true, projectileSpeed: 24, projectileLifetime: 1.8,
+    summary: 'Cria uma sucção que arrasta jogadores por 1,4s · Sem dano',
+    utilityImpact: 'pull', splashRadius: 8, pullDuration: 1.4, pullAcceleration: 125,
+    explosive: true, projectileSpeed: 30, projectileLifetime: 1.8,
     rpm: 30, damage: 0, pellets: 1, magSize: 1, reloadTime: 2,
     spread: 0, adsSpread: 0, adsFov: 60, moveSpeedMult: 0.94,
     tracerColor: 0xc084fc, recoilKick: 0.08, cameraKick: 0.03, soundProfile: 'wind',
@@ -447,8 +447,8 @@ export const WEAPONS = {
   glue_launcher: {
     id: 'glue_launcher', slot: 23, name: 'Cuspidor de Cola', shortName: 'COLA',
     summary: 'Reduz o movimento dos alvos por 2,5s · Sem dano',
-    utilityImpact: 'glue', splashRadius: 3.2, glueDuration: 2.5, glueSpeedMult: 0.45,
-    explosive: true, projectileSpeed: 19, projectileGravity: 5, projectileLifetime: 1.7,
+    utilityImpact: 'glue', splashRadius: 3.8, glueDuration: 2.5, glueSpeedMult: 0.3,
+    explosive: true, projectileSpeed: 32, projectileGravity: 1.2, projectileLifetime: 1.7,
     rpm: 105, damage: 0, pellets: 1, magSize: 3, reloadTime: 1.65,
     spread: 0, adsSpread: 0, adsFov: 63, moveSpeedMult: 0.98,
     tracerColor: 0xa3e635, recoilKick: 0.06, cameraKick: 0.022, soundProfile: 'wind',

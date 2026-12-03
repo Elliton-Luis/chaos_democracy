@@ -89,13 +89,19 @@
         </div>
       </div>
 
-      <div class="field">
-        <label for="room-mode">Modo da sala</label>
-        <select id="room-mode">
-          <option value="democracy">Democracia — com votação de regras</option>
-          <option value="normal">Normal — combate sem votação de regras</option>
-        </select>
-      </div>
+      <fieldset class="mode-picker">
+        <legend>Modo de jogo — sala e estande</legend>
+        <div class="mode-options">
+          <label class="mode-card">
+            <input type="radio" name="room-mode" value="normal" />
+            <strong>FPS</strong><small>Combate sem votação de regras</small>
+          </label>
+          <label class="mode-card">
+            <input type="radio" name="room-mode" value="democracy" checked />
+            <strong>Democracia</strong><small>O combate muda com as regras votadas</small>
+          </label>
+        </div>
+      </fieldset>
       <button id="btn-create" class="btn btn-primary">Jogar / Criar Sala (Host)</button>
       <button id="btn-test-range" class="btn btn-secondary">Mapa de Teste (Dummy)</button>
 

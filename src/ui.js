@@ -14,7 +14,6 @@ export class UI {
       menuScreen: document.getElementById('menu-screen'),
       playerName: document.getElementById('player-name'),
       roomCodeInput: document.getElementById('room-code-input'),
-      roomMode: document.getElementById('room-mode'),
       btnCreate: document.getElementById('btn-create'),
       btnTestRange: document.getElementById('btn-test-range'),
       btnJoin: document.getElementById('btn-join'),
@@ -485,7 +484,7 @@ export class UI {
         skinId: this.selectedSkin,
         appearance: { ...this.selectedAppearance },
         weaponId: this.selectedWeapon,
-        mode: this.el.roomMode.value,
+        mode: this.getRoomMode(),
       });
     });
 
@@ -497,6 +496,7 @@ export class UI {
           skinId: this.selectedSkin,
           appearance: { ...this.selectedAppearance },
           weaponId: this.selectedWeapon,
+          mode: this.getRoomMode(),
         });
       }
     });
@@ -654,6 +654,10 @@ export class UI {
   getPlayerName() {
     const raw = this.el.playerName.value.trim();
     return raw || 'Jogador';
+  }
+
+  getRoomMode() {
+    return this.el.menuScreen.querySelector('input[name="room-mode"]:checked').value;
   }
 
   setMenuBusy(busy, message = '', isError = false) {

@@ -37,7 +37,7 @@ A vida começa a se regenerar após 4 segundos sem tomar dano. O Lançador de Ve
 
 ## Regras de caos
 
-Escolha o modo ao criar uma sala. Salas **Democracia** usam códigos `D-…` e têm votações de regras. Salas **Normal** usam códigos `N-…` e seguem direto no combate após a escolha do mapa. Ao entrar, o código determina a sala e o modo.
+Escolha **FPS** ou **Democracia** antes de criar uma sala ou abrir o Mapa de Teste. Salas **Democracia** usam códigos `D-…` e têm votações de regras. Salas **FPS** usam códigos `N-…` e seguem direto no combate após a escolha do mapa. Ao entrar, o código determina a sala e o modo.
 
 No início do round (e a cada troca de mapa), a partida congela para uma votação de até 20 segundos. A votação se repete 3 minutos depois do resultado ou quando alguém chama pelo **T**. São quatro opções e um voto por pessoa. A mais votada vence, empate é decidido por sorteio e, sem votos, nada muda.
 
@@ -45,7 +45,7 @@ Entre as regras: chão de gelo, paredes grudentas, jogadores invisíveis, muniç
 
 **Derrubar uma Regra** e **Banir uma Arma** abrem uma segunda votação dentro dos mesmos 20 segundos. O banimento dura até a troca de mapa. **Carregador Sem Fundo** vale para todas as armas e libera granadas de fragmentação, flashes, bombas de recursão e Molotovs, com apenas um intervalo curto entre arremessos.
 
-**Buraco de Bolso** puxa jogadores para o impacto, **Cuspidor de Cola** deixa os alvos lentos por 2,5 segundos e **Atalho de Bolso** teleporta o atirador para uma superfície livre perto do impacto. As três são primárias e não causam dano direto.
+**Buraco de Bolso** arrasta jogadores para o impacto por 1,4 segundo, **Cuspidor de Cola** marca os alvos em verde e reduz a velocidade por 2,5 segundos e **Atalho de Bolso** teleporta o atirador para uma superfície livre perto do impacto. As três são primárias e não causam dano direto.
 
 Os seis mapas de partida têm passarelas com dois acessos, mirantes e paredes de cobertura. As rotas pelo chão passam por baixo das estruturas.
 
