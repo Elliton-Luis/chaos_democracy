@@ -29,9 +29,6 @@ const SETTINGS_KEY = 'arena97_settings_v1';
 const BASE_FOV = 75;
 
 // Cálculo puro de dano (exportado para testes automatizados).
-// Sniper:
-// - 1º alvo: Cabeça = 170 HP (1.7x, exceto > 32m = 80 HP); Corpo = 55 HP (2 tiros); Braço = 20 HP (20%).
-// - 2º alvo (após varar o 1º): Cabeça -> Cabeça = 70 HP (mata se <= 70% vida); Corpo = 15 HP (pouco dano); Braço = 8 HP.
 export function computeWeaponDamage(weaponCfg, isHead, distance = 0, hitZone = null, penetrationIndex = 0, firstHitZone = null) {
   const zone = hitZone || (isHead ? 'head' : 'body');
 
