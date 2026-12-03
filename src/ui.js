@@ -59,6 +59,7 @@ export class UI {
       hudNetStatus: document.getElementById('hud-net-status'),
       hudSpawnShield: document.getElementById('hud-spawn-shield'),
       hudLoadoutHint: document.getElementById('hud-loadout-hint'),
+      gluedStatus: document.getElementById('hud-glued'),
       onlineHeads: document.getElementById('hud-online-heads'),
       onlineCount: document.getElementById('hud-online-count'),
       hudOnFire: document.getElementById('hud-on-fire'),
@@ -206,6 +207,9 @@ export class UI {
         idle: createWeaponSpriteDataURL('wind_launcher', false),
         fire: createWeaponSpriteDataURL('wind_launcher', true),
       },
+      ...Object.fromEntries(['gravity_launcher', 'glue_launcher', 'blink_launcher'].map((id) => [id, {
+        idle: createWeaponSpriteDataURL(id, false), fire: createWeaponSpriteDataURL(id, true),
+      }])),
     };
     this._currentSpriteKey = '';
 
@@ -1041,7 +1045,7 @@ export class UI {
     }
   }
 
-  updateGrenadeCooldowns(cooldowns) {
+  updateGrenadeCooldowns(cooldowns, infinite = false) {
     const items = [
       { key: 'frag', slot: this.el.utilFrag, label: this.el.utilFragCd },
       { key: 'flash', slot: this.el.utilFlash, label: this.el.utilFlashCd },
@@ -1051,14 +1055,20 @@ export class UI {
     for (const item of items) {
       if (!item.slot || !item.label) continue;
       const rem = cooldowns[item.key] || 0;
-      const ready = rem <= 0.05;
-      const text = ready ? 'PRONTA' : `${Math.ceil(rem)}s`;
+      const ready = infinite || rem <= 0.05;
+      const text = infinite ? '∞' : ready ? 'PRONTA' : `${Math.ceil(rem)}s`;
       if (this._lastUtilText[item.key] !== text) {
         this._lastUtilText[item.key] = text;
         item.label.textContent = text;
         item.slot.classList.toggle('ready', ready);
       }
     }
+  }
+
+  setGlued(active) {
+    if (this._lastGlued === active) return;
+    this._lastGlued = active;
+    this.el.gluedStatus.classList.toggle('hidden', !active);
   }
 
   setRuleVoteState(state, localId) {

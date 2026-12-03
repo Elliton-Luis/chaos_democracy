@@ -41,7 +41,9 @@ No início do round (e a cada troca de mapa), a partida congela para uma votaç�
 
 Entre as regras: chão de gelo, paredes grudentas, jogadores invisíveis, munição infinita, só faca e só pistola. Em geral, a vencedora substitui a anterior. Se **Acumular todas as regras de agora em diante** vencer, as regras já ativas ficam e as próximas vencedoras se somam a elas até o fim do round. Só faca e só pistola se substituem entre si.
 
-**Derrubar uma Regra** e **Banir uma Arma** abrem uma segunda votação dentro dos mesmos 20 segundos. O banimento dura até a troca de mapa. **Carregador Sem Fundo** vale para todas as armas, incluindo o Lançador de Vento.
+**Derrubar uma Regra** e **Banir uma Arma** abrem uma segunda votação dentro dos mesmos 20 segundos. O banimento dura até a troca de mapa. **Carregador Sem Fundo** vale para todas as armas e libera granadas de fragmentação, flashes, bombas de recursão e Molotovs, com apenas um intervalo curto entre arremessos.
+
+**Buraco de Bolso** puxa jogadores para o impacto, **Cuspidor de Cola** deixa os alvos lentos por 2,5 segundos e **Atalho de Bolso** teleporta o atirador para uma superfície livre perto do impacto. As três são primárias e não causam dano direto.
 
 Os seis mapas de partida têm passarelas com dois acessos, mirantes e paredes de cobertura. As rotas pelo chão passam por baixo das estruturas.
 

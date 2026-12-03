@@ -4,7 +4,7 @@
 // - Zero alocações de memória durante o loop de jogo.
 
 import * as THREE from 'three';
-import { EFFECTS } from './config.js';
+import { EFFECTS, PLAYER, WEAPONS } from './config.js';
 import { buildCollidersFromMap, getRampHeightAt } from './physics.js';
 import { createArenaTextureSet, createFireTexture, createSmokeTexture } from './textures.js';
 
@@ -897,7 +897,7 @@ export class World {
     }
   }
 
-  spawnRocket({ id, shooterId, weaponId, origin, direction, speed, splashRadius, damage, gravity = 0 }) {
+  spawnRocket({ id, shooterId, ownerDeaths, weaponId, origin, direction, speed, splashRadius, damage, gravity = 0 }) {
     if (this.rockets.has(id)) return this.rockets.get(id);
 
     // Limite de segurança para nunca acumular mísseis e travar a cena
@@ -907,23 +907,24 @@ export class World {
     }
 
     const group = new THREE.Group();
-    const wind = weaponId === 'wind_launcher';
+    const cfg = WEAPONS[weaponId];
+    const utilityColor = cfg?.windImpulse || cfg?.utilityImpact ? cfg.tracerColor : null;
     const bodyMat = new THREE.MeshLambertMaterial({
-      color: wind ? 0x67e8f9 : weaponId === 'rpg' ? 0x3f5233 : 0x525860,
+      color: utilityColor ?? (weaponId === 'rpg' ? 0x3f5233 : 0x525860),
       flatShading: true,
     });
     const noseMat = new THREE.MeshLambertMaterial({
-      color: wind ? 0xe0faff : weaponId === 'rpg' ? 0x657d54 : 0xca8a04,
+      color: utilityColor != null ? 0xe0faff : weaponId === 'rpg' ? 0x657d54 : 0xca8a04,
       flatShading: true,
     });
-    const tailMat = new THREE.MeshBasicMaterial({ color: wind ? 0xa5f3fc : 0xffa94d });
+    const tailMat = new THREE.MeshBasicMaterial({ color: utilityColor ?? 0xffa94d });
 
     // Corpo do míssil orientado para -Z
-    const body = new THREE.Mesh(wind ? new THREE.IcosahedronGeometry(0.19, 1) : new THREE.CylinderGeometry(0.055, 0.055, 0.52, 6), bodyMat);
+    const body = new THREE.Mesh(utilityColor != null ? new THREE.IcosahedronGeometry(0.19, 1) : new THREE.CylinderGeometry(0.055, 0.055, 0.52, 6), bodyMat);
     body.rotation.x = Math.PI / 2;
-    const nose = new THREE.Mesh(wind ? new THREE.TorusGeometry(0.19, 0.023, 4, 12) : new THREE.ConeGeometry(0.075, 0.24, 6), noseMat);
-    nose.rotation.x = wind ? 0 : -Math.PI / 2;
-    nose.position.z = wind ? 0 : -0.34;
+    const nose = new THREE.Mesh(utilityColor != null ? new THREE.TorusGeometry(0.19, 0.023, 4, 12) : new THREE.ConeGeometry(0.075, 0.24, 6), noseMat);
+    nose.rotation.x = utilityColor != null ? 0 : -Math.PI / 2;
+    nose.position.z = utilityColor != null ? 0 : -0.34;
     const flame = new THREE.Mesh(new THREE.OctahedronGeometry(0.07, 0), tailMat);
     flame.position.z = 0.3;
 
@@ -946,6 +947,7 @@ export class World {
     const rocket = {
       id,
       shooterId,
+      ownerDeaths,
       weaponId,
       x: origin.x,
       y: origin.y,
@@ -961,7 +963,8 @@ export class World {
       splashRadius,
       damage,
       age: 0,
-      maxAge: 3.5,
+      maxAge: cfg?.projectileLifetime ?? 3.5,
+      trailColor: utilityColor ?? 0xcbd5e1,
       smokeAcc: 0,
       group,
       hitMesh,
@@ -1006,7 +1009,7 @@ export class World {
         r.dy = r.vy / mag;
         r.dz = r.vz / mag;
         _dir.set(r.dx, r.dy, r.dz);
-        r.group.quaternion.setFromUnitVectors(_zAxis, _dir);
+        r.group.quaternion.setFromUnitVectors(_to.set(0, 0, -1), _dir);
       }
       const stepDist = r.speed * dt;
 
@@ -1067,7 +1070,7 @@ export class World {
             z: r.z - r.dz * 0.35 + (Math.random() - 0.5) * 0.08,
           },
           {
-            color: r.weaponId === 'wind_launcher' ? 0xa5f3fc : 0xcbd5e1,
+            color: r.trailColor,
             startScale: 0.24,
             endScale: 1.15,
             duration: 0.72,
@@ -1114,6 +1117,31 @@ export class World {
     this._rocketRay.far = Infinity;
     const [hit] = this._rocketRay.intersectObjects(this.solidMeshes, false);
     return { x: point.x, y: (hit?.point.y ?? 0) + 0.05, z: point.z };
+  }
+
+  findBlinkLanding(point, rocket, players, shooterId) {
+    const margin = PLAYER.RADIUS + 0.08;
+    const limit = this.mapData.size / 2 - margin;
+    for (const setback of [0.65, 1.15, 1.75, 2.45]) {
+      const x = point.x - rocket.dx * setback;
+      const z = point.z - rocket.dz * setback;
+      if (Math.abs(x) >= limit || Math.abs(z) >= limit) continue;
+      _from.set(x, point.y - rocket.dy * setback + 0.16, z);
+      _dir.set(0, -1, 0);
+      this._rocketRay.set(_from, _dir);
+      this._rocketRay.near = 0;
+      this._rocketRay.far = 4.5;
+      const [floor] = this._rocketRay.intersectObjects(this.solidMeshes, false);
+      if (!floor) continue;
+      const y = floor.point.y + 0.06;
+      const blocked = this.colliders.some((b) => y < b.maxY && y + PLAYER.HEIGHT > b.minY &&
+        x + margin > b.minX && x - margin < b.maxX && z + margin > b.minZ && z - margin < b.maxZ);
+      if (blocked) continue;
+      if ([...players.values()].some((p) => p.alive && p.id !== shooterId &&
+        Math.abs(p.y - y) < PLAYER.HEIGHT && Math.hypot(p.x - x, p.z - z) < PLAYER.DIAMETER)) continue;
+      return { x, y, z };
+    }
+    return null;
   }
 
   spawnGrenade({ id, shooterId, grenadeType, origin, velocity, fuse = 2.0, color = 0x4d7c0f }) {

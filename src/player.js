@@ -115,6 +115,9 @@ export class Player {
     // Estado de combate
     this.health = PLAYER.MAX_HEALTH;
     this.limitedWeaponShots = new Map();
+    this.gluedUntil = 0;
+    this.warpId = null;
+    this.lastUtilityThrowAt = new Map();
     this.weaponSwitchReadyAt = 0;
     this.healthRegenTimer = 0;
     this.alive = true;
@@ -632,6 +635,7 @@ export class Player {
     this.grounded = true;
     this.health = PLAYER.MAX_HEALTH;
     this.limitedWeaponShots.clear();
+    this.gluedUntil = 0;
     this.healthRegenTimer = 0;
     this.alive = true;
     this.respawnTimer = 0;

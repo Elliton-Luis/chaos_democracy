@@ -435,6 +435,33 @@ export const WEAPONS = {
     fireShake: 0.3,
     soundProfile: 'wind',
   },
+  gravity_launcher: {
+    id: 'gravity_launcher', slot: 22, name: 'Buraco de Bolso', shortName: 'GRAVIDADE',
+    summary: 'Puxa jogadores para o impacto · Sem dano',
+    utilityImpact: 'pull', splashRadius: 7, pullImpulse: 27,
+    explosive: true, projectileSpeed: 24, projectileLifetime: 1.8,
+    rpm: 30, damage: 0, pellets: 1, magSize: 1, reloadTime: 2,
+    spread: 0, adsSpread: 0, adsFov: 60, moveSpeedMult: 0.94,
+    tracerColor: 0xc084fc, recoilKick: 0.08, cameraKick: 0.03, soundProfile: 'wind',
+  },
+  glue_launcher: {
+    id: 'glue_launcher', slot: 23, name: 'Cuspidor de Cola', shortName: 'COLA',
+    summary: 'Reduz o movimento dos alvos por 2,5s · Sem dano',
+    utilityImpact: 'glue', splashRadius: 3.2, glueDuration: 2.5, glueSpeedMult: 0.45,
+    explosive: true, projectileSpeed: 19, projectileGravity: 5, projectileLifetime: 1.7,
+    rpm: 105, damage: 0, pellets: 1, magSize: 3, reloadTime: 1.65,
+    spread: 0, adsSpread: 0, adsFov: 63, moveSpeedMult: 0.98,
+    tracerColor: 0xa3e635, recoilKick: 0.06, cameraKick: 0.022, soundProfile: 'wind',
+  },
+  blink_launcher: {
+    id: 'blink_launcher', slot: 24, name: 'Atalho de Bolso', shortName: 'ATALHO',
+    summary: 'Teleporta você para uma superfície livre perto do impacto · Sem dano',
+    utilityImpact: 'blink', splashRadius: 2.2,
+    explosive: true, projectileSpeed: 26, projectileGravity: 4, projectileLifetime: 1.15,
+    rpm: 22, damage: 0, pellets: 1, magSize: 1, reloadTime: 2.75,
+    spread: 0, adsSpread: 0, adsFov: 62, moveSpeedMult: 0.98,
+    tracerColor: 0xfbbf24, recoilKick: 0.07, cameraKick: 0.025, soundProfile: 'wind',
+  },
   minigun: {
     id: 'minigun',
     slot: 7,
@@ -946,6 +973,9 @@ export const WEAPON_LIST = [
   WEAPONS.bazooka,
   WEAPONS.rpg,
   WEAPONS.wind_launcher,
+  WEAPONS.gravity_launcher,
+  WEAPONS.glue_launcher,
+  WEAPONS.blink_launcher,
   WEAPONS.minigun,
   WEAPONS.flamethrower,
   WEAPONS.grenade_launcher,
@@ -1905,7 +1935,7 @@ export const MATCH = {
 };
 
 export const WEAPON_CATEGORIES = {
-  primary: ['smg', 'shotgun', 'sniper', 'ak47', 'm4a1', 'bazooka', 'rpg', 'wind_launcher', 'minigun', 'flamethrower', 'grenade_launcher', 'crossbow', 'railgun'],
+  primary: ['smg', 'shotgun', 'sniper', 'ak47', 'm4a1', 'bazooka', 'rpg', 'wind_launcher', 'gravity_launcher', 'glue_launcher', 'blink_launcher', 'minigun', 'flamethrower', 'grenade_launcher', 'crossbow', 'railgun'],
   secondary: ['shorty', 'revolver', 'deagle', 'pistol9mm', 'uzi', 'tec9', 'throwing_knives'],
   melee: ['knife', 'katana', 'axe', 'sledgehammer', 'scythe', 'spear'],
 };

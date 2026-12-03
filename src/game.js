@@ -16,6 +16,8 @@ import { MSG, createShotMessage, createStateMessage } from './network/protocol.j
 import { StateInterpolator, SyncScheduler } from './network/sync.js';
 import { getChaosEffects, RuleVoteRound } from './rule_vote.js';
 
+const INFINITE_THROW_INTERVAL = 0.35;
+
 const EVENTS_DURING_RULE_VOTE = new Set([
   MSG.HELLO, MSG.WELCOME, MSG.PLAYER_JOINED, MSG.PLAYER_LEFT,
   MSG.RULE_VOTE_REQUEST, MSG.RULE_VOTE_CAST, MSG.RULE_VOTE_STATE, MSG.PING, MSG.PONG,
@@ -129,6 +131,7 @@ export class Game {
     this._grenadeSeq = 0;
     this._skillCooldowns = new Map();
     this._grenadeCooldowns = { frag: 0, flash: 0, recursion: 0, molotov: 0 };
+    this._lastUtilityThrowAt = new Map();
     this._firePatches = new Map();
     this._pendingExplosions = [];
     this._flashBlind = 0;
@@ -719,6 +722,7 @@ export class Game {
     this._hostLastShotTime.clear();
     this._hostAmmo.clear();
     this._grenadeCooldowns = { frag: 0, flash: 0, recursion: 0, molotov: 0 };
+    this._lastUtilityThrowAt.clear();
     this._firePatches.clear();
     this._pendingExplosions = [];
     this._flashBlind = 0;
@@ -1203,6 +1207,7 @@ export class Game {
     const previous = this._chaosEffects;
     const effects = getChaosEffects(activeRules);
     this._chaosEffects = effects;
+    this.ui.updateGrenadeCooldowns(this._grenadeCooldowns, Boolean(effects.infiniteAmmo));
     const bansChanged = this._bannedWeapons.size !== bannedWeapons.length || bannedWeapons.some((id) => !this._bannedWeapons.has(id));
     if (bansChanged) {
       this._bannedWeapons = new Set(bannedWeapons);
@@ -1369,6 +1374,7 @@ export class Game {
 
     const targetId = this.isHost ? peerId : msg.id;
     if (targetId === this.localPlayer?.id) return;
+    if ((msg.warpId ?? null) !== (this.players.get(targetId)?.warpId ?? null)) return;
 
     this.interpolator.pushSnapshot(targetId, msg, performance.now());
 
@@ -1425,6 +1431,7 @@ export class Game {
           damageDealt: p.damageDealt || 0,
           health: p.health,
           alive: p.alive,
+          warpId: p.warpId,
           ...p.getStateSnapshot(),
         }));
 
@@ -1532,6 +1539,7 @@ export class Game {
           remote.z = pData.z;
           remote.yaw = pData.yaw;
           remote.pitch = pData.pitch;
+          remote.warpId = pData.warpId ?? null;
           remote.syncVisuals();
           this.interpolator.pushSnapshot(remote.id, pData, performance.now());
         }
@@ -1733,7 +1741,7 @@ export class Game {
     if (!shooter || !shooter.alive) return;
 
     const weaponCfg = WEAPONS[msg.weaponId] || WEAPONS[shooter.weaponId] || WEAPONS[MATCH.DEFAULT_WEAPON];
-    if (weaponCfg.melee || weaponCfg.windImpulse || !this._allowsChaosWeapon(weaponCfg.id) || (this.isHost && shooter.weaponId !== weaponCfg.id)) return;
+    if (weaponCfg.melee || weaponCfg.windImpulse || weaponCfg.utilityImpact || !this._allowsChaosWeapon(weaponCfg.id) || (this.isHost && shooter.weaponId !== weaponCfg.id)) return;
 
     if (this.isHost && !this._hostValidateAmmoAndCadence(shooterId, weaponCfg)) {
       return;
@@ -1793,6 +1801,7 @@ export class Game {
     this.world.spawnRocket({
       id: msg.id,
       shooterId,
+      ownerDeaths: shooter.deaths,
       weaponId: weaponCfg.id,
       origin: msg.origin,
       direction: msg.direction,
@@ -1819,6 +1828,9 @@ export class Game {
     };
     if (weaponCfg?.windImpulse) {
       explodeEvent.impulses = this._computeWindImpulses(rocket, point, directHitPlayerId, weaponCfg.windImpulse);
+    }
+    if (weaponCfg?.utilityImpact) {
+      this._resolveUtilityImpact(explodeEvent, weaponCfg, rocket, directHitPlayerId, detonatedById);
     }
     this._applyRocketExplode(explodeEvent);
     this.net.broadcastEvent(explodeEvent);
@@ -1879,6 +1891,39 @@ export class Game {
     return impulses;
   }
 
+  _resolveUtilityImpact(event, cfg, rocket, directHitPlayerId, detonatedById) {
+    const point = event.point;
+    if (cfg.utilityImpact === 'blink') {
+      const shooter = this.players.get(rocket.shooterId);
+      if (!shooter?.alive || shooter.deaths !== rocket.ownerDeaths || detonatedById) return;
+      const landing = this.world.findBlinkLanding(point, rocket, this.players, shooter.id);
+      if (landing) event.warp = { playerId: shooter.id, from: { x: shooter.x, y: shooter.y + 0.8, z: shooter.z }, landing };
+      return;
+    }
+
+    const colliders = this.world.getColliders();
+    const source = { x: point.x - rocket.dx * 0.14, y: point.y - rocket.dy * 0.14, z: point.z - rocket.dz * 0.14 };
+    event.impulses = [];
+    event.glued = [];
+    for (const player of this.players.values()) {
+      if (!player.alive) continue;
+      if (cfg.utilityImpact === 'glue' && player.id === rocket.shooterId) continue;
+      const centerY = player.y + (player.crouching ? 0.55 : 0.9);
+      const dx = source.x - player.x;
+      const dy = source.y - centerY;
+      const dz = source.z - player.z;
+      const dist = Math.hypot(dx, dy, dz);
+      if (dist >= rocket.splashRadius || (player.id !== directHitPlayerId &&
+        !hasLineOfSight(source.x, source.y, source.z, player.x, centerY, player.z, colliders))) continue;
+      if (cfg.utilityImpact === 'glue') {
+        event.glued.push(player.id);
+      } else if (dist > 0.05) {
+        const pull = Math.min(cfg.pullImpulse * (1 - dist / rocket.splashRadius * 0.65), dist * 9);
+        event.impulses.push({ playerId: player.id, x: dx / dist * pull, y: Math.max(1.8, Math.min(11, dy / dist * pull)), z: dz / dist * pull });
+      }
+    }
+  }
+
   _applyRocketExplode(msg) {
     this.world.removeRocket(msg.id);
     const weaponCfg = WEAPONS[msg.weaponId] || WEAPONS.bazooka;
@@ -1888,7 +1933,7 @@ export class Game {
     const dist = local
       ? Math.hypot(local.x - msg.point.x, local.y - msg.point.y, local.z - msg.point.z)
       : 0;
-    if (weaponCfg.windImpulse) {
+    if (weaponCfg.windImpulse || weaponCfg.utilityImpact) {
       this.world.addWindBurst(msg.point, radius, weaponCfg.tracerColor);
       this.audio.playWindBurst(dist < 22, true);
       for (const impulse of msg.impulses || []) {
@@ -1899,6 +1944,16 @@ export class Game {
         target.vz += impulse.z;
         if (target.vy > 0) target.grounded = false;
       }
+      for (const playerId of msg.glued || []) {
+        const target = this.players.get(playerId);
+        if (!target?.alive) continue;
+        target.gluedUntil = this._gameTimeMs + weaponCfg.glueDuration * 1000;
+        if (target === local || target.isDummy) {
+          target.vx *= 0.45;
+          target.vz *= 0.45;
+        }
+      }
+      if (msg.warp) this._applyBlinkWarp(msg.id, msg.warp, weaponCfg.tracerColor);
       if (dist < 16) this._addScreenShake((1 - dist / 16) * 0.7);
       return;
     }
@@ -1921,6 +1976,18 @@ export class Game {
       local.vz += dz * factor;
       local.grounded = false;
     }
+  }
+
+  _applyBlinkWarp(id, { playerId, from, landing }, color) {
+    const target = this.players.get(playerId);
+    if (!target?.alive) return;
+    target.warpId = id;
+    Object.assign(target, landing, { vx: 0, vy: 0, vz: 0, grounded: false });
+    this.interpolator.clearPlayer(playerId);
+    target.syncVisuals();
+    this.world.addWindBurst(from, 1.5, color);
+    this.world.addWindBurst(landing, 1.5, color);
+    if (target === this.localPlayer) this._syncCamera(true);
   }
 
   _hostResolveShotDamage(shooterId, weaponCfg, pellets) {
@@ -2367,7 +2434,7 @@ export class Game {
         this._grenadeCooldowns[key] = Math.max(0, this._grenadeCooldowns[key] - dt);
       }
     }
-    this.ui.updateGrenadeCooldowns(this._grenadeCooldowns);
+    this.ui.updateGrenadeCooldowns(this._grenadeCooldowns, Boolean(this._chaosEffects.infiniteAmmo));
 
     this._updateWeaponSwitchHud();
 
@@ -2383,6 +2450,8 @@ export class Game {
       }
     }
     this.ui.setSpawnProtection(local.alive && local.spawnProtectionTimer > 0, local.spawnProtectionTimer);
+    const localGlued = local.alive && local.gluedUntil > this._gameTimeMs;
+    this.ui.setGlued(localGlued);
 
     if (local.alive) {
       const moveInput = this.input.getMoveInput();
@@ -2392,6 +2461,7 @@ export class Game {
         moveInput.moveZ *= -1;
       }
       moveInput.speedMult = this.weapon.config.moveSpeedMult ?? 1;
+      if (localGlued) moveInput.speedMult *= WEAPONS.glue_launcher.glueSpeedMult;
 
       // Assim que o jogador anda pela primeira vez após nascer, a proteção cai para 2s (e quebra com 1 dano)
       if (!local.hasMovedSinceSpawn && (moveInput.moveX !== 0 || moveInput.moveZ !== 0 || moveInput.jump)) {
@@ -2539,7 +2609,7 @@ export class Game {
         // Cliente remove visualmente ao colidir; confirmação de dano vem do host
         this.world.removeRocket(rocket.id);
         const wCfg = WEAPONS[rocket.weaponId] || WEAPONS.bazooka;
-        if (!wCfg.windImpulse) {
+        if (!wCfg.windImpulse && !wCfg.utilityImpact) {
           this.world.addExplosion(point, rocket.splashRadius, wCfg.tracerColor);
           this.audio.playExplosion(true);
         }
@@ -2575,6 +2645,7 @@ export class Game {
     if (this.syncScheduler.shouldSend(dt) && this.net.hasConnectedPeers()) {
       const stateMsg = createStateMessage(local.id, local.getStateSnapshot());
       stateMsg.ruleVoteId = this._ruleVoteState?.id;
+      stateMsg.warpId = local.warpId;
       this.net.broadcastState(stateMsg);
     }
 
@@ -2595,13 +2666,16 @@ export class Game {
     const local = this.localPlayer;
     if (!cfg || !local?.alive) return;
 
-    if ((this._grenadeCooldowns[grenadeId] || 0) > 0) {
+    const infinite = this._chaosEffects.infiniteAmmo;
+    const elapsed = this._gameTimeMs - (this._lastUtilityThrowAt.get(grenadeId) ?? -Infinity);
+    if (infinite ? elapsed < INFINITE_THROW_INTERVAL * 1000 : (this._grenadeCooldowns[grenadeId] || 0) > 0) {
       this.audio.playEmptyClick();
       return;
     }
 
-    this._grenadeCooldowns[grenadeId] = cfg.cooldown;
-    this.ui.updateGrenadeCooldowns(this._grenadeCooldowns);
+    this._lastUtilityThrowAt.set(grenadeId, this._gameTimeMs);
+    if (!infinite) this._grenadeCooldowns[grenadeId] = cfg.cooldown;
+    this.ui.updateGrenadeCooldowns(this._grenadeCooldowns, Boolean(infinite));
     local.spawnProtectionTimer = 0;
 
     this._syncCamera(true);
@@ -2649,13 +2723,19 @@ export class Game {
     if (!cfg) return;
     if (cfg.id === 'mgl' && (!this._allowsChaosWeapon('grenade_launcher') ||
       (this.isHost && this.players.get(shooterId)?.weaponId !== 'grenade_launcher'))) return;
-    if (cfg.id === 'molotov') {
+    if (cfg.id !== 'mgl') {
       const shooter = this.players.get(shooterId);
       if (!shooter?.alive) return;
       if (this.isHost) {
         const now = this._gameTimeMs;
-        if (now < (shooter.nextMolotovAt ?? 0)) return;
-        shooter.nextMolotovAt = now + cfg.cooldown * 1000;
+        if (this._chaosEffects.infiniteAmmo) {
+          const last = shooter.lastUtilityThrowAt.get(cfg.id) ?? -Infinity;
+          if (now - last < INFINITE_THROW_INTERVAL * 900) return;
+          shooter.lastUtilityThrowAt.set(cfg.id, now);
+        } else if (cfg.id === 'molotov') {
+          if (now < (shooter.nextMolotovAt ?? 0)) return;
+          shooter.nextMolotovAt = now + cfg.cooldown * 1000;
+        }
       }
       shooter.spawnProtectionTimer = 0;
     }
@@ -3290,6 +3370,7 @@ export class Game {
       this.world.spawnRocket({
         id: rocketId,
         shooterId: local.id,
+        ownerDeaths: local.deaths,
         weaponId: cfg.id,
         origin: rocketOrigin,
         direction: rocketDir,
