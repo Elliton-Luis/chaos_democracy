@@ -1335,6 +1335,21 @@ export class UI {
     this.el.hudRuleTimer.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   }
 
+  setRuleRequestCooldown(remainingMs) {
+    if (!this.el.btnPauseRuleVote) return;
+    const secs = Math.max(0, Math.ceil(remainingMs / 1000));
+    if (this._lastRuleReqCooldownSecs === secs) return;
+    this._lastRuleReqCooldownSecs = secs;
+    if (secs > 0) {
+      const label = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+      this.el.btnPauseRuleVote.textContent = `Pedir Nova Regra (${label})`;
+      this.el.btnPauseRuleVote.disabled = true;
+    } else {
+      this.el.btnPauseRuleVote.textContent = 'Chamar Votação de Regras (T)';
+      this.el.btnPauseRuleVote.disabled = false;
+    }
+  }
+
   setPaused(paused) {
     this.el.pauseOverlay.classList.toggle('hidden', !paused);
     if (!paused) {

@@ -14,7 +14,7 @@ import { UI } from './ui.js';
 import { PeerNetwork } from './network/peer.js';
 import { MSG, createShotMessage, createStateMessage } from './network/protocol.js';
 import { StateInterpolator, SyncScheduler } from './network/sync.js';
-import { getChaosEffects, RuleVoteRound } from './rule_vote.js';
+import { getChaosEffects, PLAYER_RULE_REQUEST_COOLDOWN_MS, RuleVoteRound } from './rule_vote.js';
 
 const INFINITE_THROW_INTERVAL = 0.35;
 
@@ -120,6 +120,8 @@ export class Game {
     this._ruleVoteState = null;
     this._ruleVoteDeadline = 0;
     this._ruleVoteTimeout = null;
+    this._ruleRequestCooldowns = new Map();
+    this._localRuleRequestReadyAt = 0;
     this._chaosEffects = {};
     this._chaosPhysics = PLAYER;
     this._swapCooldowns = new Map();
@@ -523,6 +525,7 @@ export class Game {
     this._firePatches.clear();
     this.mapData = nextMap;
     this.world = new World(this.scene, this.mapData);
+    this.world.setHurricane(Boolean(this._chaosEffects?.hurricane));
   }
 
   _startTestRange({ name, skinId, appearance, weaponId, mode = 'democracy' }) {
@@ -1128,6 +1131,8 @@ export class Game {
     this._ruleVoteOpen = false;
     this._ruleVoteState = null;
     this._ruleVoteDeadline = 0;
+    this._ruleRequestCooldowns.clear();
+    this._localRuleRequestReadyAt = 0;
     this._pendingWeaponChoice = null;
     this._applyChaosEffects([]);
     this.input.setRuleVoteOpen(false);
@@ -1139,9 +1144,42 @@ export class Game {
   }
 
   _requestRuleVote() {
-    if (!this.inMatch || this._ruleVoteOpen || this._roomMode !== 'democracy') return;
-    if (this.isHost) this._hostStartRuleVote();
-    else this.net.broadcastEvent({ type: MSG.RULE_VOTE_REQUEST });
+    if (!this.inMatch || this._ruleVoteOpen || this._roomMode !== 'democracy' || !this.localPlayer) return;
+    const now = performance.now();
+    const remainingMs = this._localRuleRequestReadyAt - now;
+    if (remainingMs > 0) {
+      const secs = Math.ceil(remainingMs / 1000);
+      const label = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+      this.ui.setNetworkStatus(`Aguarde ${label} para pedir uma nova regra`);
+      this.ui.setRuleRequestCooldown(remainingMs);
+      this.audio.playEmptyClick();
+      return;
+    }
+
+    if (this.isHost) {
+      this._hostRequestRuleVote(this.localPlayer.id, now);
+    } else {
+      this._localRuleRequestReadyAt = now + PLAYER_RULE_REQUEST_COOLDOWN_MS;
+      this.ui.setRuleRequestCooldown(PLAYER_RULE_REQUEST_COOLDOWN_MS);
+      this.net.broadcastEvent({ type: MSG.RULE_VOTE_REQUEST });
+    }
+  }
+
+  _hostRequestRuleVote(requesterId, now = performance.now()) {
+    if (!this.inMatch || !this.isHost || this._roomMode !== 'democracy') return false;
+    if (!this._ruleVoters().has(requesterId)) return false;
+    const readyAt = this._ruleRequestCooldowns.get(requesterId) || 0;
+    if (now < readyAt) return false;
+    if (!this._ruleRound.start(now)) return false;
+
+    this._ruleRequestCooldowns.set(requesterId, now + PLAYER_RULE_REQUEST_COOLDOWN_MS);
+    if (requesterId === this.localPlayer?.id) {
+      this._localRuleRequestReadyAt = now + PLAYER_RULE_REQUEST_COOLDOWN_MS;
+      this.ui.setRuleRequestCooldown(PLAYER_RULE_REQUEST_COOLDOWN_MS);
+    }
+    this._publishRuleVoteState(now);
+    this._scheduleRuleVoteDeadline();
+    return true;
   }
 
   _castRuleVote(slot) {
@@ -1234,6 +1272,7 @@ export class Game {
     };
     this.world.setChaosIce(Boolean(effects.ice));
     this.world.setChaosBlackout(Boolean(effects.blackout));
+    this.world.setHurricane(Boolean(effects.hurricane));
     if (previous.infiniteAmmo !== effects.infiniteAmmo) {
       this.weapon.setInfiniteAmmo(Boolean(effects.infiniteAmmo));
       if (this.localPlayer && !this.weapon.config.melee) this.ui.updateWeapon(this.weapon.hudAmmo, this.weapon.reloading, 0, this.weapon.hudReserve);
@@ -1285,6 +1324,7 @@ export class Game {
 
   _stepRuleVote(now) {
     if (this._roomMode !== 'democracy') return;
+    this.ui.setRuleRequestCooldown(Math.max(0, this._localRuleRequestReadyAt - now));
     if (this.isHost) {
       if (this._ruleRound.open && now >= this._ruleRound.deadline) this._hostUpdateRuleVote(now);
       if (!this._ruleRound.open && this._ruleRound.nextVoteAt > 0 && now >= this._ruleRound.nextVoteAt) this._hostStartRuleVote(now);
@@ -1651,7 +1691,7 @@ export class Game {
       }
 
       case MSG.RULE_VOTE_REQUEST: {
-        if (this.isHost && this.inMatch && this._ruleVoters().has(peerId)) this._hostStartRuleVote();
+        if (this.isHost && this.inMatch) this._hostRequestRuleVote(peerId);
         break;
       }
 
@@ -1865,6 +1905,15 @@ export class Game {
     if (rocket.damage <= 0 || weaponCfg?.windImpulse) return;
 
     const attackerId = detonatedById || rocket.shooterId;
+    if (weaponCfg?.utilityImpact === 'pellet') {
+      const victim = this.players.get(directHitPlayerId);
+      if (victim) {
+        const isHead = Boolean(weaponCfg.isThrowingKnife && point.y >= victim.y + (victim.crouching ? 0.95 : 1.45));
+        const damage = isHead ? computeWeaponDamage(weaponCfg, true) : rocket.damage;
+        this._hostProcessHit(attackerId, victim.id, damage, isHead, false, rocket.weaponId);
+      }
+      return;
+    }
     const radius = rocket.splashRadius || 4.5;
 
     for (const victim of this.players.values()) {
@@ -1920,6 +1969,16 @@ export class Game {
 
   _resolveUtilityImpact(event, cfg, rocket, directHitPlayerId, detonatedById) {
     const point = event.point;
+    if (cfg.utilityImpact === 'heal') {
+      const shooter = this.players.get(rocket.shooterId);
+      if (shooter?.alive && shooter.deaths === rocket.ownerDeaths && !detonatedById &&
+          Math.hypot(shooter.x - point.x, shooter.y + 0.5 - point.y, shooter.z - point.z) <= rocket.splashRadius &&
+          hasLineOfSight(shooter.x, shooter.y + 0.5, shooter.z,
+            point.x - rocket.dx * 0.14, point.y - rocket.dy * 0.14, point.z - rocket.dz * 0.14, this.world.getColliders())) {
+        this._hostHeal(shooter, cfg.healAmount);
+      }
+      return;
+    }
     if (cfg.utilityImpact === 'blink') {
       const shooter = this.players.get(rocket.shooterId);
       if (!shooter?.alive || shooter.deaths !== rocket.ownerDeaths || detonatedById) return;
@@ -1927,6 +1986,7 @@ export class Game {
       if (landing) event.warp = { playerId: shooter.id, from: { x: shooter.x, y: shooter.y + 0.8, z: shooter.z }, landing };
       return;
     }
+    if (cfg.utilityImpact !== 'glue' && cfg.utilityImpact !== 'pull') return;
 
     const colliders = this.world.getColliders();
     const source = { x: point.x - rocket.dx * 0.14, y: point.y - rocket.dy * 0.14, z: point.z - rocket.dz * 0.14 };
@@ -1962,6 +2022,23 @@ export class Game {
     const dist = local
       ? Math.hypot(local.x - msg.point.x, local.y - msg.point.y, local.z - msg.point.z)
       : 0;
+    if (weaponCfg.utilityImpact === 'pellet') {
+      this.world.addImpactSparks(msg.point, null, weaponCfg.tracerColor, 6);
+      return;
+    }
+    if (weaponCfg.utilityImpact === 'smoke') {
+      for (let i = 0; i < 7; i++) {
+        const angle = i * Math.PI / 3;
+        const offset = i === 6 ? 0 : radius * 0.45;
+        this.world.addSmokePuff({ x: msg.point.x + Math.cos(angle) * offset, y: msg.point.y + 0.9,
+          z: msg.point.z + Math.sin(angle) * offset }, {
+          color: weaponCfg.tracerColor, startScale: radius, endScale: radius * 1.6,
+          duration: weaponCfg.smokeDuration, maxOpacity: 0.95, vy: 0.35,
+        });
+      }
+      this.audio.playWindBurst(dist < 22, true);
+      return;
+    }
     if (weaponCfg.windImpulse || weaponCfg.utilityImpact) {
       this.world.addWindBurst(msg.point, radius, weaponCfg.tracerColor);
       this.audio.playWindBurst(dist < 22, true);
@@ -1977,6 +2054,7 @@ export class Game {
         const target = this.players.get(playerId);
         if (!target?.alive) continue;
         target.gluedUntil = this._gameTimeMs + weaponCfg.glueDuration * 1000;
+        target.glueSpeedMult = weaponCfg.glueSpeedMult;
         target.setGlueVisual(true);
         if (target === local || target.isDummy) {
           target.vx *= weaponCfg.glueSpeedMult;
@@ -1989,7 +2067,7 @@ export class Game {
         for (const playerId of msg.pulled || []) {
           const target = this.players.get(playerId);
           if (!target?.alive || (target !== local && !target.isDummy)) continue;
-          target.gravityPull = { center: msg.pullCenter, until: this._gameTimeMs + weaponCfg.pullDuration * 1000 };
+          target.gravityPull = { center: msg.pullCenter, until: this._gameTimeMs + weaponCfg.pullDuration * 1000, cfg: weaponCfg };
         }
       }
       if (msg.warp) this._applyBlinkWarp(msg.id, msg.warp, weaponCfg.tracerColor);
@@ -2031,12 +2109,11 @@ export class Game {
 
   _stepGravityPull(player, dt) {
     if (!player.gravityPull) return;
-    const { center, until } = player.gravityPull;
+    const { center, until, cfg } = player.gravityPull;
     if (until <= this._gameTimeMs) {
       player.gravityPull = null;
       return;
     }
-    const cfg = WEAPONS.gravity_launcher;
     const y = player.y + 0.9;
     const dx = center.x - player.x;
     const dy = center.y - y;
@@ -2128,6 +2205,7 @@ export class Game {
     }
 
     damage *= this._chaosEffects.damage ?? 1;
+    if (attackerId !== victimId && victim.guard?.until > this._gameTimeMs) damage *= victim.guard.damageMult;
     const prevHealth = victim.health;
     victim.health = Math.max(0, victim.health - damage);
     victim.healthRegenTimer = PLAYER.HEALTH_REGEN_DELAY;
@@ -2480,6 +2558,7 @@ export class Game {
         }
       }
 
+      this.audio.updateHurricane(this.inMatch ? this.world.hurricane : null, this.camera.position, frameDt);
       this.renderer.render(this.scene, this.camera);
 
       // Diagnóstico F3 atualizado a cada 250ms (sem impacto no frame)
@@ -2572,6 +2651,7 @@ export class Game {
     if (!local || this._ruleVoteOpen) return;
     this._gameTimeMs += dt * 1000;
     const surfaceOpts = {
+      applyWind: this.world.hurricane ? this.world.applyPlayerWind : null,
       friction: Math.min(this.mapData.groundFriction ?? 1, this._chaosEffects.friction ?? 1),
       arenaHalfSize: this.mapData.size / 2,
       stickyWalls: this._chaosEffects.stickyWalls,
@@ -2615,7 +2695,7 @@ export class Game {
         moveInput.moveZ *= -1;
       }
       moveInput.speedMult = this.weapon.config.moveSpeedMult ?? 1;
-      if (localGlued) moveInput.speedMult *= WEAPONS.glue_launcher.glueSpeedMult;
+      if (localGlued) moveInput.speedMult *= local.glueSpeedMult;
       this._stepGravityPull(local, dt);
 
       // Assim que o jogador anda pela primeira vez após nascer, a proteção cai para 2s (e quebra com 1 dano)
@@ -2726,7 +2806,7 @@ export class Game {
       for (const player of this.players.values()) {
         if (player.isDummy && player.alive) {
           this._stepGravityPull(player, dt);
-          if (!player.grounded || Math.hypot(player.vx, player.vz) > 0.01) {
+          if (this.world.hurricane || !player.grounded || Math.hypot(player.vx, player.vz) > 0.01) {
             stepPlayerPhysics(player, { moveX: 0, moveZ: 0 }, this.world.getColliders(), dt, this._chaosPhysics, this.world.getRamps(), surfaceOpts);
           }
         }
@@ -3232,23 +3312,24 @@ export class Game {
       const fwdZ = -Math.cos(local.yaw);
       local.vx = fwdX * skill.dashSpeed;
       local.vz = fwdZ * skill.dashSpeed;
-      if (skill.type === 'pierce_lunge' && local.grounded) {
-        local.vy = 3.2;
-        local.grounded = false;
-      }
+    }
+    if (isSkill && local.grounded && (skill.liftSpeed || skill.type === 'pierce_lunge')) {
+      local.vy = skill.liftSpeed ?? 3.2;
+      local.grounded = false;
     }
 
     // Efeitos visuais da Skill
     if (isSkill) {
       this._spawnMeleeSkillVfx(local, cfg, origin, _shotDir);
     }
+    const utilityOnly = isSkill && skill.damage === 0;
 
     // Detecção de alvos atingidos (cone frontal ou 360° em área)
     const isAoE = isSkill && (skill.type === 'ground_slam' || skill.type === 'reap_spin');
     const maxRange = isSkill ? (skill.radius || skill.range || cfg.range) : cfg.range;
     const hits = [];
 
-    for (const target of this.players.values()) {
+    for (const target of (utilityOnly ? [] : this.players.values())) {
       if (target.isLocal || !target.alive) continue;
 
       const dx = target.x - local.x;
@@ -3256,6 +3337,8 @@ export class Game {
       const dz = target.z - local.z;
       const dist = Math.hypot(dx, dy, dz);
       if (dist > maxRange + 0.35) continue;
+      if (cfg.category && !hasLineOfSight(local.x, local.y + 0.85, local.z,
+        target.x, target.y + 0.85, target.z, this.world.getColliders())) continue;
 
       if (!isAoE) {
         // Verifica se está dentro do cone frontal da câmera
@@ -3286,7 +3369,7 @@ export class Game {
 
     // Detecção de corte ou amasso em paredes / obstáculos / chão
     let wallImpact = null;
-    const markType = cfg.id === 'sledgehammer' ? 'dent' : cfg.id === 'spear' ? 'pierce' : 'slash';
+    const markType = cfg.meleeMark ?? (cfg.id === 'sledgehammer' ? 'dent' : cfg.id === 'spear' ? 'pierce' : 'slash');
     if (isSkill && skill.type === 'ground_slam') {
       wallImpact = {
         point: { x: local.x, y: local.y + 0.02, z: local.z },
@@ -3294,7 +3377,7 @@ export class Game {
         markType: 'dent',
       };
       this.world.addMeleeMark(wallImpact.point, wallImpact.normal, 'dent');
-    } else if (hits.length === 0) {
+    } else if (!utilityOnly && hits.length === 0) {
       const wallRay = new THREE.Raycaster(origin, _shotDir, 0.05, maxRange);
       const wallHits = wallRay.intersectObjects(this.world.getSolidMeshes(), false);
       if (wallHits.length > 0 && wallHits[0].face) {
@@ -3339,7 +3422,9 @@ export class Game {
     const skill = cfg.skill;
     if (!skill) return;
 
-    if (skill.type === 'ground_slam') {
+    if (skill.type === 'guard' || skill.type === 'recover' || skill.type === 'mobility') {
+      this.world.addWindBurst({ x: attacker.x, y: attacker.y + 0.8, z: attacker.z }, 1.25, skill.color);
+    } else if (skill.type === 'ground_slam') {
       // Onda de choque da Marreta: fumaça suave + faíscas em anel no chão
       const center = { x: attacker.x, y: attacker.y + 0.15, z: attacker.z };
       for (let i = 0; i < 8; i++) {
@@ -3361,10 +3446,11 @@ export class Game {
       this.world.addImpactSparks(center, { x: 0, y: 1, z: 0 }, skill.color, 18);
     } else if (skill.type === 'reap_spin') {
       // Anel roxo da Ceifa Sombria da Foice
+      const radius = skill.radius ?? 2.2;
       for (let i = 0; i < 6; i++) {
         const ang = (i / 6) * Math.PI * 2;
-        const p1 = { x: attacker.x + Math.cos(ang) * 2.2, y: attacker.y + 1.1, z: attacker.z + Math.sin(ang) * 2.2 };
-        const p2 = { x: attacker.x + Math.cos(ang + 1.0) * 2.2, y: attacker.y + 1.1, z: attacker.z + Math.sin(ang + 1.0) * 2.2 };
+        const p1 = { x: attacker.x + Math.cos(ang) * radius, y: attacker.y + 1.1, z: attacker.z + Math.sin(ang) * radius };
+        const p2 = { x: attacker.x + Math.cos(ang + 1.0) * radius, y: attacker.y + 1.1, z: attacker.z + Math.sin(ang + 1.0) * radius };
         this.world.addTracer(p1, p2, skill.color, 0.14, 60);
       }
     } else {
@@ -3413,16 +3499,30 @@ export class Game {
     if (!attacker || !attacker.alive) return;
     const skill = cfg.skill;
 
+    if (isSkill && cfg.category) {
+      if (this._gameTimeMs < (attacker.oddSkillReady.get(cfg.id) ?? 0)) return;
+      attacker.oddSkillReady.set(cfg.id, this._gameTimeMs + skill.cooldown * 1000);
+      if (skill.guardDuration) attacker.guard = { until: this._gameTimeMs + skill.guardDuration * 1000, damageMult: skill.guardDamageMult };
+      if (skill.healAmount) this._hostHeal(attacker, skill.healAmount);
+      if (!skill.damage) return;
+    }
+    const maxRange = isSkill ? (skill.radius || skill.range || cfg.range) : cfg.range;
+    const seen = new Set();
     let totalHeal = 0;
     for (const h of hits) {
       const victim = this.players.get(h.victimId);
       if (!victim || !victim.alive || victim.id === attackerId) continue;
+      if (cfg.category) {
+        if (seen.has(victim.id) || Math.hypot(attacker.x - victim.x, attacker.y - victim.y, attacker.z - victim.z) > maxRange + 0.75 ||
+          !hasLineOfSight(attacker.x, attacker.y + 0.85, attacker.z, victim.x, victim.y + 0.85, victim.z, this.world.getColliders())) continue;
+        seen.add(victim.id);
+      }
 
       let dmg = isSkill ? skill.damage : cfg.damage;
       let isSpecial = Boolean(h.isHead);
 
       // Qualquer arma branca na cabeça é HITKILL!
-      if (h.isHead) {
+      if (h.isHead && cfg.lethalMeleeHeadshot !== false) {
         dmg = Math.max(dmg, PLAYER.MAX_HEALTH);
         isSpecial = true;
       }
@@ -3437,11 +3537,14 @@ export class Game {
         isSpecial = true;
       }
 
+      const healthBefore = victim.health;
       this._hostProcessHit(attackerId, victim.id, dmg, isSpecial, false, cfg.id);
 
       // Foice: Roubo de vida (Lifesteal)
       const healAmount = isSkill ? (skill.lifesteal || 0) : (cfg.lifesteal || 0);
-      if (healAmount > 0) totalHeal += healAmount;
+      if (healAmount > 0 && (!cfg.category || victim.health < healthBefore)) {
+        totalHeal = cfg.category ? healAmount : totalHeal + healAmount;
+      }
     }
 
     if (totalHeal > 0 && attacker.alive) {

@@ -3,12 +3,18 @@ import { WEAPON_CATEGORIES } from './config.js';
 // Regras de caos e votação autoritativa. O relógio é passado pelo jogo.
 export const RULE_VOTE_DURATION_MS = 20_000;
 export const RULE_VOTE_INTERVAL_MS = 180_000;
+export const PLAYER_RULE_REQUEST_COOLDOWN_MS = 180_000; // 3 minutos individualmente por jogador para pedir nova regra
 export const ACCUMULATE_RULE = 'accumulate';
 export const ACCUMULATE_RULE_CHANCE = 0.1; // 10% de chance de aparecer na votação
 export const REMOVE_RULE = 'remove_rule';
 export const BAN_WEAPON = 'ban_weapon';
 
 export const CHAOS_RULES = {
+  hurricane: {
+    icon: '🌪️', accent: '#7dd3fc', tag: 'FÍSICA', name: 'Furacão na Arena',
+    description: 'O vento puxa e levanta jogadores e desvia granadas e projéteis até a próxima regra, mesmo se acumular.',
+    effects: { hurricane: true }, expiresOnNextRule: true,
+  },
   // ---- Novas Regras Criativas de Caos ----
   big_head: {
     icon: '🎈',
@@ -252,7 +258,9 @@ export class RuleVoteRound {
       }
     } else if (winner === ACCUMULATE_RULE) {
       this.accumulating = true;
+      this.activeRules = this.activeRules.filter((id) => !CHAOS_RULES[id].expiresOnNextRule);
     } else if (winner && CHAOS_RULES[winner]?.effects && this.accumulating) {
+      this.activeRules = this.activeRules.filter((id) => !CHAOS_RULES[id].expiresOnNextRule || id === winner);
       // Restrições de arma são mutuamente exclusivas; a última vencedora entra no lugar da anterior.
       if (CHAOS_RULES[winner].effects?.forcedWeapon) {
         this.activeRules = this.activeRules.filter((id) => !CHAOS_RULES[id].effects?.forcedWeapon);
