@@ -152,9 +152,13 @@ export const CHAOS_RULES = {
   },
 };
 
-export function getChaosEffects(activeRules) {
-  return Object.assign({}, ...activeRules.map((id) => CHAOS_RULES[id]?.effects));
+export function getChaosEffects(activeRules, { unrestrictedWeapons = false } = {}) {
+  const effects = Object.assign({}, ...activeRules.map((id) => CHAOS_RULES[id]?.effects));
+  if (unrestrictedWeapons) delete effects.forcedWeapon;
+  return effects;
 }
+
+export const TEST_RULE_IDS = Object.keys(CHAOS_RULES).filter((id) => CHAOS_RULES[id].effects);
 
 function shuffled(items, random) {
   const result = [...items];

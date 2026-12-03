@@ -5,7 +5,7 @@ import { PLAYER, WEAPONS, WEAPON_CATEGORIES, WEAPON_LIST } from '../src/config.j
 import { ODD_WEAPONS } from '../src/odd_weapons.js';
 import { ODD_WEAPON_ART } from '../src/odd_weapon_art.js';
 import { Weapon } from '../src/weapon.js';
-import { ACCUMULATE_RULE, CHOOSE_RULE, MYSTERY_RULE, RuleVoteRound, getChaosEffects } from '../src/rule_vote.js';
+import { ACCUMULATE_RULE, CHOOSE_RULE, MYSTERY_RULE, RuleVoteRound, TEST_RULE_IDS, getChaosEffects } from '../src/rule_vote.js';
 import { stepPlayerPhysics } from '../src/physics.js';
 import { World } from '../src/world.js';
 import { applyHurricaneWind } from '../src/hurricane.js';
@@ -158,6 +158,15 @@ test('o intervalo configurado de Caos vale para a primeira regra e as seguintes'
   assert.equal(round.stepAutomatic(15_500, 15), true);
   assert.equal(round.stepAutomatic(30_499, 15), false);
   assert.equal(round.stepAutomatic(30_500, 15), true);
+});
+
+test('o estande aceita todos os efeitos e mantém o arsenal livre', () => {
+  assert.ok(!TEST_RULE_IDS.includes(CHOOSE_RULE));
+  const full = getChaosEffects(TEST_RULE_IDS, { unrestrictedWeapons: true });
+  assert.ok(full.hunter && full.hurricane && full.infiniteAmmo);
+  assert.equal(full.forcedWeapon, undefined);
+  assert.deepEqual(getChaosEffects([], { unrestrictedWeapons: true }), {});
+  assert.equal(getChaosEffects(['knives_only']).forcedWeapon, 'knife');
 });
 
 test('??? revela uma regra aplicável sem sortear Companhia ou uma arma banida', () => {

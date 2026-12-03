@@ -16,7 +16,7 @@ import { UI } from './ui.js';
 import { PeerNetwork } from './network/peer.js';
 import { MSG, createShotMessage, createStateMessage } from './network/protocol.js';
 import { StateInterpolator, SyncScheduler } from './network/sync.js';
-import { DEFAULT_CHAOS_INTERVAL_SECONDS, getChaosEffects, normalizeChaosIntervalSeconds, PLAYER_RULE_REQUEST_COOLDOWN_MS, RuleVoteRound } from './rule_vote.js';
+import { CHAOS_RULES, DEFAULT_CHAOS_INTERVAL_SECONDS, getChaosEffects, normalizeChaosIntervalSeconds, PLAYER_RULE_REQUEST_COOLDOWN_MS, RuleVoteRound, TEST_RULE_IDS } from './rule_vote.js';
 
 const INFINITE_THROW_INTERVAL = 0.35;
 
@@ -322,6 +322,7 @@ export class Game {
       },
       onRequestRuleVote: () => this._requestRuleVote(),
       onCastRuleVote: (slot) => this._castRuleVote(slot),
+      onChangeTestRules: (action, rule) => this._changeTestRules(action, rule),
       onSelectArsenalWeapon: (cat, weaponId) => {
         this._requestWeaponSwitch(cat, weaponId);
       },
@@ -546,13 +547,12 @@ export class Game {
     this.world.setHunter(Boolean(this._chaosEffects?.hunter), this.players);
   }
 
-  _startTestRange({ name, skinId, appearance, weaponId, mode = 'democracy', chaosIntervalSeconds }) {
+  _startTestRange({ name, skinId, appearance, weaponId }) {
     this._setCustomizePreview(false);
     this.net.disconnect();
     this.isHost = true;
     this._isTestMode = true;
-    this._roomMode = mode;
-    this._chaosIntervalSeconds = normalizeChaosIntervalSeconds(chaosIntervalSeconds);
+    this._roomMode = 'normal';
     this._loadMap('shooting_range');
     this._enterMatch({
       localId: 'local-tester',
@@ -565,7 +565,8 @@ export class Game {
     });
     this.localPlayer.spawnProtectionTimer = 0;
     this.ui.setSpawnProtection(false);
-    this.ui.setNetworkStatus('Estande de Tiro Offline · Dummies: 12m, 24m e 36m');
+    this.ui.setTestRules([]);
+    this.ui.setNetworkStatus('Estande livre · [T] Regras · [M] Arsenal');
 
     // Spawna os dummies de teste definidos pelo mapa
     for (const d of this.mapData.dummies || []) {
@@ -582,7 +583,6 @@ export class Game {
       dummy.spawnProtectionTimer = 0;
       dummy.syncVisuals();
     }
-    this._hostStartRuleVote();
   }
 
   async _createRoom({ name, skinId, appearance, weaponId, mode, matchMinutes, chaosIntervalSeconds }) {
@@ -821,7 +821,7 @@ export class Game {
     this._syncCamera(true);
 
     this.ui.setMenuBusy(false, '');
-    this.ui.showGame(roomCode, chosenWeapon, this._roomMode);
+    this.ui.showGame(roomCode, chosenWeapon, this._roomMode, this._isTestMode);
     this.ui.updateLoadoutDisplay(this.loadout, this.activeLoadoutSlot);
     this._updateWeaponSwitchHud();
     this.ui.updateHealth(local.health, PLAYER.MAX_HEALTH);
@@ -1081,7 +1081,7 @@ export class Game {
 
   _canSwitchLocalWeapon(changeLoadout = true) {
     return this.inMatch && this.localPlayer?.alive && !this._ruleVoteOpen && !this._chaosEffects.forcedWeapon &&
-      !this._pendingWeaponChoice && (!changeLoadout || this._gameTimeMs >= this.localPlayer.weaponSwitchReadyAt);
+      !this._pendingWeaponChoice && (this._isTestMode || !changeLoadout || this._gameTimeMs >= this.localPlayer.weaponSwitchReadyAt);
   }
 
   _requestWeaponSwitch(category, weaponId) {
@@ -1103,8 +1103,8 @@ export class Game {
     const category = Object.keys(WEAPON_CATEGORIES).find((key) => WEAPON_CATEGORIES[key].includes(weaponId));
     const changeLoadout = category && player.loadout[category] !== weaponId;
     const allowed = player.alive && category && !this._chaosEffects.forcedWeapon && this._allowsChaosWeapon(weaponId) &&
-      weaponId !== player.weaponId && (!changeLoadout || this._gameTimeMs >= player.weaponSwitchReadyAt);
-    if (allowed && changeLoadout) {
+      weaponId !== player.weaponId && (this._isTestMode || !changeLoadout || this._gameTimeMs >= player.weaponSwitchReadyAt);
+    if (allowed && changeLoadout && !this._isTestMode) {
       player.weaponSwitchReadyAt = this._gameTimeMs + PLAYER.WEAPON_SWITCH_COOLDOWN_MS;
     }
     const event = {
@@ -1245,6 +1245,13 @@ export class Game {
   }
 
   _requestRuleVote() {
+    if (this.inMatch && this._isTestMode) {
+      this._setArsenalOpen(false);
+      this.ui.setPaused(true);
+      this.ui.openRulesCatalog();
+      if (document.pointerLockElement) document.exitPointerLock();
+      return;
+    }
     if (!this.inMatch || this._ruleVoteOpen || this._roomMode !== 'democracy' || !this.localPlayer) return;
     const now = performance.now();
     const remainingMs = this._localRuleRequestReadyAt - now;
@@ -1264,6 +1271,26 @@ export class Game {
       this.ui.setRuleRequestCooldown(PLAYER_RULE_REQUEST_COOLDOWN_MS);
       this.net.broadcastEvent({ type: MSG.RULE_VOTE_REQUEST });
     }
+  }
+
+  _changeTestRules(action, ruleId) {
+    if (!this.inMatch || !this._isTestMode) return;
+    const active = new Set(this._ruleRound.activeRules);
+    if (action === 'all') TEST_RULE_IDS.forEach((id) => active.add(id));
+    else if (action === 'none') active.clear();
+    else if (action === 'toggle' && TEST_RULE_IDS.includes(ruleId)) {
+      if (!active.delete(ruleId)) {
+        active.add(ruleId);
+        const suggested = CHAOS_RULES[ruleId].effects.forcedWeapon;
+        const category = suggested && Object.keys(WEAPON_CATEGORIES).find((key) => WEAPON_CATEGORIES[key].includes(suggested));
+        if (category && this.localPlayer?.alive && suggested !== this.weapon.config.id) {
+          this._hostSwitchWeapon(this.localPlayer.id, suggested, null);
+        }
+      }
+    } else return;
+    this._ruleRound.activeRules = [...active];
+    this._applyChaosEffects(this._ruleRound.activeRules);
+    this.ui.setTestRules(this._ruleRound.activeRules);
   }
 
   _hostRequestRuleVote(requesterId, now = performance.now()) {
@@ -1352,7 +1379,7 @@ export class Game {
 
   _applyChaosEffects(activeRules, bannedWeapons = []) {
     const previous = this._chaosEffects;
-    const effects = getChaosEffects(activeRules);
+    const effects = getChaosEffects(activeRules, { unrestrictedWeapons: this._isTestMode });
     this._chaosEffects = effects;
     this.ui.updateGrenadeCooldowns(this._grenadeCooldowns, Boolean(effects.infiniteAmmo));
     const bansChanged = this._bannedWeapons.size !== bannedWeapons.length || bannedWeapons.some((id) => !this._bannedWeapons.has(id));
@@ -2712,7 +2739,8 @@ export class Game {
 
       const wasVoting = this._ruleVoteOpen;
       if (this.inMatch && !this._matchEnded) this._stepRuleVote(now);
-      if (this.inMatch && !this._ruleVoteOpen && !wasVoting && !this._matchEnded) {
+      if (this.inMatch && !this._ruleVoteOpen && !wasVoting && !this._matchEnded &&
+          !(this._isTestMode && this.ui.isRulesCatalogOpen())) {
         if (!this._isTestMode && this._matchRemainingSec > 0) {
           this._matchRemainingSec = Math.max(0, this._matchRemainingSec - frameDt);
           this.ui.updateMatchTimer(this._matchRemainingSec, true);

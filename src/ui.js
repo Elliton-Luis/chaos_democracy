@@ -27,6 +27,8 @@ export class UI {
       rulesCatalogCount: document.getElementById('rules-catalog-count'),
       rulesCatalogTabs: document.getElementById('rules-catalog-tabs'),
       rulesCatalogGrid: document.getElementById('rules-catalog-grid'),
+      rulesCatalogSubtitle: document.getElementById('rules-catalog-subtitle'),
+      testRuleActions: document.getElementById('test-rule-actions'),
       btnCloseRulesCatalog: document.getElementById('btn-close-rules-catalog'),
       menuStatus: document.getElementById('menu-status'),
 
@@ -349,19 +351,33 @@ export class UI {
 
   _renderRulesCatalog() {
     if (!this.el.rulesCatalogGrid) return;
-    const entries = Object.entries(CHAOS_RULES);
+    const testRules = this._testRules;
+    const entries = Object.entries(CHAOS_RULES).filter(([, rule]) => !testRules || rule.effects);
     if (this.el.rulesCatalogCount) {
-      this.el.rulesCatalogCount.textContent = `${entries.length} REGRAS`;
+      this.el.rulesCatalogCount.textContent = testRules ? `${testRules.size}/${entries.length} ATIVAS` : `${entries.length} REGRAS`;
     }
+    this.el.testRuleActions.classList.toggle('hidden', !testRules);
+    this.el.rulesCatalogSubtitle.textContent = testRules
+      ? 'Clique nas regras para ligar ou desligar. O arsenal fica livre durante o teste.'
+      : 'Conheça todas as regras que podem entrar na votação do modo Democracia';
     const filter = this._rulesCatalogFilter || 'ALL';
     const filtered = entries.filter(([, r]) => {
       if (filter === 'ALL') return true;
       return (r.tag || '').startsWith(filter);
     });
 
-    this.el.rulesCatalogGrid.replaceChildren(...filtered.map(([, rule]) => {
-      const card = document.createElement('div');
+    const scroll = this.el.rulesCatalogGrid.scrollTop;
+    this.el.rulesCatalogGrid.replaceChildren(...filtered.map(([id, rule]) => {
+      const card = document.createElement(testRules ? 'button' : 'div');
       card.className = `rule-vote-card rule-catalog-card${rule.special ? ' is-special' : ''}`;
+      if (testRules) {
+        const active = testRules.has(id);
+        card.type = 'button';
+        card.dataset.testRule = id;
+        card.classList.add('rule-catalog-toggle');
+        card.classList.toggle('selected', active);
+        card.setAttribute('aria-pressed', String(active));
+      }
       card.style.setProperty('--rule-accent', rule.accent || '#a855f7');
 
       const iconBox = document.createElement('div');
@@ -391,6 +407,21 @@ export class UI {
       card.append(iconBox, body);
       return card;
     }));
+    this.el.rulesCatalogGrid.scrollTop = scroll;
+  }
+
+  setTestRules(activeRules) {
+    this._testRules = activeRules ? new Set(activeRules) : null;
+    this._renderRulesCatalog();
+  }
+
+  openRulesCatalog() {
+    this._renderRulesCatalog();
+    this.el.rulesCatalogOverlay.classList.remove('hidden');
+  }
+
+  isRulesCatalogOpen() {
+    return !this.el.rulesCatalogOverlay.classList.contains('hidden');
   }
 
   _updateMenuAppearanceLabel() {
@@ -595,10 +626,7 @@ export class UI {
     });
 
     // Aba dedicada para ver Todas as Regras de Caos
-    const openRulesCatalog = () => {
-      this._renderRulesCatalog();
-      this.el.rulesCatalogOverlay?.classList.remove('hidden');
-    };
+    const openRulesCatalog = () => this.openRulesCatalog();
     this.el.btnOpenRulesCatalog?.addEventListener('click', openRulesCatalog);
     this.el.btnPauseRulesCatalog?.addEventListener('click', openRulesCatalog);
     this.el.btnCloseRulesCatalog?.addEventListener('click', () => {
@@ -608,6 +636,7 @@ export class UI {
       const tab = e.target.closest('[data-rule-filter]');
       if (!tab) return;
       this._rulesCatalogFilter = tab.dataset.ruleFilter;
+      this.el.rulesCatalogGrid.scrollTop = 0;
       for (const b of this.el.rulesCatalogTabs.querySelectorAll('.hub-tab')) {
         b.classList.toggle('active', b === tab);
       }
@@ -646,6 +675,7 @@ export class UI {
     onCastMapVote,
     onRequestRuleVote,
     onCastRuleVote,
+    onChangeTestRules,
   }) {
     this._onCustomizeToggle = onCustomizeToggle;
     this._onAppearanceChange = onAppearanceChange;
@@ -674,8 +704,6 @@ export class UI {
           skinId: this.selectedSkin,
           appearance: { ...this.selectedAppearance },
           weaponId: this.selectedWeapon,
-          mode: this.getRoomMode(),
-          chaosIntervalSeconds: this.getChaosIntervalSeconds(),
         });
       }
     });
@@ -726,6 +754,14 @@ export class UI {
     this.el.btnCloseArsenal?.addEventListener('click', () => onCloseArsenal && onCloseArsenal());
     this.el.btnPauseMapVote?.addEventListener('click', () => onOpenMapVote && onOpenMapVote());
     this.el.btnPauseRuleVote.addEventListener('click', () => onRequestRuleVote?.());
+    this.el.testRuleActions.addEventListener('click', (e) => {
+      const action = e.target.closest('[data-test-rule-action]')?.dataset.testRuleAction;
+      if (action) onChangeTestRules?.(action);
+    });
+    this.el.rulesCatalogGrid.addEventListener('click', (e) => {
+      const rule = e.target.closest('[data-test-rule]')?.dataset.testRule;
+      if (rule) onChangeTestRules?.('toggle', rule);
+    });
     this.el.ruleVoteGrid.addEventListener('click', (e) => {
       const card = e.target.closest('[data-rule-slot]');
       if (card) onCastRuleVote?.(Number(card.dataset.ruleSlot));
@@ -853,6 +889,8 @@ export class UI {
   }
 
   showMenu() {
+    this.setTestRules(null);
+    this.el.rulesCatalogOverlay.classList.add('hidden');
     this.el.menuScreen.classList.remove('hidden');
     this.el.lobbyOverlay?.classList.add('hidden');
     this.el.mapVoteOverlay?.classList.add('hidden');
@@ -864,11 +902,12 @@ export class UI {
     this._applyLowHealthVisuals(100, 100);
   }
 
-  showGame(roomCode, weaponConfig, mode = 'democracy') {
+  showGame(roomCode, weaponConfig, mode = 'democracy', testMode = false) {
     this._currentRoomCode = roomCode;
-    this.el.hudRoomCode.textContent = `${roomCode} · ${ROOM_MODES[mode].label}`;
+    this.el.hudRoomCode.textContent = `${roomCode} · ${testMode ? 'Modo livre' : ROOM_MODES[mode].label}`;
     this.el.pauseRoomCode.textContent = this.el.hudRoomCode.textContent;
-    this.el.btnPauseRuleVote.classList.toggle('hidden', mode !== 'democracy');
+    this.el.btnPauseRuleVote.classList.toggle('hidden', testMode || mode !== 'democracy');
+    this.el.btnPauseRulesCatalog.textContent = testMode ? '📜 Configurar Regras (T)' : '📜 Todas as Regras';
     this.setActiveWeapon(weaponConfig);
     this.el.menuScreen.classList.add('hidden');
     this.el.lobbyOverlay?.classList.add('hidden');

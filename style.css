@@ -1777,6 +1777,11 @@ input[type="range"] {
   transform: none;
 }
 
+.rule-catalog-toggle {
+  cursor: pointer;
+  text-align: left;
+}
+
 .map-picker-current {
   display: flex;
   flex-direction: column;
