@@ -2,7 +2,7 @@
 // Inclui cache de valores para evitar atualizações redundantes de DOM.
 
 import { COSMETICS, DEFAULT_APPEARANCE, MAPS, PLAYABLE_MAP_IDS, SKINS, WEAPONS, WEAPON_CATEGORIES } from './config.js';
-import { ACCUMULATE_RULE, CHAOS_RULES } from './rule_vote.js';
+import { ACCUMULATE_RULE, BAN_WEAPON, CHAOS_RULES, REMOVE_RULE } from './rule_vote.js';
 import { createCosmeticIconDataURL, createMapPreviewDataURL, createWeaponIconDataURL, createWeaponSpriteDataURL } from './textures.js';
 
 const PROFILE_KEY = 'arena97_profile_v1';
@@ -110,6 +110,7 @@ export class UI {
       mapVoteTimer: document.getElementById('map-vote-timer'),
       mapVoteStatus: document.getElementById('map-vote-status'),
       ruleVoteOverlay: document.getElementById('rule-vote-overlay'),
+      ruleVoteTitle: document.getElementById('rule-vote-title'),
       ruleVoteGrid: document.getElementById('rule-vote-grid'),
       ruleVoteTimer: document.getElementById('rule-vote-timer'),
       ruleVoteStatus: document.getElementById('rule-vote-status'),
@@ -693,6 +694,8 @@ export class UI {
       btn.className = 'hub-card' + (this._hubLoadout[cat] === id ? ' selected' : '');
       btn.dataset.hubWeapon = id;
       btn.dataset.hubCat = cat;
+      const banned = this._bannedWeapons?.has(id);
+      btn.disabled = Boolean(banned);
 
       const img = document.createElement('img');
       img.src = createWeaponIconDataURL(id);
@@ -704,7 +707,7 @@ export class UI {
 
       const descEl = document.createElement('span');
       descEl.className = 'hub-desc';
-      descEl.textContent = cfg.summary || '';
+      descEl.textContent = banned ? 'BANIDA NESTE MAPA' : cfg.summary || '';
 
       btn.append(img, nameEl, descEl);
       grid.appendChild(btn);
@@ -732,19 +735,19 @@ export class UI {
     this.renderHubWeapons();
   }
 
-  updateLoadoutWindow(remainingSec, unlimited = false) {
-    const openable = unlimited || remainingSec > 0.05;
-    if (this.el.hudLoadoutHint) {
-      this.el.hudLoadoutHint.classList.toggle('hidden', !openable);
-      if (openable) {
-        this.el.hudLoadoutHint.textContent = unlimited
-          ? '[M] Hub de Armas (Livre no Teste)'
-          : `[M] Trocar Loadout (${remainingSec.toFixed(1)}s)`;
-      }
-    }
-    if (this.el.hubTimer) {
-      this.el.hubTimer.textContent = unlimited ? 'LIVRE' : `${Math.max(0, remainingSec).toFixed(1)}s`;
-    }
+  setBannedWeapons(ids) {
+    this._bannedWeapons = ids;
+    this.renderHubWeapons();
+  }
+
+  updateWeaponSwitch(remainingMs, restricted) {
+    const seconds = Math.ceil(remainingMs / 1000);
+    const label = restricted ? 'Arma imposta pela votação' : seconds ? `Troca de arma em ${seconds}s` : '[M] Trocar arma';
+    if (this.el.hudLoadoutHint.textContent === label) return;
+    this.el.hudLoadoutHint.classList.remove('hidden');
+    this.el.hudLoadoutHint.textContent = label;
+    this.el.hubTimer.textContent = seconds ? `${seconds}s` : 'LIBERADO';
+    this.el.btnPauseArsenal.disabled = restricted || seconds > 0;
   }
 
   setChaosWeaponRestriction(active) {
@@ -1068,20 +1071,31 @@ export class UI {
     const names = state.activeRules.map((id) => CHAOS_RULES[id].name);
     this.el.hudRuleActive.textContent = [state.accumulating ? 'Acúmulo ativo' : '', names.join(' + ')].filter(Boolean).join(' · ') || 'Sem regra de caos';
     const result = state.result;
-    this.el.hudRuleResult.textContent = result
-      ? result.winner
-        ? `${result.tie ? 'Desempate por sorteio' : 'Vencedora'}: ${result.winner === ACCUMULATE_RULE ? 'Acumular regras' : CHAOS_RULES[result.winner].name}`
-        : 'Sem votos · Regras mantidas'
-      : '';
+    const bans = state.bannedWeapons.map((id) => WEAPONS[id].name);
+    let resultText = '';
+    if (result) {
+      const { stage, winner, tie } = result;
+      if (!winner) resultText = 'Sem decisão · Tudo mantido';
+      else {
+        const label = stage === BAN_WEAPON ? 'Banida' : stage === REMOVE_RULE ? 'Removida' : 'Vencedora';
+        const name = stage === BAN_WEAPON ? WEAPONS[winner].name : winner === ACCUMULATE_RULE ? 'Acumular regras' : CHAOS_RULES[winner].name;
+        resultText = `${label}: ${name}${tie ? ' (desempate por sorteio)' : ''}`;
+      }
+    }
+    this.el.hudRuleResult.textContent = [resultText, bans.length ? `Banidas: ${bans.join(', ')}` : ''].filter(Boolean).join(' · ');
     if (!open) return;
 
     const votes = new Map(state.votes);
+    const banStage = state.stage === BAN_WEAPON;
+    this.el.ruleVoteTitle.textContent = banStage ? 'QUAL ARMA VAI SER BANIDA?' : state.stage === REMOVE_RULE ? 'QUAL REGRA VAI CAIR?' : 'VOTAÇÃO DE CAOS';
+    if (this._lastRuleBallotId !== state.id) this.el.ruleVoteGrid.scrollTop = 0;
+    this._lastRuleBallotId = state.id;
     const picked = votes.get(localId);
     const counts = new Map(state.options.map((id) => [id, 0]));
     for (const id of votes.values()) counts.set(id, counts.get(id) + 1);
     this.el.ruleVoteStatus.textContent = `${votes.size}/${state.eligibleCount} votaram${picked ? ' · Seu voto foi registrado' : ' · Um voto por jogador'}`;
     this.el.ruleVoteGrid.replaceChildren(...state.options.map((id, index) => {
-      const rule = CHAOS_RULES[id];
+      const rule = banStage ? WEAPONS[id] : CHAOS_RULES[id];
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'rule-vote-card';
@@ -1089,9 +1103,9 @@ export class UI {
       button.dataset.ruleSlot = index;
       button.disabled = Boolean(picked);
       const title = document.createElement('strong');
-      title.textContent = `${index + 1}. ${rule.name}`;
+      title.textContent = index < 4 ? `${index + 1}. ${rule.name}` : rule.name;
       const description = document.createElement('span');
-      description.textContent = rule.description;
+      description.textContent = banStage ? rule.summary : rule.description;
       const votesLabel = document.createElement('small');
       votesLabel.textContent = `${counts.get(id)} voto(s)${state.activeRules.includes(id) ? ' · Já ativa' : ''}`;
       button.append(title, description, votesLabel);

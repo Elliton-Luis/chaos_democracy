@@ -101,7 +101,7 @@ export class Weapon {
   }
 
   get hasInfiniteAmmo() {
-    return this.infiniteAmmo && this.config.totalAmmo == null;
+    return this.infiniteAmmo;
   }
 
   get remainingAmmo() {
@@ -109,7 +109,7 @@ export class Weapon {
   }
 
   get hudReserve() {
-    return this.config.totalAmmo == null ? '∞' : this.remainingAmmo - this.ammo;
+    return this.hasInfiniteAmmo || this.config.totalAmmo == null ? '∞' : this.remainingAmmo - this.ammo;
   }
 
   tryFire(triggerHeld) {

@@ -115,6 +115,7 @@ export class Player {
     // Estado de combate
     this.health = PLAYER.MAX_HEALTH;
     this.limitedWeaponShots = new Map();
+    this.weaponSwitchReadyAt = 0;
     this.healthRegenTimer = 0;
     this.alive = true;
     this.respawnTimer = 0;

@@ -76,7 +76,8 @@ export class Game {
     this.localPlayer = null;
     this.loadout = { ...MATCH.DEFAULT_LOADOUT };
     this.activeLoadoutSlot = 'primary';
-    this._loadoutTimer = 0;
+    this._pendingWeaponChoice = null;
+    this._bannedWeapons = new Set();
     this.weapon = new Weapon(WEAPONS[MATCH.DEFAULT_LOADOUT.primary]);
 
     // Configurações persistentes do usuário
@@ -277,10 +278,7 @@ export class Game {
       },
       onSettingsChange: (s) => this._applySettings(s),
       onOpenArsenal: () => {
-        if (this._chaosEffects.forcedWeapon) return;
-        if (this._isTestMode || this._loadoutTimer > 0) {
-          this._setArsenalOpen(true);
-        }
+        if (this._canSwitchLocalWeapon()) this._setArsenalOpen(true);
       },
       onCloseArsenal: () => {
         this._setArsenalOpen(false);
@@ -300,13 +298,7 @@ export class Game {
       onRequestRuleVote: () => this._requestRuleVote(),
       onCastRuleVote: (slot) => this._castRuleVote(slot),
       onSelectArsenalWeapon: (cat, weaponId) => {
-        if (this._ruleVoteOpen || this._chaosEffects.forcedWeapon) return;
-        if (!this._isTestMode && this._loadoutTimer <= 0) return;
-        if (!WEAPON_CATEGORIES[cat]?.includes(weaponId)) return;
-        this.loadout[cat] = weaponId;
-        this.activeLoadoutSlot = cat;
-        this._switchLocalWeapon(weaponId);
-        this.ui.updateLoadoutDisplay(this.loadout, this.activeLoadoutSlot);
+        this._requestWeaponSwitch(cat, weaponId);
       },
     });
 
@@ -351,7 +343,7 @@ export class Game {
       if (this._arsenalOpen) {
         this._setArsenalOpen(false);
         this.input.requestPointerLock();
-      } else if (this._isTestMode || this._loadoutTimer > 0) {
+      } else if (this._canSwitchLocalWeapon()) {
         this._setArsenalOpen(true);
       }
     };
@@ -373,28 +365,15 @@ export class Game {
 
     const SLOT_ORDER = ['primary', 'secondary', 'melee'];
     this.input.onWeaponSlotPressed = (slot) => {
-      if (!this.localPlayer?.alive || this._chaosEffects.forcedWeapon) return;
       const cat = SLOT_ORDER[slot - 1];
-      if (!cat) return;
-      this.activeLoadoutSlot = cat;
-      const targetId = this.loadout[cat];
-      if (targetId && targetId !== this.weapon.config.id) {
-        this._switchLocalWeapon(targetId);
-      }
-      this.ui.updateLoadoutDisplay(this.loadout, this.activeLoadoutSlot);
+      if (cat) this._requestWeaponSwitch(cat, this.loadout[cat]);
     };
 
     this.input.onWeaponScroll = (delta) => {
-      if (!this.localPlayer?.alive || this._chaosEffects.forcedWeapon) return;
       const idx = SLOT_ORDER.indexOf(this.activeLoadoutSlot);
       const nextIdx = (idx + delta + SLOT_ORDER.length) % SLOT_ORDER.length;
       const nextCat = SLOT_ORDER[nextIdx];
-      this.activeLoadoutSlot = nextCat;
-      const targetId = this.loadout[nextCat];
-      if (targetId && targetId !== this.weapon.config.id) {
-        this._switchLocalWeapon(targetId);
-      }
-      this.ui.updateLoadoutDisplay(this.loadout, this.activeLoadoutSlot);
+      this._requestWeaponSwitch(nextCat, this.loadout[nextCat]);
     };
 
     this.input.onScoreboardToggle = (visible) => {
@@ -773,7 +752,6 @@ export class Game {
       this.loadout.primary = weaponId;
     }
     this.activeLoadoutSlot = 'primary';
-    this._loadoutTimer = PLAYER.LOADOUT_WINDOW_TIME;
 
     const chosenWeapon = WEAPONS[this.loadout.primary];
     this.weapon.setWeapon(chosenWeapon, true);
@@ -799,7 +777,7 @@ export class Game {
     this.ui.setMenuBusy(false, '');
     this.ui.showGame(roomCode, chosenWeapon);
     this.ui.updateLoadoutDisplay(this.loadout, this.activeLoadoutSlot);
-    this.ui.updateLoadoutWindow(this._loadoutTimer, this._isTestMode);
+    this._updateWeaponSwitchHud();
     this.ui.updateHealth(local.health, PLAYER.MAX_HEALTH);
     this.ui.updateWeapon(this.weapon.hudAmmo, false, 0, this.weapon.hudReserve);
     this.ui.setSpawnProtection(true, local.spawnProtectionTimer);
@@ -1014,14 +992,14 @@ export class Game {
       const spawn = this.world.getSpawnPoint(p.spawnIndex);
       p.spawnAt(spawn);
       p.setAlive(true);
+      p.weaponSwitchReadyAt = 0;
       if (p.id === this.localPlayer?.id) {
         this._deathCamRise = 0;
-        this._loadoutTimer = PLAYER.LOADOUT_WINDOW_TIME;
         this.weapon.reset();
         this.ui.updateHealth(p.health, PLAYER.MAX_HEALTH);
         this.ui.updateWeapon(this.weapon.hudAmmo, false, 0, this.weapon.hudReserve);
         this.ui.setSpawnProtection(true, p.spawnProtectionTimer);
-        this.ui.updateLoadoutWindow(this._loadoutTimer, this._isTestMode);
+        this._updateWeaponSwitchHud();
         this.ui.setDeathState(false);
       }
     }
@@ -1034,7 +1012,7 @@ export class Game {
     this.input.requestPointerLock();
   }
 
-  _switchLocalWeapon(weaponId, broadcast = true) {
+  _switchLocalWeapon(weaponId) {
     const cfg = WEAPONS[weaponId];
     if (!cfg || !this.localPlayer) return;
 
@@ -1044,14 +1022,67 @@ export class Game {
     this.ui.setActiveWeapon(cfg);
     this.ui.updateWeapon(this.weapon.hudAmmo, false, 0, this.weapon.hudReserve);
     this.audio.playWeaponSwitch();
+  }
 
-    if (broadcast && this.net.hasConnectedPeers()) {
-      this.net.broadcastEvent({
-        type: MSG.WEAPON_CHANGE,
-        playerId: this.localPlayer.id,
-        weaponId: cfg.id,
-      });
+  _canSwitchLocalWeapon() {
+    return this.inMatch && this.localPlayer?.alive && !this._ruleVoteOpen && !this._chaosEffects.forcedWeapon &&
+      !this._pendingWeaponChoice && this._gameTimeMs >= this.localPlayer.weaponSwitchReadyAt;
+  }
+
+  _requestWeaponSwitch(category, weaponId) {
+    if (!this._canSwitchLocalWeapon() || !WEAPON_CATEGORIES[category]?.includes(weaponId) ||
+      !this._allowsChaosWeapon(weaponId) || this.weapon.config.id === weaponId) return;
+    if (this._arsenalOpen) {
+      this._setArsenalOpen(false);
+      this.input.requestPointerLock();
     }
+    this._pendingWeaponChoice = { category, weaponId };
+    if (this.isHost) this._hostSwitchWeapon(this.localPlayer.id, weaponId);
+    else this.net.broadcastEvent({ type: MSG.WEAPON_CHANGE, weaponId });
+  }
+
+  _hostSwitchWeapon(playerId, weaponId) {
+    const player = this.players.get(playerId);
+    if (!player) return;
+    const allowed = player.alive && !this._chaosEffects.forcedWeapon && this._allowsChaosWeapon(weaponId) &&
+      Object.values(WEAPON_CATEGORIES).some((ids) => ids.includes(weaponId)) && weaponId !== player.weaponId &&
+      this._gameTimeMs >= player.weaponSwitchReadyAt;
+    if (allowed) {
+      player.weaponSwitchReadyAt = this._gameTimeMs + PLAYER.WEAPON_SWITCH_COOLDOWN_MS;
+    }
+    const event = {
+      type: MSG.WEAPON_CHANGE, playerId, weaponId: allowed ? weaponId : player.weaponId,
+      cooldownMs: Math.max(0, player.weaponSwitchReadyAt - this._gameTimeMs),
+    };
+    this._applyWeaponSwitch(event);
+    if (allowed) this.net.broadcastEvent(event);
+    else if (player !== this.localPlayer) this.net.sendEvent(playerId, event);
+  }
+
+  _applyWeaponSwitch({ playerId, weaponId, cooldownMs }) {
+    const player = this.players.get(playerId);
+    if (!player || !WEAPONS[weaponId] || !this._allowsChaosWeapon(weaponId)) return;
+    if (player !== this.localPlayer) {
+      if (player.weaponId !== weaponId) player.setWeaponModel(weaponId);
+      return;
+    }
+    const pending = this._pendingWeaponChoice;
+    this._pendingWeaponChoice = null;
+    player.weaponSwitchReadyAt = this._gameTimeMs + cooldownMs;
+    if (this.weapon.config.id !== weaponId) {
+      if (pending?.weaponId === weaponId) {
+        this.loadout[pending.category] = weaponId;
+        this.activeLoadoutSlot = pending.category;
+      }
+      this._switchLocalWeapon(weaponId);
+      this.ui.updateLoadoutDisplay(this.loadout, this.activeLoadoutSlot);
+    }
+    this._updateWeaponSwitchHud();
+  }
+
+  _updateWeaponSwitchHud() {
+    const remaining = Math.max(0, (this.localPlayer?.weaponSwitchReadyAt ?? 0) - this._gameTimeMs);
+    this.ui.updateWeaponSwitch(remaining, Boolean(this._chaosEffects.forcedWeapon));
   }
 
   _leaveMatch() {
@@ -1085,6 +1116,7 @@ export class Game {
     this._ruleVoteOpen = false;
     this._ruleVoteState = null;
     this._ruleVoteDeadline = 0;
+    this._pendingWeaponChoice = null;
     this._applyChaosEffects([]);
     this.input.setRuleVoteOpen(false);
     this.ui.setRuleVoteState(null);
@@ -1111,7 +1143,14 @@ export class Game {
   _hostStartRuleVote(now = performance.now()) {
     if (!this.inMatch || !this.isHost || !this._ruleRound.start(now)) return;
     this._publishRuleVoteState(now);
-    this._ruleVoteTimeout = setTimeout(() => this._hostUpdateRuleVote(), Math.max(0, this._ruleRound.deadline - performance.now()));
+    this._scheduleRuleVoteDeadline();
+  }
+
+  _scheduleRuleVoteDeadline() {
+    clearTimeout(this._ruleVoteTimeout);
+    if (this._ruleRound.open) {
+      this._ruleVoteTimeout = setTimeout(() => this._hostUpdateRuleVote(), Math.max(1, Math.ceil(this._ruleRound.deadline - performance.now())));
+    }
   }
 
   _hostCastRuleVote(voterId, id, choice) {
@@ -1122,8 +1161,8 @@ export class Game {
   _hostUpdateRuleVote(now = performance.now()) {
     if (!this.isHost || !this._ruleRound.open) return;
     if (this._ruleRound.shouldFinish(now, this._ruleVoters())) {
-      clearTimeout(this._ruleVoteTimeout);
       this._ruleRound.finish(now);
+      this._scheduleRuleVoteDeadline();
     }
     this._publishRuleVoteState(now);
   }
@@ -1136,29 +1175,39 @@ export class Game {
 
   _applyRuleVoteState(state, now = performance.now()) {
     const wasOpen = this._ruleVoteOpen;
+    const previousStage = this._ruleVoteState?.stage;
     this._ruleVoteOpen = state.options.length > 0;
     this._ruleVoteState = state;
     this._ruleVoteDeadline = now + state.remainingMs;
-    this._applyChaosEffects(state.activeRules);
+    this._applyChaosEffects(state.activeRules, state.bannedWeapons);
 
     if (this._ruleVoteOpen !== wasOpen) {
       this._accumulator = 0;
       this.input.setRuleVoteOpen(this._ruleVoteOpen);
       if (this._ruleVoteOpen) {
+        this._pendingWeaponChoice = null;
         this.ui.setPaused(false);
       } else {
         this.interpolator.clearAll();
         if (!this.input.isLocked && !this._arsenalOpen && !this._mapVoteOpen) this.ui.setPaused(true);
       }
     }
+    if (this._ruleVoteOpen && state.stage !== 'rules' && state.stage !== previousStage && this.input.isLocked) {
+      document.exitPointerLock();
+    }
     this.ui.setRuleVoteState(state, this.localPlayer?.id);
     this.ui.updateRuleVoteClock(state.remainingMs);
   }
 
-  _applyChaosEffects(activeRules) {
+  _applyChaosEffects(activeRules, bannedWeapons = []) {
     const previous = this._chaosEffects;
     const effects = getChaosEffects(activeRules);
     this._chaosEffects = effects;
+    const bansChanged = this._bannedWeapons.size !== bannedWeapons.length || bannedWeapons.some((id) => !this._bannedWeapons.has(id));
+    if (bansChanged) {
+      this._bannedWeapons = new Set(bannedWeapons);
+      this.ui.setBannedWeapons(this._bannedWeapons);
+    }
     this._chaosPhysics = {
       ...PLAYER,
       GRAVITY: PLAYER.GRAVITY * (effects.gravity ?? 1),
@@ -1166,14 +1215,19 @@ export class Game {
       JUMP_SPEED: PLAYER.JUMP_SPEED * (effects.jump ?? 1),
     };
     this.world.setChaosIce(Boolean(effects.ice));
+    this.world.setChaosBlackout(Boolean(effects.blackout));
     if (previous.infiniteAmmo !== effects.infiniteAmmo) {
       this.weapon.setInfiniteAmmo(Boolean(effects.infiniteAmmo));
       if (this.localPlayer && !this.weapon.config.melee) this.ui.updateWeapon(this.weapon.hudAmmo, this.weapon.reloading, 0, this.weapon.hudReserve);
     }
-    if (previous.forcedWeapon !== effects.forcedWeapon) {
+    if (bansChanged || previous.forcedWeapon !== effects.forcedWeapon) {
       if (this._arsenalOpen) this._setArsenalOpen(false);
+      for (const category of Object.keys(this.loadout)) {
+        this.loadout[category] = this._replaceBannedWeapon(this.loadout[category]);
+      }
       const weaponId = effects.forcedWeapon || this.loadout[this.activeLoadoutSlot];
-      if (this.localPlayer && weaponId !== this.weapon.config.id) this._switchLocalWeapon(weaponId, false);
+      if (this.localPlayer && weaponId !== this.weapon.config.id) this._switchLocalWeapon(weaponId);
+      if (this.localPlayer) this.ui.updateLoadoutDisplay(this.loadout, this.activeLoadoutSlot);
       this.ui.setChaosWeaponRestriction(Boolean(effects.forcedWeapon));
     }
     for (const player of this.players.values()) this._applyPlayerChaosEffects(player);
@@ -1189,13 +1243,21 @@ export class Game {
       player.weaponBeforeChaos ??= player.weaponId;
       if (player.weaponId !== forcedWeapon) player.setWeaponModel(forcedWeapon);
     } else if (player.weaponBeforeChaos) {
-      player.setWeaponModel(player.weaponBeforeChaos);
+      player.setWeaponModel(this._replaceBannedWeapon(player.weaponBeforeChaos));
       player.weaponBeforeChaos = null;
+    } else if (this._bannedWeapons.has(player.weaponId)) {
+      player.setWeaponModel(this._replaceBannedWeapon(player.weaponId));
     }
   }
 
+  _replaceBannedWeapon(weaponId) {
+    if (!this._bannedWeapons.has(weaponId)) return weaponId;
+    const category = Object.keys(WEAPON_CATEGORIES).find((key) => WEAPON_CATEGORIES[key].includes(weaponId));
+    return [MATCH.DEFAULT_LOADOUT[category], ...WEAPON_CATEGORIES[category]].find((id) => !this._bannedWeapons.has(id));
+  }
+
   _allowsChaosWeapon(weaponId) {
-    return !this._chaosEffects.forcedWeapon || this._chaosEffects.forcedWeapon === weaponId;
+    return !this._bannedWeapons.has(weaponId) && (!this._chaosEffects.forcedWeapon || this._chaosEffects.forcedWeapon === weaponId);
   }
 
   _stepRuleVote(now) {
@@ -1498,14 +1560,8 @@ export class Game {
       }
 
       case MSG.WEAPON_CHANGE: {
-        const playerId = this.isHost ? peerId : msg.playerId;
-        const player = this.players.get(playerId);
-        if (player && WEAPONS[msg.weaponId] && !this._chaosEffects.forcedWeapon) {
-          player.setWeaponModel(msg.weaponId);
-          if (this.isHost) {
-            this.net.broadcastEvent({ type: MSG.WEAPON_CHANGE, playerId, weaponId: msg.weaponId }, peerId);
-          }
-        }
+        if (this.isHost) this._hostSwitchWeapon(peerId, msg.weaponId);
+        else this._applyWeaponSwitch(msg);
         break;
       }
 
@@ -1634,13 +1690,13 @@ export class Game {
     const last = this._hostLastShotTime.get(shooterId) ?? -Infinity;
     const minIntervalMs = (60 / weaponCfg.rpm) * 750;
     if (now - last < minIntervalMs) return false;
-    const limitedShots = weaponCfg.totalAmmo == null ? null : this.players.get(shooterId).limitedWeaponShots;
-    const shotsUsed = limitedShots?.get(weaponCfg.id) ?? 0;
-    if (limitedShots && shotsUsed >= weaponCfg.totalAmmo) return false;
-    if (!limitedShots && this._chaosEffects.infiniteAmmo) {
+    if (this._chaosEffects.infiniteAmmo) {
       this._hostLastShotTime.set(shooterId, now);
       return true;
     }
+    const limitedShots = weaponCfg.totalAmmo == null ? null : this.players.get(shooterId).limitedWeaponShots;
+    const shotsUsed = limitedShots?.get(weaponCfg.id) ?? 0;
+    if (limitedShots && shotsUsed >= weaponCfg.totalAmmo) return false;
 
     let state = this._hostAmmo.get(shooterId);
     if (!state || state.weaponId !== weaponCfg.id) {
@@ -1677,7 +1733,7 @@ export class Game {
     if (!shooter || !shooter.alive) return;
 
     const weaponCfg = WEAPONS[msg.weaponId] || WEAPONS[shooter.weaponId] || WEAPONS[MATCH.DEFAULT_WEAPON];
-    if (weaponCfg.melee || weaponCfg.windImpulse || !this._allowsChaosWeapon(weaponCfg.id)) return;
+    if (weaponCfg.melee || weaponCfg.windImpulse || !this._allowsChaosWeapon(weaponCfg.id) || (this.isHost && shooter.weaponId !== weaponCfg.id)) return;
 
     if (this.isHost && !this._hostValidateAmmoAndCadence(shooterId, weaponCfg)) {
       return;
@@ -1725,7 +1781,7 @@ export class Game {
     if (!shooter || !shooter.alive) return;
 
     const weaponCfg = WEAPONS[msg.weaponId] || WEAPONS.bazooka;
-    if (!weaponCfg.explosive || !this._allowsChaosWeapon(weaponCfg.id)) return;
+    if (!weaponCfg.explosive || !this._allowsChaosWeapon(weaponCfg.id) || (this.isHost && shooter.weaponId !== weaponCfg.id)) return;
     if (this.isHost && !this._hostValidateAmmoAndCadence(shooterId, weaponCfg)) {
       return;
     }
@@ -2129,12 +2185,11 @@ export class Game {
     if (player.id === this.localPlayer?.id) {
       this._clearLocalDeathRagdoll();
       this._deathCamRise = 0;
-      this._loadoutTimer = PLAYER.LOADOUT_WINDOW_TIME;
       this.weapon.reset();
       this.ui.updateHealth(player.health, PLAYER.MAX_HEALTH);
       this.ui.updateWeapon(this.weapon.hudAmmo, false, 0, this.weapon.hudReserve);
       this.ui.setSpawnProtection(true, player.spawnProtectionTimer);
-      this.ui.updateLoadoutWindow(this._loadoutTimer, this._isTestMode);
+      this._updateWeaponSwitchHud();
       this.ui.setDeathState(false);
       this.audio.playRespawn();
     }
@@ -2248,7 +2303,7 @@ export class Game {
 
     const { dx, dy } = this.input.consumeLookDelta();
     const aimMult = !this._isAiming ? 1 : (this.weapon.config.hasScope ? 0.35 : 0.62);
-    const sens = PLAYER.MOUSE_SENSITIVITY * (this.settings.sensitivity || 1) * aimMult;
+    const sens = PLAYER.MOUSE_SENSITIVITY * (this.settings.sensitivity || 1) * aimMult * (this._chaosEffects.invertLook ? -1 : 1);
 
     if (dx !== 0 || dy !== 0) {
       this.localPlayer.yaw -= dx * sens;
@@ -2314,15 +2369,7 @@ export class Game {
     }
     this.ui.updateGrenadeCooldowns(this._grenadeCooldowns);
 
-    // Janela de 10s para escolher armas no Hub (M); se o tempo acabar, fecha automaticamente!
-    if (!this._isTestMode && this._loadoutTimer > 0) {
-      this._loadoutTimer = Math.max(0, this._loadoutTimer - dt);
-      if (this._loadoutTimer === 0 && this._arsenalOpen) {
-        this._setArsenalOpen(false);
-        this.input.requestPointerLock();
-      }
-    }
-    this.ui.updateLoadoutWindow(this._loadoutTimer, this._isTestMode);
+    this._updateWeaponSwitchHud();
 
     // Decrementa proteção de respawn para todos os jogadores
     for (const p of this.players.values()) {
@@ -2339,6 +2386,7 @@ export class Game {
 
     if (local.alive) {
       const moveInput = this.input.getMoveInput();
+      if (this._chaosEffects.autoJump) moveInput.jump = true;
       if (this._chaosEffects.invertMovement) {
         moveInput.moveX *= -1;
         moveInput.moveZ *= -1;
@@ -2599,6 +2647,8 @@ export class Game {
     const shooterId = this.isHost ? peerId : msg.shooterId;
     const cfg = GRENADES[msg.grenadeType];
     if (!cfg) return;
+    if (cfg.id === 'mgl' && (!this._allowsChaosWeapon('grenade_launcher') ||
+      (this.isHost && this.players.get(shooterId)?.weaponId !== 'grenade_launcher'))) return;
     if (cfg.id === 'molotov') {
       const shooter = this.players.get(shooterId);
       if (!shooter?.alive) return;
@@ -3082,7 +3132,7 @@ export class Game {
     if (!attacker || !attacker.alive) return;
 
     const cfg = WEAPONS[msg.weaponId];
-    if (!cfg?.melee || !this._allowsChaosWeapon(cfg.id)) return;
+    if (!cfg?.melee || !this._allowsChaosWeapon(cfg.id) || (this.isHost && attacker.weaponId !== cfg.id)) return;
 
     attacker.spawnProtectionTimer = 0;
     attacker.triggerMeleeSwing(cfg.swingType, Boolean(msg.isSkill));
@@ -3177,8 +3227,8 @@ export class Game {
     }
 
     // Impulso físico das armas pesadas (dá pra voar com a Minigun mirando pro chão e dar saltões com Bazuca/RPG!)
-    if (cfg.recoilImpulse > 0) {
-      const imp = cfg.recoilImpulse;
+    const imp = Math.max(cfg.recoilImpulse ?? 0, this._chaosEffects.recoil ? 8 : 0);
+    if (imp > 0) {
       local.vx -= _shotDir.x * imp;
       local.vy -= _shotDir.y * imp;
       local.vz -= _shotDir.z * imp;

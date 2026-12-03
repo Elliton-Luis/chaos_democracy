@@ -40,7 +40,7 @@ export const PLAYER = {
   RESPAWN_TIME: 3, // segundos
   RESPAWN_PROTECTION_TIME: 10.0, // 10s de invulnerabilidade ao nascer (cai para 2s ao andar)
   RESPAWN_MOVE_PROTECTION_TIME: 2.0, // 2s após começar a andar (quebra com 1 dano)
-  LOADOUT_WINDOW_TIME: 10.0, // tempo para escolher armas no menu (M)
+  WEAPON_SWITCH_COOLDOWN_MS: 30_000,
   MOUSE_SENSITIVITY: 0.0022,
   GROUND_ACCEL: 17,
   AIR_ACCEL: 7.0,
@@ -1850,6 +1850,48 @@ export const MAPS = {
 };
 
 export const PLAYABLE_MAP_IDS = ['arena_01', 'forest_camp', 'desert_town', 'cargo_dock', 'snow_fort', 'ice_rink'];
+
+// Galerias abertas: a rota do chão passa por baixo, duas rampas chegam ao piso
+// intermediário e uma rampa menor leva ao mirante, com saída pelas laterais.
+const elevatedRoutes = {
+  arena_01: { x1: -10, x2: 11, z: 24, north: 3, south: -4, mat: 'rust', cover: 'concrete' },
+  forest_camp: { x1: -16, x2: 16, z: -24, north: 9, south: -3.8, mat: 'wood', cover: 'wood' },
+  desert_town: { x1: -11, x2: 11, z: 9, north: -9, south: 9, mat: 'brick', cover: 'brick' },
+  cargo_dock: { x1: -12, x2: 12, z: -18.5, north: -4, south: 8, mat: 'rust', cover: 'crate' },
+  snow_fort: { x1: -11, x2: 11, z: -21, north: 3, south: 9, mat: 'concrete', cover: 'rust' },
+  ice_rink: { x1: -15, x2: 15, z: 24, north: 8, south: -6, mat: 'wood', cover: 'concrete' },
+};
+
+for (const [mapId, route] of Object.entries(elevatedRoutes)) {
+  const { x1, x2, z, north, south, mat, cover } = route;
+  const map = MAPS[mapId];
+  const level = 3.1;
+  const top = 5.9;
+  const halfWidth = 2.2;
+  const length = x2 - x1;
+  const center = (x1 + x2) / 2;
+  const tower = x2 - 2;
+  const box = (x, base, z, w, h, d, material) => ({ x, y: base + h / 2, z, w, h, d, mat: material });
+  map.obstacles.push(
+    box(center, level - 0.35, z, length, 0.35, halfWidth * 2, mat),
+    box(tower, top - 0.32, z, 4, 0.32, halfWidth * 2, mat),
+    box(x1 + 0.5, 0, z, 0.8, level - 0.35, 0.8, cover),
+    box(x2 - 0.5, 0, z, 0.8, top - 0.32, 0.8, cover),
+    box(tower, top, z - 1.95, 3.6, 0.95, 0.45, cover),
+    box(tower, top, z + 1.95, 3.6, 0.95, 0.45, cover),
+    box(x1 + 2, level, z + 1.97, 2.9, 1.2, 0.44, cover),
+    box(Math.abs(north - (x2 - 4.8)) < 2.7 ? x1 + 3 : x2 - 4.8, level, z - 1.97, 2.1, 0.95, 0.44, cover),
+    // Paredes baixas desencontradas dividem o térreo em caminhos sem fechá-lo.
+    box(center - 4, 0, z - 0.9, 3.5, 1.85, 0.65, cover),
+    box(center + 3, 0, z + 0.9, 3.0, 1.35, 0.65, cover),
+  );
+  const northLength = mapId === 'forest_camp' ? 6.4 : 6.8;
+  map.ramps.push(
+    { minX: north - 1.35, maxX: north + 1.35, minZ: z - halfWidth - northLength, maxZ: z - halfWidth, yLow: 0, yHigh: level, dir: '+z', mat },
+    { minX: south - 1.35, maxX: south + 1.35, minZ: z + halfWidth, maxZ: z + halfWidth + 6.8, yLow: 0, yHigh: level, dir: '-z', mat },
+    { minX: tower - 7.6, maxX: tower - 2, minZ: z - 1.1, maxZ: z + 1.1, yLow: level, yHigh: top, dir: '+x', mat },
+  );
+}
 
 export const MATCH = {
   DEFAULT_MAP: 'arena_01',

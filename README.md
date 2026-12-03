@@ -25,6 +25,7 @@ npm run build
 - **R**: Recarregar
 - **G**: Granada de fragmentação
 - **C**: Molotov
+- **M / 1–3 / roda do mouse**: Trocar de arma (uma troca a cada 30 segundos)
 - **T**: Chamar votação de regras · **1–4**: Votar durante a pausa
 - **1 / 2 / 3**: Trocar arma (Metralhadora, Escopeta, Carabina)
 - **Tab**: Placar
@@ -39,6 +40,10 @@ A vida começa a se regenerar após 4 segundos sem tomar dano. O Lançador de Ve
 No início do round (e a cada troca de mapa), a partida congela para uma votação de até 20 segundos. A votação se repete 3 minutos depois do resultado ou quando alguém chama pelo **T**. São quatro opções e um voto por pessoa. A mais votada vence, empate é decidido por sorteio e, sem votos, nada muda.
 
 Entre as regras: chão de gelo, paredes grudentas, jogadores invisíveis, munição infinita, só faca e só pistola. Em geral, a vencedora substitui a anterior. Se **Acumular todas as regras de agora em diante** vencer, as regras já ativas ficam e as próximas vencedoras se somam a elas até o fim do round. Só faca e só pistola se substituem entre si.
+
+**Derrubar uma Regra** e **Banir uma Arma** abrem uma segunda votação dentro dos mesmos 20 segundos. O banimento dura até a troca de mapa. **Carregador Sem Fundo** vale para todas as armas, incluindo o Lançador de Vento.
+
+Os seis mapas de partida têm passarelas com dois acessos, mirantes e paredes de cobertura. As rotas pelo chão passam por baixo das estruturas.
 
 ## Decisões Técnicas
 

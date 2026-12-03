@@ -78,6 +78,13 @@ html, body {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.hub-card:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .rule-vote-card {

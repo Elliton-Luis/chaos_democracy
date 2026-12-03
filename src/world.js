@@ -66,6 +66,10 @@ export class World {
       depthWrite: false,
     });
     const skyDome = new THREE.Mesh(skyGeo, skyMat);
+    this.skyDome = skyDome;
+    this.baseSky = this.scene.background;
+    this.baseFog = this.scene.fog;
+    this.blackoutFog = new THREE.Fog(0x090a0e, 2, 13);
     this._freezeStatic(skyDome);
     this.group.add(skyDome);
 
@@ -539,6 +543,12 @@ export class World {
 
   setChaosIce(active) {
     this.floor.material = active ? this.materials.ice : this.baseFloorMaterial;
+  }
+
+  setChaosBlackout(active) {
+    this.skyDome.visible = !active;
+    this.scene.background = active ? this.blackoutFog.color : this.baseSky;
+    this.scene.fog = active ? this.blackoutFog : this.baseFog;
   }
 
   getRamps() {
