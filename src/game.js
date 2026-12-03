@@ -149,6 +149,9 @@ export class Game {
     this._lobbyPlayers = new Map();
     this._hostId = null;
     this._roomCode = '';
+    this._matchDurationMin = 5;
+    this._matchRemainingSec = 300;
+    this._matchEnded = false;
     this._localPendingInfo = null;
     this._previewPlayer = null;
     this._previewStageGroup = null;
@@ -276,6 +279,17 @@ export class Game {
         }
       },
       onLobbyLeave: () => this._leaveMatch(),
+      onMatchDurationChange: (minutes) => {
+        if (this.isHost && this._lobbyPhase === 'waiting') {
+          this._matchDurationMin = Math.max(1, Math.min(60, Math.round(Number(minutes) || 5)));
+          this._hostBroadcastLobbyState();
+        }
+      },
+      onMatchRematch: () => {
+        if (this.isHost && this._matchEnded) {
+          this._hostRematchToMapVote();
+        }
+      },
       onResume: () => {
         this.ui.setPaused(false);
         this.input.requestPointerLock();
@@ -311,7 +325,7 @@ export class Game {
     });
 
     this.input.onLockChange = (locked) => {
-      if (!this.inMatch || this._ruleVoteOpen) return;
+      if (!this.inMatch || this._ruleVoteOpen || this._matchEnded) return;
       if (!locked) {
         this._setScoped(false);
         if (!this._arsenalOpen && !this._mapVoteOpen) {
@@ -566,9 +580,12 @@ export class Game {
     this._hostStartRuleVote();
   }
 
-  async _createRoom({ name, skinId, appearance, weaponId, mode }) {
+  async _createRoom({ name, skinId, appearance, weaponId, mode, matchMinutes }) {
     this._setCustomizePreview(false);
     this._isTestMode = false;
+    this._matchDurationMin = Math.max(1, Math.min(60, Math.round(Number(matchMinutes) || 5)));
+    this._matchRemainingSec = this._matchDurationMin * 60;
+    this._matchEnded = false;
     this.ui.setMenuBusy(true, 'Criando sala P2P...');
     try {
       const { roomCode, peerId, mode: roomMode } = await this.net.createRoom(mode);
@@ -598,7 +615,7 @@ export class Game {
         spawnIndex: 0,
       });
       this.ui.setMenuBusy(false, '');
-      this.ui.showLobby(roomCode, true, this._roomMode);
+      this.ui.showLobby(roomCode, true, this._roomMode, this._matchDurationMin);
       this.ui.updateLobbyPlayers(this._lobbyPlayers.values(), peerId, this._hostId);
     } catch (err) {
       this.ui.setMenuBusy(false, `Não foi possível criar sala: ${err.message || err.type}`, true);
@@ -661,6 +678,7 @@ export class Game {
       type: MSG.LOBBY_STATE,
       hostId: this._hostId,
       phase: this._lobbyPhase,
+      matchMinutes: this._matchDurationMin,
       players: [...this._lobbyPlayers.values()],
       votes: Object.fromEntries(this._mapVotes.entries()),
       remaining: this._mapVoteTimer,
@@ -683,7 +701,12 @@ export class Game {
     });
   }
 
-  _startMatchFromLobby(mapId, wasRandom, playersList) {
+  _startMatchFromLobby(mapId, wasRandom, playersList, matchMinutes = null) {
+    if (matchMinutes != null) {
+      this._matchDurationMin = Math.max(1, Math.min(60, Math.round(Number(matchMinutes) || 5)));
+    }
+    this._matchRemainingSec = this._matchDurationMin * 60;
+    this._matchEnded = false;
     this._lobbyPhase = null;
     this._mapVoteActive = false;
     this._mapVoteOpen = false;
@@ -744,6 +767,9 @@ export class Game {
     this._lobbyPlayers = new Map();
     this._hostId = null;
     this._roomCode = '';
+    this._matchDurationMin = 5;
+    this._matchRemainingSec = 300;
+    this._matchEnded = false;
     this._localPendingInfo = null;
     this._previewPlayer = null;
     this._previewStageGroup = null;
@@ -795,6 +821,7 @@ export class Game {
     this.ui.updateHealth(local.health, PLAYER.MAX_HEALTH);
     this.ui.updateWeapon(this.weapon.hudAmmo, false, 0, this.weapon.hudReserve);
     this.ui.setSpawnProtection(true, local.spawnProtectionTimer);
+    this.ui.updateMatchTimer(this._matchRemainingSec, !this._isTestMode);
     this._refreshScoreboard();
 
     this.input.setActive(true);
@@ -973,21 +1000,29 @@ export class Game {
         type: MSG.MATCH_START,
         mapId: targetMapId,
         wasRandom,
+        matchMinutes: this._matchDurationMin,
         players: playersList,
       };
-      this._startMatchFromLobby(targetMapId, wasRandom, playersList);
+      this._startMatchFromLobby(targetMapId, wasRandom, playersList, this._matchDurationMin);
       this.net.broadcastEvent(startMsg);
       this._hostStartRuleVote();
       return;
     }
 
-    const msg = { type: MSG.MAP_CHANGE, mapId: targetMapId, wasRandom };
-    this._applyMapChange(targetMapId, wasRandom);
+    const msg = { type: MSG.MAP_CHANGE, mapId: targetMapId, wasRandom, matchMinutes: this._matchDurationMin };
+    this._applyMapChange(targetMapId, wasRandom, this._matchDurationMin);
     this.net.broadcastEvent(msg);
     this._hostStartRuleVote();
   }
 
-  _applyMapChange(mapId, wasRandom = false) {
+  _applyMapChange(mapId, wasRandom = false, matchMinutes = null) {
+    if (matchMinutes != null) {
+      this._matchDurationMin = Math.max(1, Math.min(60, Math.round(Number(matchMinutes) || 5)));
+    }
+    this._matchRemainingSec = this._matchDurationMin * 60;
+    this._matchEnded = false;
+    this.ui.hideMatchEnd();
+    this.ui.updateMatchTimer(this._matchRemainingSec, !this._isTestMode);
     this._resetRuleRound();
     this._mapVoteActive = false;
     this._mapVoteTimer = 0;
@@ -1100,8 +1135,68 @@ export class Game {
     this.ui.updateWeaponSwitch(remaining, Boolean(this._chaosEffects.forcedWeapon));
   }
 
+  _hostEndMatch() {
+    if (!this.isHost || this._matchEnded) return;
+    const rankings = [...this.players.values()]
+      .filter((p) => !p.isDummy)
+      .map((p) => ({
+        id: p.id,
+        name: p.name,
+        kills: p.kills || 0,
+        deaths: p.deaths || 0,
+        damageDealt: Math.round(p.damageDealt || 0),
+      }))
+      .sort((a, b) => b.kills - a.kills || b.damageDealt - a.damageDealt || a.deaths - b.deaths);
+
+    const msg = { type: MSG.MATCH_END, rankings };
+    this._applyMatchEnd(rankings);
+    this.net.broadcastEvent(msg);
+  }
+
+  _applyMatchEnd(rankings) {
+    this._matchEnded = true;
+    this._matchRemainingSec = 0;
+    this._resetRuleRound();
+    this._setScoped(false);
+    this._arsenalOpen = false;
+    this._mapVoteOpen = false;
+    this.ui.setArsenalVisible(false);
+    this.ui.setMapVoteVisible(false);
+    this.ui.setPaused(false);
+    this.ui.updateMatchTimer(0, true);
+    this.input.setActive(false);
+    if (document.pointerLockElement) document.exitPointerLock();
+    this.ui.showMatchEnd(rankings, this.localPlayer?.id, this.isHost);
+  }
+
+  _hostRematchToMapVote() {
+    if (!this.isHost) return;
+    this._matchEnded = false;
+    this.inMatch = false;
+    this._resetRuleRound();
+    this.ui.hideMatchEnd();
+
+    this._lobbyPlayers.clear();
+    let slot = 0;
+    for (const p of this.players.values()) {
+      if (p.isDummy) continue;
+      this._lobbyPlayers.set(p.id, {
+        id: p.id,
+        name: p.name,
+        skinId: p.skinId,
+        appearance: p.appearance,
+        weaponId: p.weaponId,
+        spawnIndex: slot++,
+      });
+    }
+    this._clearPlayers();
+    this._hostStartLobbyVote();
+  }
+
   _leaveMatch() {
     this.inMatch = false;
+    this._matchEnded = false;
+    this.ui.hideMatchEnd();
     this._resetRuleRound();
     this._isTestMode = false;
     this._setScoped(false);
@@ -1510,6 +1605,8 @@ export class Game {
           type: MSG.WELCOME,
           mapId: this.mapData.id,
           yourSpawnIndex: spawnIndex,
+          matchMinutes: this._matchDurationMin,
+          matchRemainingSec: this._matchRemainingSec,
           players: playersPayload,
           firePatches: [...this._firePatches].map(([id, { point, remaining }]) => ({ id, point, duration: remaining })),
           ruleVote: this._roomMode === 'democracy' ? this._ruleRound.snapshot(performance.now(), this._ruleVoters().size) : null,
@@ -1542,6 +1639,9 @@ export class Game {
         if (this.isHost) return;
         this._hostId = msg.hostId;
         this._lobbyPhase = msg.phase || 'waiting';
+        if (msg.matchMinutes != null) {
+          this._matchDurationMin = Math.max(1, Math.min(60, Math.round(Number(msg.matchMinutes) || 5)));
+        }
         this._lobbyPlayers.clear();
         for (const p of msg.players || []) {
           this._lobbyPlayers.set(p.id, p);
@@ -1550,10 +1650,11 @@ export class Game {
           }
         }
         if (this._lobbyPhase === 'waiting') {
-          this.ui.showLobby(this._roomCode, false, this._roomMode);
+          this.ui.showLobby(this._roomCode, false, this._roomMode, this._matchDurationMin);
           this.ui.updateLobbyPlayers(this._lobbyPlayers.values(), this._localPendingInfo?.localId, this._hostId);
         } else if (this._lobbyPhase === 'voting') {
           this.ui.hideLobby();
+          this.ui.hideMatchEnd();
           this._mapVoteOpen = true;
           this._mapVoteActive = true;
           this._mapVoteTimer = msg.remaining ?? 15;
@@ -1566,8 +1667,11 @@ export class Game {
 
       case MSG.LOBBY_TO_VOTE: {
         if (this.isHost) return;
+        this._matchEnded = false;
+        this.inMatch = false;
         this._lobbyPhase = 'voting';
         this.ui.hideLobby();
+        this.ui.hideMatchEnd();
         this._mapVoteOpen = true;
         this._mapVoteActive = true;
         this._mapVoteTimer = msg.remaining ?? 15;
@@ -1579,12 +1683,24 @@ export class Game {
 
       case MSG.MATCH_START: {
         if (this.isHost) return;
-        this._startMatchFromLobby(msg.mapId, Boolean(msg.wasRandom), msg.players);
+        this._startMatchFromLobby(msg.mapId, Boolean(msg.wasRandom), msg.players, msg.matchMinutes);
+        break;
+      }
+
+      case MSG.MATCH_END: {
+        if (this.isHost) return;
+        this._applyMatchEnd(msg.rankings || []);
         break;
       }
 
       case MSG.WELCOME: {
         if (this.isHost) return;
+        if (msg.matchMinutes != null) {
+          this._matchDurationMin = Math.max(1, Math.min(60, Math.round(Number(msg.matchMinutes) || 5)));
+        }
+        if (msg.matchRemainingSec != null) {
+          this._matchRemainingSec = Math.max(0, Number(msg.matchRemainingSec));
+        }
         if (msg.mapId) {
           this._loadMap(msg.mapId);
         }
@@ -1693,7 +1809,7 @@ export class Game {
 
       case MSG.MAP_CHANGE: {
         if (!this.isHost) {
-          this._applyMapChange(msg.mapId, Boolean(msg.wasRandom));
+          this._applyMapChange(msg.mapId, Boolean(msg.wasRandom), msg.matchMinutes);
         }
         break;
       }
@@ -2518,8 +2634,19 @@ export class Game {
       this._lastTime = now;
 
       const wasVoting = this._ruleVoteOpen;
-      if (this.inMatch) this._stepRuleVote(now);
-      if (this.inMatch && !this._ruleVoteOpen && !wasVoting) {
+      if (this.inMatch && !this._matchEnded) this._stepRuleVote(now);
+      if (this.inMatch && !this._ruleVoteOpen && !wasVoting && !this._matchEnded) {
+        if (!this._isTestMode && this._matchRemainingSec > 0) {
+          this._matchRemainingSec = Math.max(0, this._matchRemainingSec - frameDt);
+          this.ui.updateMatchTimer(this._matchRemainingSec, true);
+          if (this.isHost && this._matchRemainingSec <= 0) {
+            this._hostEndMatch();
+          }
+        }
+        if (this._matchEnded) {
+          this.renderer.render(this.scene, this.camera);
+          return;
+        }
         this._updateLook(frameDt);
 
         this._accumulator += frameDt;

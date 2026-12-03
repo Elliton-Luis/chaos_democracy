@@ -26,6 +26,7 @@ export const MSG = {
   LOBBY_STATE: 'lobby_state',
   LOBBY_TO_VOTE: 'lobby_to_vote',
   MATCH_START: 'match_start',
+  MATCH_END: 'match_end',
   MAP_VOTE_START: 'map_vote_start',
   MAP_VOTE_CAST: 'map_vote_cast',
   MAP_VOTE_STATE: 'map_vote_state',

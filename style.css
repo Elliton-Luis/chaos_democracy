@@ -1946,3 +1946,115 @@ input[type="range"] {
 .modal-footer-row .btn {
   flex: 1;
 }
+
+/* Input de tempo de partida (minutos) + Relógio HUD + Tela de Fim de Partida */
+.duration-input-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.duration-input-row input[type="number"] {
+  width: 110px;
+  background: #0f141b;
+  border: 2px solid #475569;
+  border-radius: 6px;
+  padding: 9px 12px;
+  color: #fbbf24;
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 900;
+  text-align: center;
+  outline: none;
+  user-select: text;
+}
+
+.duration-input-row input[type="number"]:focus {
+  border-color: #f59e0b;
+}
+
+.duration-input-row input[type="number"]:disabled {
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+
+.duration-unit {
+  font-size: 14px;
+  font-weight: 800;
+  color: #cbd5e1;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+
+.match-timer {
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 1.5px;
+  color: #f8fafc;
+  background: rgba(15, 23, 42, 0.92);
+  border: 2px solid #f59e0b;
+  border-radius: 5px;
+  padding: 2px 10px;
+  margin-right: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.match-timer.is-warn {
+  color: #fde047;
+  border-color: #facc15;
+}
+
+.match-timer.is-urgent {
+  color: #ffffff;
+  background: rgba(185, 28, 28, 0.92);
+  border-color: #f87171;
+  animation: match-timer-pulse 0.7s ease-in-out infinite;
+}
+
+@keyframes match-timer-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+
+.panel-match-end {
+  max-width: 660px;
+  text-align: center;
+}
+
+.match-end-winner {
+  font-size: 20px;
+  font-weight: 900;
+  color: #fde047;
+  background: rgba(245, 158, 11, 0.14);
+  border: 2px solid #f59e0b;
+  border-radius: 8px;
+  padding: 10px 14px;
+}
+
+.match-end-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.match-end-table th,
+.match-end-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid #334155;
+  text-align: center;
+}
+
+.match-end-table th:nth-child(2),
+.match-end-table td:nth-child(2) {
+  text-align: left;
+}
+
+.match-end-table td:nth-child(4) {
+  color: #fb923c;
+  font-weight: 800;
+}
+
+.match-end-table tr.local-row {
+  color: #fbbf24;
+}

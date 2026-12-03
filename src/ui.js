@@ -15,6 +15,7 @@ export class UI {
       playerName: document.getElementById('player-name'),
       roomCodeInput: document.getElementById('room-code-input'),
       btnCreate: document.getElementById('btn-create'),
+      matchDurationInput: document.getElementById('match-duration-input'),
       btnTestRange: document.getElementById('btn-test-range'),
       btnJoin: document.getElementById('btn-join'),
       btnOpenSettings: document.getElementById('btn-open-settings'),
@@ -70,6 +71,7 @@ export class UI {
       gluedStatus: document.getElementById('hud-glued'),
       onlineHeads: document.getElementById('hud-online-heads'),
       onlineCount: document.getElementById('hud-online-count'),
+      hudMatchTimer: document.getElementById('hud-match-timer'),
       hudOnFire: document.getElementById('hud-on-fire'),
       hudOnFireName: document.getElementById('hud-on-fire-name'),
       hudComboBanner: document.getElementById('hud-combo-banner'),
@@ -115,6 +117,7 @@ export class UI {
       lobbyRoomCode: document.getElementById('lobby-room-code'),
       lobbyPlayerCount: document.getElementById('lobby-player-count'),
       lobbyPlayersList: document.getElementById('lobby-players-list'),
+      lobbyDurationInput: document.getElementById('lobby-duration-input'),
       lobbyStatus: document.getElementById('lobby-status'),
       btnLobbyCopyCode: document.getElementById('btn-lobby-copy-code'),
       btnLobbyCopyLink: document.getElementById('btn-lobby-copy-link'),
@@ -167,6 +170,12 @@ export class UI {
 
       scoreboard: document.getElementById('scoreboard'),
       scoreboardBody: document.getElementById('scoreboard-body'),
+      matchEndOverlay: document.getElementById('match-end-overlay'),
+      matchEndWinner: document.getElementById('match-end-winner'),
+      matchEndBody: document.getElementById('match-end-body'),
+      matchEndStatus: document.getElementById('match-end-status'),
+      btnMatchRematch: document.getElementById('btn-match-rematch'),
+      btnMatchEndLeave: document.getElementById('btn-match-end-leave'),
     };
 
     this._hitmarkerTimeout = null;
@@ -184,6 +193,10 @@ export class UI {
     };
     this.selectedMap = (saved.mapId === 'random' || MAPS[saved.mapId]) ? saved.mapId : 'arena_01';
     this.selectedWeapon = WEAPONS[saved.weaponId] ? saved.weaponId : 'ak47';
+    this.matchDurationMin = this._clampMinutes(saved.matchDurationMin ?? 5);
+    if (this.el.matchDurationInput) this.el.matchDurationInput.value = String(this.matchDurationMin);
+    if (this.el.lobbyDurationInput) this.el.lobbyDurationInput.value = String(this.matchDurationMin);
+    this._lastMatchTimerSec = -1;
     if (saved.name && this.el.playerName) {
       this.el.playerName.value = saved.name;
     }
@@ -259,6 +272,24 @@ export class UI {
     }
   }
 
+  _clampMinutes(val) {
+    const n = Math.round(Number(val));
+    if (!Number.isFinite(n)) return 5;
+    return Math.max(1, Math.min(60, n));
+  }
+
+  getMatchDurationMinutes() {
+    const raw = this.el.matchDurationInput?.value ?? this.matchDurationMin;
+    this.matchDurationMin = this._clampMinutes(raw);
+    return this.matchDurationMin;
+  }
+
+  setMatchDurationMinutes(minutes) {
+    this.matchDurationMin = this._clampMinutes(minutes);
+    if (this.el.matchDurationInput) this.el.matchDurationInput.value = String(this.matchDurationMin);
+    if (this.el.lobbyDurationInput) this.el.lobbyDurationInput.value = String(this.matchDurationMin);
+  }
+
   _saveProfile() {
     try {
       const data = {
@@ -267,6 +298,7 @@ export class UI {
         appearance: this.selectedAppearance,
         mapId: this.selectedMap,
         weaponId: this.selectedWeapon,
+        matchDurationMin: this.matchDurationMin,
       };
       localStorage.setItem(PROFILE_KEY, JSON.stringify(data));
     } catch {
@@ -417,6 +449,15 @@ export class UI {
 
   _bindSelectors() {
     this.el.playerName?.addEventListener('input', () => this._saveProfile());
+    this.el.matchDurationInput?.addEventListener('change', () => {
+      this.setMatchDurationMinutes(this.el.matchDurationInput.value);
+      this._saveProfile();
+    });
+    this.el.lobbyDurationInput?.addEventListener('change', () => {
+      this.setMatchDurationMinutes(this.el.lobbyDurationInput.value);
+      this._saveProfile();
+      if (this._onMatchDurationChange) this._onMatchDurationChange(this.matchDurationMin);
+    });
 
     this.el.btnOpenCustomize?.addEventListener('click', () => {
       this._appearanceBackup = { ...this.selectedAppearance };
@@ -574,6 +615,8 @@ export class UI {
     onPreviewSetAngle,
     onLobbyStartVote,
     onLobbyLeave,
+    onMatchDurationChange,
+    onMatchRematch,
     onResume,
     onLeave,
     onToggleMusic,
@@ -592,6 +635,7 @@ export class UI {
     this._onPreviewRotate = onPreviewRotate;
     this._onPreviewZoom = onPreviewZoom;
     this._onPreviewSetAngle = onPreviewSetAngle;
+    this._onMatchDurationChange = onMatchDurationChange;
     this.el.btnCreate.addEventListener('click', () => {
       this._saveProfile();
       onCreateRoom({
@@ -600,6 +644,7 @@ export class UI {
         appearance: { ...this.selectedAppearance },
         weaponId: this.selectedWeapon,
         mode: this.getRoomMode(),
+        matchMinutes: this.getMatchDurationMinutes(),
       });
     });
 
@@ -645,6 +690,8 @@ export class UI {
     this.el.btnLobbyStartVote?.addEventListener('click', () => onLobbyStartVote && onLobbyStartVote());
     this.el.btnLobbyLeave?.addEventListener('click', () => onLobbyLeave && onLobbyLeave());
     this.el.btnVoteLeave?.addEventListener('click', () => onLobbyLeave && onLobbyLeave());
+    this.el.btnMatchRematch?.addEventListener('click', () => onMatchRematch && onMatchRematch());
+    this.el.btnMatchEndLeave?.addEventListener('click', () => onLobbyLeave && onLobbyLeave());
     this.el.btnLobbyCopyCode?.addEventListener('click', () => {
       this._copyText(this._currentRoomCode, this.el.lobbyStatus, 'Código copiado!');
     });
@@ -786,6 +833,7 @@ export class UI {
     this.el.menuScreen.classList.remove('hidden');
     this.el.lobbyOverlay?.classList.add('hidden');
     this.el.mapVoteOverlay?.classList.add('hidden');
+    this.el.matchEndOverlay?.classList.add('hidden');
     this.el.hud.classList.add('hidden');
     this.el.pauseOverlay.classList.add('hidden');
     this.el.deathOverlay.classList.add('hidden');
@@ -802,6 +850,7 @@ export class UI {
     this.el.menuScreen.classList.add('hidden');
     this.el.lobbyOverlay?.classList.add('hidden');
     this.el.mapVoteOverlay?.classList.add('hidden');
+    this.el.matchEndOverlay?.classList.add('hidden');
     this.el.hud.classList.remove('hidden');
     this.el.deathOverlay.classList.add('hidden');
   }
@@ -928,16 +977,19 @@ export class UI {
     this.el.arsenalOverlay?.classList.toggle('hidden', !visible);
   }
 
-  showLobby(roomCode, isHost, mode = 'democracy') {
+  showLobby(roomCode, isHost, mode = 'democracy', matchMinutes = null) {
     this._currentRoomCode = roomCode;
     this.el.menuScreen.classList.add('hidden');
     this.el.customizeOverlay?.classList.add('hidden');
+    this.el.matchEndOverlay?.classList.add('hidden');
     this.el.hud.classList.add('hidden');
     this.el.pauseOverlay.classList.add('hidden');
     this.el.deathOverlay.classList.add('hidden');
     this.el.mapVoteOverlay?.classList.add('hidden');
     this.el.lobbyOverlay?.classList.remove('hidden');
     if (this.el.lobbyRoomCode) this.el.lobbyRoomCode.textContent = `${roomCode} · ${ROOM_MODES[mode].label}`;
+    if (matchMinutes != null) this.setMatchDurationMinutes(matchMinutes);
+    if (this.el.lobbyDurationInput) this.el.lobbyDurationInput.disabled = !isHost;
     if (this.el.btnLobbyStartVote) {
       this.el.btnLobbyStartVote.classList.toggle('hidden', !isHost);
     }
@@ -1333,6 +1385,75 @@ export class UI {
     this._ruleVoteClockKey = seconds;
     this.el.ruleVoteTimer.textContent = `${seconds}s`;
     this.el.hudRuleTimer.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  }
+
+  updateMatchTimer(remainingSec, visible = true) {
+    const el = this.el.hudMatchTimer;
+    if (!el) return;
+    el.classList.toggle('hidden', !visible);
+    if (!visible) return;
+    const secs = Math.max(0, Math.ceil(remainingSec));
+    if (this._lastMatchTimerSec === secs) return;
+    this._lastMatchTimerSec = secs;
+    const mm = String(Math.floor(secs / 60)).padStart(2, '0');
+    const ss = String(secs % 60).padStart(2, '0');
+    el.textContent = `${mm}:${ss}`;
+    el.classList.toggle('is-warn', secs <= 60 && secs > 15);
+    el.classList.toggle('is-urgent', secs <= 15);
+  }
+
+  showMatchEnd(rankings, localId, isHost) {
+    if (!this.el.matchEndOverlay) return;
+    this.el.pauseOverlay?.classList.add('hidden');
+    this.el.deathOverlay?.classList.add('hidden');
+    this.el.arsenalOverlay?.classList.add('hidden');
+    this.el.ruleVoteOverlay?.classList.add('hidden');
+    this.el.matchEndOverlay.classList.remove('hidden');
+
+    const list = Array.isArray(rankings) ? rankings : [];
+    const top = list[0];
+    const second = list[1];
+    const isTie = top && second && top.kills === second.kills && (top.damageDealt || 0) === (second.damageDealt || 0);
+    if (this.el.matchEndWinner) {
+      this.el.matchEndWinner.textContent = !top
+        ? 'Partida encerrada'
+        : isTie
+          ? `🤝 Empate! (${top.kills} kills)`
+          : `🏆 Vencedor: ${top.name} (${top.kills} kills · ${Math.round(top.damageDealt || 0)} dano)`;
+    }
+
+    if (this.el.matchEndBody) {
+      this.el.matchEndBody.innerHTML = '';
+      list.forEach((p, idx) => {
+        const tr = document.createElement('tr');
+        if (p.id === localId) tr.className = 'local-row';
+        const tdRank = document.createElement('td');
+        tdRank.textContent = `#${idx + 1}`;
+        const tdName = document.createElement('td');
+        tdName.textContent = p.id === localId ? `${p.name} (você)` : p.name;
+        const tdKills = document.createElement('td');
+        tdKills.textContent = p.kills;
+        const tdDmg = document.createElement('td');
+        tdDmg.textContent = Math.round(p.damageDealt || 0);
+        const tdDeaths = document.createElement('td');
+        tdDeaths.textContent = p.deaths;
+        tr.append(tdRank, tdName, tdKills, tdDmg, tdDeaths);
+        this.el.matchEndBody.appendChild(tr);
+      });
+    }
+
+    if (this.el.btnMatchRematch) {
+      this.el.btnMatchRematch.classList.toggle('hidden', !isHost);
+    }
+    if (this.el.matchEndStatus) {
+      this.el.matchEndStatus.textContent = isHost
+        ? 'Tempo esgotado! Clique em Jogar Novamente para votar o próximo mapa.'
+        : 'Tempo esgotado! Aguardando o Host iniciar a próxima partida...';
+    }
+  }
+
+  hideMatchEnd() {
+    this.el.matchEndOverlay?.classList.add('hidden');
   }
 
   setRuleRequestCooldown(remainingMs) {

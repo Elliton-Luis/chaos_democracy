@@ -67,6 +67,14 @@
           </label>
         </div>
       </fieldset>
+      <div class="field match-duration-field">
+        <label for="match-duration-input">Tempo da Partida (minutos)</label>
+        <div class="duration-input-row">
+          <input id="match-duration-input" type="number" min="1" max="60" step="1" value="5" />
+          <span class="duration-unit">min</span>
+        </div>
+      </div>
+
       <button id="btn-create" class="btn btn-primary">Jogar / Criar Sala (Host)</button>
       <button id="btn-test-range" class="btn btn-secondary">Mapa de Teste (Dummy)</button>
 
@@ -199,6 +207,14 @@
       <div class="field">
         <label>Jogadores na Sala (<span id="lobby-player-count">1</span>)</label>
         <div id="lobby-players-list" class="lobby-players-list"></div>
+      </div>
+
+      <div class="field match-duration-field" id="lobby-duration-wrap">
+        <label for="lobby-duration-input">Tempo da Partida (minutos)</label>
+        <div class="duration-input-row">
+          <input id="lobby-duration-input" type="number" min="1" max="60" step="1" value="5" />
+          <span class="duration-unit">min</span>
+        </div>
       </div>
 
       <p id="lobby-status" class="status-text"></p>
@@ -337,6 +353,7 @@
     </div>
 
     <div class="hud-top-center" id="hud-online-bar">
+      <div id="hud-match-timer" class="match-timer hidden">05:00</div>
       <div id="hud-online-heads" class="online-heads"></div>
       <span id="hud-online-count" class="online-count">1 ONLINE</span>
     </div>
@@ -467,6 +484,31 @@
       <button id="btn-copy-link" class="btn btn-secondary">Copiar Link de Convite</button>
       <button id="btn-leave" class="btn btn-danger">Sair da Sala</button>
       <p id="pause-feedback" class="status-text"></p>
+    </div>
+  </div>
+
+  <!-- Tela de Fim de Partida -->
+  <div id="match-end-overlay" class="overlay hidden">
+    <div class="panel panel-match-end">
+      <h2>FIM DE PARTIDA</h2>
+      <p id="match-end-winner" class="match-end-winner">🏆 Vencedor: Jogador</p>
+      <table class="match-end-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Jogador</th>
+            <th>Kills</th>
+            <th>Dano</th>
+            <th>Mortes</th>
+          </tr>
+        </thead>
+        <tbody id="match-end-body"></tbody>
+      </table>
+      <p id="match-end-status" class="status-text"></p>
+      <div class="modal-footer-row">
+        <button type="button" id="btn-match-rematch" class="btn btn-primary">Jogar Novamente (Votar Mapa)</button>
+        <button type="button" id="btn-match-end-leave" class="btn btn-danger">Sair da Sala</button>
+      </div>
     </div>
   </div>
 
