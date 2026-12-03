@@ -2589,7 +2589,7 @@ export class Game {
 
     const fellIntoVoid = msg.cause === 'void';
     if (!fellIntoVoid) {
-      const isIce = Boolean(this.mapData?.icePhysics);
+      const isIce = Boolean(this.mapData?.icePhysics || this._chaosEffects.ice);
       if (victim.id !== this.localPlayer?.id) {
         victim.startRagdoll(pushDir, ragdollPower, isIce);
       } else if (!this._chaosEffects.invisible) {

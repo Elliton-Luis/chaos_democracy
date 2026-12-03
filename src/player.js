@@ -772,7 +772,7 @@ export class Player {
         r.vrz *= 0.65;
       } else {
         r.vy = 0;
-        const dragRate = r.isIce ? 1.05 : 6.5;
+        const dragRate = r.isIce ? 0.42 : 6.5;
         const groundDrag = Math.max(0, 1 - dt * dragRate);
         r.vx *= groundDrag;
         r.vz *= groundDrag;

@@ -1801,7 +1801,7 @@ export const MAPS = {
     floorMat: 'ice',
     perimeterMat: 'snowWall',
     icePhysics: true,
-    groundFriction: 0.17,
+    groundFriction: 0.065,
     obstacles: [
       // Ilha/pavilhão central elevado de concreto/gelo (y = 2.6m) com parapeitos vazados
       { x: 0, y: 1.3, z: 0, w: 10, h: 2.6, d: 10, mat: 'concrete' },

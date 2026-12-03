@@ -544,6 +544,7 @@ export class World {
   }
 
   setChaosIce(active) {
+    this._chaosIce = Boolean(active);
     this.floor.material = active ? this.materials.ice : this.baseFloorMaterial;
   }
 
@@ -1357,7 +1358,9 @@ export class World {
         g.y = floorY;
         if (Math.abs(g.vy) > 1.2) bounced = true;
         g.vy = Math.abs(g.vy) > 0.8 ? -g.vy * 0.42 : 0;
-        const slideDrag = this.mapData.icePhysics ? 0.982 : 0.78;
+        const isIce = Boolean(this.mapData.icePhysics || this._chaosIce);
+        // No gelo, granadas, flash, recursão e MGL deslizam quase sem atrito pelo chão inteiro!
+        const slideDrag = isIce ? 0.996 : 0.78;
         g.vx *= slideDrag;
         g.vz *= slideDrag;
       } else {

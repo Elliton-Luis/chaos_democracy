@@ -111,7 +111,7 @@ export const CHAOS_RULES = {
 
   // ---- Regras Clássicas com Ícones & Cores ----
   moon: { icon: '🌙', accent: '#60a5fa', tag: 'FÍSICA', name: 'Gravidade de Lua', description: 'A gravidade cai para 40%. Todo mundo flutua antes de pousar.', effects: { gravity: 0.4 } },
-  ice: { icon: '🧊', accent: '#67e8f9', tag: 'FÍSICA', name: 'Sabão Congelado', description: 'O chão vira gelo puro. Boa sorte tentando frear.', effects: { ice: true, friction: 0.11 } },
+  ice: { icon: '🧊', accent: '#67e8f9', tag: 'FÍSICA', name: 'Sabão Congelado', description: 'O chão vira gelo puro. Boa sorte tentando frear.', effects: { ice: true, friction: 0.065 } },
   sticky: { icon: '🍯', accent: '#fbbf24', tag: 'FÍSICA', name: 'Paredes de Cola', description: 'Encostou numa parede no ar? Você gruda e desliza bem devagar.', effects: { stickyWalls: true } },
   invisible: { icon: '👻', accent: '#c4b5fd', tag: 'CAOS', name: 'Cadê Todo Mundo?', description: 'Jogadores e nomes somem. Só tiros e sons entregam posições.', effects: { invisible: true } },
   infinite_ammo: { icon: '♾️', accent: '#34d399', tag: 'ARMAS', name: 'Carregador Sem Fundo', description: 'Sem recarga e granadas/utilitários liberados quase sem espera.', effects: { infiniteAmmo: true } },
