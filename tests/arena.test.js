@@ -89,11 +89,15 @@ test('as espirais avançam para além da arena com lajes cada vez menores e mais
   const obstacles = practiceCourseObstacles();
   let offset = 0;
   for (const { pads, checkpoints } of PRACTICE_COURSES) {
-    assert.ok(Math.abs(pads.at(-1)[0]) > MAPS.shooting_range.size / 2 + 10);
+    assert.equal(pads.length, 200);
+    assert.ok(Math.abs(pads.at(-1)[0]) > 100);
+    assert.ok(pads.at(-1)[1] > 150);
+    assert.ok(checkpoints.includes(190));
     for (let i = 1; i < pads.length; i++) {
       assert.ok(pads[i][1] > pads[i - 1][1]);
       assert.ok(pads[i][3] < pads[i - 1][3]);
       if (i > 1) assert.ok(obstacles[offset + i].h < obstacles[offset + i - 1].h);
+      if (i > 13) assert.ok(Math.hypot(pads[i][0] - pads[i - 1][0], pads[i][2] - pads[i - 1][2]) > 5.5);
     }
     assert.ok(checkpoints.at(-1) < pads.length - 1);
     offset += pads.length;

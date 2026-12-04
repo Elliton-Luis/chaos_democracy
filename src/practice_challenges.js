@@ -7,16 +7,20 @@ const EAST_PADS = [
   [17, 0.24, 19, 3.1], [19.5, 0.9, 13.6, 2.8], [16.4, 1.55, 8.7, 2.7],
   [20, 2.2, 4, 2.6], [16, 2.85, 0.1, 2.5], [19.7, 3.5, -4.55, 2.4],
   [16.35, 4.15, -9.3, 2.3], [19.8, 4.8, -14, 2.2],
-  [24, 5.45, -14, 2.1], [27, 6.1, -9, 2.05], [24, 6.75, -4, 2],
-  [19, 7.4, -7, 1.95], [22, 8.05, -12, 1.9], [27, 8.7, -15, 1.85],
-  [32, 9.35, -12, 1.8], [35, 10, -7, 1.75], [32, 10.65, -2, 1.7],
-  [27, 11.3, -5, 1.65], [30, 11.95, -10, 1.6], [35, 12.6, -13, 1.55],
-  [40, 13.25, -10, 1.5],
+  [24, 5.6, -14, 2.1], [29, 6.4, -14, 2.08], [34, 7.2, -14, 2.06],
+  [39, 8, -14, 2.04], [44, 8.8, -14, 2.02],
+  ...Array.from({ length: 187 }, (_, n) => {
+    const angle = n * Math.PI / 3;
+    return [49 + n * 0.65 + 6.2 * (Math.cos(angle) - 1), 9.6 + n * 0.8,
+      -14 + 6.2 * Math.sin(angle), 2 - n * 0.95 / 186];
+  }),
 ];
 
+const CHECKPOINTS = [0, 3, 6, ...Array.from({ length: 19 }, (_, i) => (i + 1) * 10)];
+
 export const PRACTICE_COURSES = [
-  { id: 'parkour_east', name: 'Espiral do Estaleiro', color: 0x67e8f9, checkpoints: [0, 3, 6, 10, 14, 18], pads: EAST_PADS },
-  { id: 'parkour_west', name: 'Espiral no Céu', color: 0xfbbf24, checkpoints: [0, 3, 6, 10, 14, 18],
+  { id: 'parkour_east', name: 'Espiral do Estaleiro', color: 0x67e8f9, checkpoints: CHECKPOINTS, pads: EAST_PADS },
+  { id: 'parkour_west', name: 'Espiral no Céu', color: 0xfbbf24, checkpoints: CHECKPOINTS,
     pads: EAST_PADS.map(([x, y, z, size]) => [-x, y, z, size]) },
 ];
 
@@ -32,7 +36,7 @@ const PROFILE_KEY = 'arena97_practice_achievements_v1';
 
 export function practiceCourseObstacles() {
   return PRACTICE_COURSES.flatMap(({ pads }) => pads.map(([x, top, z, size], i) => {
-    const h = i === 0 ? top : Math.max(0.16, 0.48 - i * 0.016);
+    const h = i === 0 ? top : 0.48 - i * 0.0016;
     return { x, y: top - h / 2, z, w: size, d: size, h, mat: 'concrete' };
   }));
 }

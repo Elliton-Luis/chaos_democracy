@@ -3106,6 +3106,10 @@ export class Game {
         }
       }
 
+      if (this.mapData?.practiceCourses && this.world.skyDome) {
+        this.world.skyDome.position.copy(this.camera.position);
+        this.world.skyDome.updateMatrix();
+      }
       this.audio.updateHurricane(this.inMatch ? this.world.hurricane : null, this.camera.position, frameDt);
       this.renderer.render(this.scene, this.camera);
 
