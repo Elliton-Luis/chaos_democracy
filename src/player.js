@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { COSMETICS, DEFAULT_APPEARANCE, MATCH, PLAYER, SKINS } from './config.js';
 import { createExtrudedWeaponGeometry } from './textures.js';
+import { createReloadVisual, reloadPose, updateReloadVisual } from './reload_visual.js';
 
 function flatMat(color) {
   return new THREE.MeshLambertMaterial({ color, flatShading: true });
@@ -739,6 +740,11 @@ export class Player {
         disposeVisualTree(this.viewmodelWeapon);
       }
       this.viewmodelWeapon = buildWeaponMesh(weaponId);
+      const reloadVisual = createReloadVisual(weaponId, COSMETICS.skinTones[this.appearance.skinTone].color);
+      if (reloadVisual) {
+        this.viewmodelWeapon.userData.reloadVisual = reloadVisual;
+        this.viewmodelWeapon.add(reloadVisual);
+      }
       if (weaponId === 'throwing_knives') {
         const grip = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.145, 0.27),
           flatMat(COSMETICS.skinTones[this.appearance.skinTone].color));
@@ -1001,8 +1007,11 @@ export class Player {
 
       this.recoilOffset = Math.max(0, this.recoilOffset - dt * 0.42);
       this.recoilPitch = Math.max(0, this.recoilPitch - dt * 1.15);
-      const reloadDrop = isReloading ? -0.18 : 0;
-      const reloadTilt = isReloading ? -0.55 : 0;
+      const reloadVisual = this.viewmodelWeapon?.userData.reloadVisual;
+      const reload = reloadPose(reloadVisual?.userData.kind, isReloading ? fpAnim?.reloadProgress ?? 0 : 0);
+      updateReloadVisual(reloadVisual, fpAnim?.reloadProgress ?? 0, isReloading);
+      const reloadDrop = -0.08 * reload.envelope;
+      const reloadTilt = reload.tiltX;
       const aimDamp = isAiming ? 0.3 : 1;
       const bobX = (fpAnim?.bobX || 0) * aimDamp;
       const bobY = (fpAnim?.bobY || 0) * aimDamp;
@@ -1072,7 +1081,7 @@ export class Player {
       const targetRotX = reloadTilt + this.recoilPitch + swingRotX;
       this.viewmodel.rotation.x += (targetRotX - this.viewmodel.rotation.x) * Math.min(1, dt * 22);
       this.viewmodel.rotation.y += (swingRotY - this.viewmodel.rotation.y) * Math.min(1, dt * 22);
-      this.viewmodel.rotation.z += (swingRotZ - this.viewmodel.rotation.z) * Math.min(1, dt * 22);
+      this.viewmodel.rotation.z += (swingRotZ + reload.tiltZ - this.viewmodel.rotation.z) * Math.min(1, dt * 22);
     }
 
     if (this.hitFlashTimer > 0) {

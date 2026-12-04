@@ -6,6 +6,7 @@ import { addFlagTower, FlagRound, normalizeMatchObjective, rankMatchPlayers } fr
 import { ODD_WEAPONS } from '../src/odd_weapons.js';
 import { ODD_WEAPON_ART } from '../src/odd_weapon_art.js';
 import { Weapon } from '../src/weapon.js';
+import { RELOAD_PROFILES, createReloadVisual, reloadPose, updateReloadVisual } from '../src/reload_visual.js';
 import { ACCUMULATE_RULE, CHOOSE_RULE, MYSTERY_RULE, RuleVoteRound, TEST_RULE_IDS, getChaosEffects } from '../src/rule_vote.js';
 import { buildCollidersFromMap, stepPlayerPhysics } from '../src/physics.js';
 import { PracticeBot } from '../src/practice_bot.js';
@@ -261,6 +262,25 @@ test('a recarga lenta preserva o progresso quando a regra muda', () => {
   weapon.setChaosHandling(getChaosEffects(['slow_reload']).reloadMult, false);
   assert.equal(weapon.reloadTimer / weapon.reloadDuration, 0.5);
   assert.ok(weapon.update(weapon.reloadDuration / 2).reloadFinished);
+});
+
+test('cada arma recarregável tem suprimento visual e animação sincronizada', () => {
+  for (const weapon of WEAPON_LIST.filter((cfg) => !cfg.melee && cfg.reloadTime > 0)) {
+    assert.ok(RELOAD_PROFILES[weapon.id], weapon.id);
+    const visual = createReloadVisual(weapon.id, 0xc69373);
+    assert.ok(visual && !visual.visible, weapon.id);
+    updateReloadVisual(visual, 0.25, true);
+    assert.ok(visual.visible, weapon.id);
+    const before = visual.position.clone();
+    updateReloadVisual(visual, 0.7, true);
+    assert.ok(visual.position.distanceTo(before) > 0.01, weapon.id);
+    updateReloadVisual(visual, 0, false);
+    assert.equal(visual.visible, false, weapon.id);
+    assert.equal(reloadPose(RELOAD_PROFILES[weapon.id][0], 1).envelope, 0);
+  }
+  assert.equal(RELOAD_PROFILES.confetti_pistol[0], 'confetti');
+  assert.equal(RELOAD_PROFILES.prism_pistol[0], 'prism');
+  assert.equal(RELOAD_PROFILES.espresso_pistol[0], 'coffee');
 });
 
 test('os bots de teste completam a patrulha e pulam com a física do estande', () => {

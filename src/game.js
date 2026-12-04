@@ -3187,11 +3187,13 @@ export class Game {
     const bobY = Math.abs(Math.sin(this._fpBobPhase)) * 0.016 * bobScale;
 
     this.ui.updateWeaponSprite();
+    if (this.weapon.config.hasScope) this.ui.setScoped(this._isAiming && !this.weapon.reloading);
     local.updateVisuals(dt, this.weapon.reloading, {
+      reloadProgress: this.weapon.reloading ? 1 - this.weapon.reloadTimer / this.weapon.reloadDuration : 0,
       knifeThrowElapsed: local.knifeThrowStarted == null ? Infinity : (this._gameTimeMs - local.knifeThrowStarted) / 1000,
-      scoped: this._isAiming && Boolean(this.weapon.config.hasScope),
+      scoped: this._isAiming && !this.weapon.reloading && Boolean(this.weapon.config.hasScope),
       transparentSight: this._isAiming && Boolean(this.weapon.config.transparentSight),
-      aiming: this._isAiming,
+      aiming: this._isAiming && !this.weapon.reloading,
       bobX,
       bobY,
       swayX: this._fpSwayX * 0.004,
