@@ -440,8 +440,8 @@ export const WEAPONS = {
   },
   gravity_launcher: {
     id: 'gravity_launcher', slot: 22, name: 'Buraco de Bolso', shortName: 'GRAVIDADE',
-    summary: 'Cria uma sucção que arrasta jogadores por 2s · Sem dano',
-    utilityImpact: 'pull', splashRadius: 8, pullDuration: 2, pullAcceleration: 125,
+    summary: 'Cria uma sucção que arrasta jogadores por 3,4s · Sem dano',
+    utilityImpact: 'pull', splashRadius: 8, pullDuration: 3.4, pullAcceleration: 125,
     explosive: true, projectileSpeed: 30, projectileLifetime: 1.8,
     rpm: 30, damage: 0, pellets: 1, magSize: 1, reloadTime: 2,
     spread: 0, adsSpread: 0, adsFov: 60, moveSpeedMult: 0.94,
@@ -464,6 +464,22 @@ export const WEAPONS = {
     rpm: 40, damage: 0, pellets: 1, magSize: 1, reloadTime: 1.65,
     spread: 0, adsSpread: 0, adsFov: 62, moveSpeedMult: 0.98,
     tracerColor: 0xfbbf24, recoilKick: 0.07, cameraKick: 0.025, soundProfile: 'wind',
+  },
+  arc_carbine: {
+    id: 'arc_carbine', slot: 25, name: 'Carabina Relâmpago', shortName: 'RAIO',
+    summary: 'Ao acertar, o raio salta para até dois alvos próximos',
+    rpm: 145, damage: 22, headshotMultiplier: 1.55, pellets: 1, magSize: 8, reloadTime: 1.95,
+    maxRange: 85, automatic: false, spread: 0.013, adsSpread: 0.003, adsFov: 62,
+    moveSpeedMult: 0.96, tracerColor: 0x52ddff, tracerSpeed: 165, tracerDuration: 0.09,
+    recoilKick: 0.054, cameraKick: 0.016, soundProfile: 'rifle', chain: { range: 6, damage: [14, 8] },
+  },
+  mark_pistol: {
+    id: 'mark_pistol', slot: 26, name: 'Pistola Carimbo', shortName: 'CARIMBO',
+    summary: 'Marca por 4s: seu próximo acerto com outra arma dá +15 de dano',
+    rpm: 175, damage: 19, headshotMultiplier: 1.6, pellets: 1, magSize: 6, reloadTime: 1.55,
+    maxRange: 60, automatic: false, spread: 0.017, adsSpread: 0.007, adsFov: 66,
+    moveSpeedMult: 1.05, tracerColor: 0xf472b6, tracerSpeed: 145, tracerDuration: 0.10,
+    recoilKick: 0.06, cameraKick: 0.014, soundProfile: 'rifle', mark: { duration: 4, bonusDamage: 15 },
   },
   minigun: {
     id: 'minigun',
@@ -811,6 +827,20 @@ export const WEAPONS = {
       color: 0x34d399,
     },
   },
+  guard_blade: {
+    id: 'guard_blade', slot: 27, name: 'Espada-Guarda', shortName: 'GUARDA',
+    summary: '38 dano · Botão direito: reduz o dano recebido em 75% por 1,2s',
+    melee: true, moveSpeedMult: 1.08, rpm: 100, damage: 38, range: 2.75, swingType: 'slash',
+    magSize: 1, reloadTime: 0, automatic: false, cameraKick: 0.023,
+    skill: { name: 'Guarda de Aço', type: 'guard', cooldown: 7, duration: 1.2, damageMult: 0.25, color: 0x55cfff },
+  },
+  spring_staff: {
+    id: 'spring_staff', slot: 28, name: 'Bastão de Mola', shortName: 'MOLA',
+    summary: '32 dano · Botão direito: arremessa um alvo para cima',
+    melee: true, moveSpeedMult: 1.1, rpm: 105, damage: 32, range: 3.05, swingType: 'thrust',
+    magSize: 1, reloadTime: 0, automatic: false, cameraKick: 0.024,
+    skill: { name: 'Elevador', type: 'spring_launch', cooldown: 5.5, range: 3.75, damage: 22, lift: 12, color: 0xfde047 },
+  },
   // ---- 6 Novas Armas Famosas & Diferenciadas ----
   flamethrower: {
     id: 'flamethrower',
@@ -949,12 +979,9 @@ export const WEAPONS = {
     soundProfile: 'throwing_knives',
     silenced: true,
     isThrowingKnife: true,
-    explosive: true,
-    utilityImpact: 'pellet',
-    projectileSpeed: 36,
-    projectileGravity: 5,
-    projectileLifetime: 0.84,
-    splashRadius: 0.45,
+    projectileSpeed: 29,
+    projectileGravity: 4.5,
+    projectileLifetime: 1.05,
     moveSpeedMult: 1.12,
     rpm: 170,
     damage: 26,
@@ -986,6 +1013,7 @@ export const WEAPON_LIST = [
   WEAPONS.gravity_launcher,
   WEAPONS.glue_launcher,
   WEAPONS.blink_launcher,
+  WEAPONS.arc_carbine,
   WEAPONS.minigun,
   WEAPONS.flamethrower,
   WEAPONS.grenade_launcher,
@@ -998,6 +1026,7 @@ export const WEAPON_LIST = [
   WEAPONS.uzi,
   WEAPONS.tec9,
   WEAPONS.throwing_knives,
+  WEAPONS.mark_pistol,
   WEAPONS.knife,
   WEAPONS.katana,
   WEAPONS.axe,
@@ -1005,6 +1034,8 @@ export const WEAPON_LIST = [
   WEAPONS.scythe,
   WEAPONS.spear,
   ...ODD_WEAPONS,
+  WEAPONS.guard_blade,
+  WEAPONS.spring_staff,
 ];
 
 export const EFFECTS = {
@@ -1957,8 +1988,8 @@ export const MATCH = {
 };
 
 export const WEAPON_CATEGORIES = {
-  primary: ['smg', 'shotgun', 'sniper', 'ak47', 'm4a1', 'bazooka', 'rpg', 'wind_launcher', 'gravity_launcher', 'glue_launcher', 'blink_launcher', 'minigun', 'flamethrower', 'grenade_launcher', 'crossbow', 'railgun'],
-  secondary: ['shorty', 'revolver', 'deagle', 'pistol9mm', 'uzi', 'tec9', 'throwing_knives'],
-  melee: ['knife', 'katana', 'axe', 'sledgehammer', 'scythe', 'spear'],
+  primary: ['smg', 'shotgun', 'sniper', 'ak47', 'm4a1', 'bazooka', 'rpg', 'wind_launcher', 'gravity_launcher', 'glue_launcher', 'blink_launcher', 'arc_carbine', 'minigun', 'flamethrower', 'grenade_launcher', 'crossbow', 'railgun'],
+  secondary: ['shorty', 'revolver', 'deagle', 'pistol9mm', 'uzi', 'tec9', 'throwing_knives', 'mark_pistol'],
+  melee: ['knife', 'katana', 'axe', 'sledgehammer', 'scythe', 'spear', 'guard_blade', 'spring_staff'],
 };
 for (const weapon of ODD_WEAPONS) WEAPON_CATEGORIES[weapon.category].push(weapon.id);

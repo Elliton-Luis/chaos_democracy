@@ -115,7 +115,7 @@ const extrudedWeaponMat = new THREE.MeshLambertMaterial({
   flatShading: true,
 });
 
-const MELEE_IDS = new Set(['knife', 'katana', 'axe', 'sledgehammer', 'scythe', 'spear']);
+const MELEE_IDS = new Set(['knife', 'katana', 'axe', 'sledgehammer', 'scythe', 'spear', 'guard_blade', 'spring_staff', 'throwing_knives']);
 const glueRingGeo = new THREE.RingGeometry(0.31, 0.48, 18);
 const glueRingMat = new THREE.MeshBasicMaterial({ color: 0xb6ff36, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
 const umbrellaCanopyGeo = new THREE.ConeGeometry(0.64, 0.27, 8, 1, true).toNonIndexed();
@@ -229,6 +229,9 @@ export class Player {
     this.oddSkillReady = new Map();
     this.oddStatus = {};
     this.gravityPull = null;
+    this.guardUntil = 0;
+    this.weaponMark = null;
+    this.abilityReadyAt = new Map();
     this.glueRing = null;
     this.warpId = null;
     this.lastUtilityThrowAt = new Map();
@@ -772,6 +775,8 @@ export class Player {
     this.oddSkillReady.clear();
     this.oddStatus = {};
     this.gravityPull = null;
+    this.guardUntil = 0;
+    this.weaponMark = null;
     this.setGlueVisual(false);
     this.healthRegenTimer = 0;
     this.alive = true;
@@ -1033,7 +1038,13 @@ export class Player {
         const arc = Math.sin(progress * Math.PI);
         const power = this.meleeIsSkill ? 1.35 : 1.0;
 
-        if (this.meleeSwingType === 'thrust') {
+        if (this.meleeSwingType === 'throw') {
+          const flick = Math.sin(Math.PI * Math.min(1, progress * 1.75));
+          swingZ = -0.34 * flick;
+          swingY = -0.3 * arc;
+          swingRotX = -1.1 * flick;
+          swingRotZ = 0.55 * arc;
+        } else if (this.meleeSwingType === 'thrust') {
           swingZ = -0.32 * arc * power;
           swingX = -0.08 * arc;
           swingRotX = -0.18 * arc;

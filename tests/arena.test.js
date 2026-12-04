@@ -9,7 +9,7 @@ import { Weapon } from '../src/weapon.js';
 import { ACCUMULATE_RULE, CHOOSE_RULE, MYSTERY_RULE, RuleVoteRound, TEST_RULE_IDS, getChaosEffects } from '../src/rule_vote.js';
 import { buildCollidersFromMap, stepPlayerPhysics } from '../src/physics.js';
 import { PracticeBot } from '../src/practice_bot.js';
-import { PRACTICE_COURSES, PracticeChallenges } from '../src/practice_challenges.js';
+import { PRACTICE_COURSES, PracticeChallenges, practiceCourseObstacles } from '../src/practice_challenges.js';
 import { batchStaticMeshes, DenseInstances } from '../src/render_optimization.js';
 import { World } from '../src/world.js';
 import { applyHurricaneWind } from '../src/hurricane.js';
@@ -82,6 +82,21 @@ test('os saltos longos dos dois percursos têm uma aterrissagem possível sobre 
       }
       assert.ok(reachable, `${id} · salto ${i}`);
     }
+  }
+});
+
+test('as espirais avançam para além da arena com lajes cada vez menores e mais finas', () => {
+  const obstacles = practiceCourseObstacles();
+  let offset = 0;
+  for (const { pads, checkpoints } of PRACTICE_COURSES) {
+    assert.ok(Math.abs(pads.at(-1)[0]) > MAPS.shooting_range.size / 2 + 10);
+    for (let i = 1; i < pads.length; i++) {
+      assert.ok(pads[i][1] > pads[i - 1][1]);
+      assert.ok(pads[i][3] < pads[i - 1][3]);
+      if (i > 1) assert.ok(obstacles[offset + i].h < obstacles[offset + i - 1].h);
+    }
+    assert.ok(checkpoints.at(-1) < pads.length - 1);
+    offset += pads.length;
   }
 });
 

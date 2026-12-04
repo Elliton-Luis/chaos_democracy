@@ -1037,6 +1037,29 @@ function drawWeaponPixelArt64(weaponId) {
     px(47, 14, 4, 4, '#374151');
     px(51, 13, 12, 6, '#111827');
     px(52, 14, 10, 1, '#4b5563');
+  } else if (weaponId === 'arc_carbine') {
+    px(3, 15, 54, 8, '#153044');
+    px(10, 12, 34, 5, '#24556e');
+    px(15, 17, 39, 3, '#52ddff');
+    px(25, 22, 8, 9, '#153044');
+    for (let x = 35; x < 60; x += 6) px(x, 12, 3, 13, '#7bf3ff');
+  } else if (weaponId === 'mark_pistol') {
+    px(19, 12, 34, 9, '#3f1740');
+    px(17, 14, 42, 4, '#f472b6');
+    px(22, 18, 9, 14, '#531e52');
+    px(38, 10, 10, 5, '#be185d');
+    px(54, 12, 5, 9, '#fbcfe8');
+  } else if (weaponId === 'guard_blade') {
+    px(4, 17, 17, 5, '#253754');
+    px(21, 10, 5, 18, '#55cfff');
+    px(26, 14, 29, 11, '#91a9c5');
+    px(26, 14, 29, 3, '#e0f2fe');
+    px(55, 17, 8, 5, '#b9daf2');
+  } else if (weaponId === 'spring_staff') {
+    px(3, 17, 52, 5, '#674023');
+    px(8, 15, 12, 9, '#27272a');
+    for (let x = 32; x < 58; x += 5) px(x, 13, 3, 13, '#facc15');
+    px(57, 11, 6, 17, '#a16207');
   } else if (weaponId === 'throwing_knives') {
     // Uma única faca na mão, pronta para o arremesso.
     px(10, 16, 12, 4, '#1f2937');

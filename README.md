@@ -53,7 +53,9 @@ Entre as regras: chão de gelo, paredes grudentas, jogadores invisíveis, muniç
 
 **Derrubar uma Regra** e **Banir uma Arma** abrem uma segunda votação dentro dos mesmos 20 segundos. O banimento dura até a troca de mapa. **Carregador Sem Fundo** vale para todas as armas e libera granadas de fragmentação, flashes, bombas de recursão e Molotovs, com apenas um intervalo curto entre arremessos.
 
-**Buraco de Bolso** arrasta jogadores para o impacto por 1,4 segundo, **Cuspidor de Cola** marca os alvos em verde e reduz a velocidade por 2,5 segundos e **Atalho de Bolso** teleporta o atirador para uma superfície livre perto do impacto. As três são primárias e não causam dano direto.
+**Buraco de Bolso** arrasta jogadores para o impacto por 3,4 segundos, **Cuspidor de Cola** marca os alvos em verde e reduz a velocidade por 2,5 segundos e **Atalho de Bolso** teleporta o atirador para uma superfície livre perto do impacto. As três são primárias e não causam dano direto.
+
+A **Carabina Relâmpago** encadeia o tiro em até dois alvos próximos. A **Pistola Carimbo** marca o alvo por 4 segundos para um acerto com outra arma. Com o botão direito, a **Espada-Guarda** reduz o dano recebido e o **Bastão de Mola** joga um alvo para cima. As **Facas Arremessáveis** giram no ar e atingem apenas por contato.
 
 Os seis mapas de partida têm passarelas com dois acessos, mirantes e paredes de cobertura. As rotas pelo chão passam por baixo das estruturas.
 

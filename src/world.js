@@ -332,9 +332,10 @@ export class World {
         add(stripe, x, y + 0.019, z + size * 0.34);
         if (checkpoints.includes(i) && i !== 0) add(new THREE.BoxGeometry(size * 0.65, 0.035, 0.48), x, y + 0.028, z, checkpointMat);
       });
-      const [x, y, z] = pads.at(-1);
-      add(new THREE.BoxGeometry(0.08, 1.9, 0.08), x + 1, y + 0.95, z - 1);
-      add(new THREE.BoxGeometry(0.75, 0.4, 0.05), x + 0.63, y + 1.65, z - 1);
+      const [x, y, z, size] = pads.at(-1);
+      const edge = size * 0.38;
+      add(new THREE.BoxGeometry(0.08, 1.9, 0.08), x + edge, y + 0.95, z - edge);
+      add(new THREE.BoxGeometry(0.75, 0.4, 0.05), x + edge - 0.37, y + 1.65, z - edge);
     }
   }
 
@@ -1107,7 +1108,22 @@ export class World {
     );
     hitMesh.userData.rocketId = id;
 
-    group.add(body, nose, flame, hitMesh);
+    let knife = null;
+    if (cfg?.isThrowingKnife) {
+      knife = new THREE.Group();
+      const blade = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.44, 4), new THREE.MeshLambertMaterial({ color: 0xe2e8f0 }));
+      blade.rotation.x = -Math.PI / 2;
+      blade.scale.x = 0.34;
+      blade.position.z = -0.12;
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.075, 0.18), new THREE.MeshLambertMaterial({ color: 0x3f3029 }));
+      handle.position.z = 0.16;
+      knife.add(blade, handle);
+      group.add(knife);
+      for (const part of [body, nose, flame, hitMesh]) {
+        part.geometry.dispose();
+        part.material.dispose();
+      }
+    } else group.add(body, nose, flame, hitMesh);
     group.position.set(origin.x, origin.y, origin.z);
 
     const dir = new THREE.Vector3(direction.x, direction.y, direction.z).normalize();
@@ -1144,6 +1160,7 @@ export class World {
       group,
       hitMesh,
       flame,
+      knife,
     };
 
     this.rockets.set(id, rocket);
@@ -1152,7 +1169,7 @@ export class World {
 
   getRocketHitMeshes(out = []) {
     for (const r of this.rockets.values()) {
-      out.push(r.hitMesh);
+      if (!r.knife) out.push(r.hitMesh);
     }
     return out;
   }
@@ -1224,7 +1241,8 @@ export class World {
       r.y += r.dy * stepDist;
       r.z += r.dz * stepDist;
       r.group.position.set(r.x, r.y, r.z);
-      r.flame.rotation.z += dt * 18;
+      if (r.knife) r.knife.rotation.x += dt * 25;
+      else r.flame.rotation.z += dt * 18;
       r.group.updateMatrixWorld(true);
 
       // 2. Checa colisão direta com jogadores vivos
@@ -1244,7 +1262,7 @@ export class World {
       for (const p of players.values()) {
         if (hitPlayerId) break;
         if (!p.alive) continue;
-        if (p.id === r.shooterId && r.age < 0.14) continue;
+        if (p.id === r.shooterId && (r.knife || r.age < 0.14)) continue;
         const horizDist = Math.hypot(r.x - p.x, r.z - p.z);
         const hitHeight = r.isPellet && p.crouching ? PLAYER.CROUCH_EYE_HEIGHT + 0.15 : 1.9;
         if (horizDist <= 0.55 && r.y >= p.y - 0.1 && r.y <= p.y + hitHeight) {
@@ -1264,7 +1282,7 @@ export class World {
 
       // 3. Fumaça suave saindo da cauda enquanto voa!
       r.smokeAcc += dt;
-      if (r.smokeAcc >= 0.028 && !r.isPellet) {
+      if (!r.knife && !r.isPellet && r.smokeAcc >= 0.028) {
         r.smokeAcc = 0;
         this.addSmokePuff(
           {

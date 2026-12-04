@@ -3,23 +3,26 @@ export const PRACTICE_VOID = [
   { minX: -22, maxX: -14.5, minZ: -21.5, maxZ: 15.8 },
 ];
 
+const EAST_PADS = [
+  [17, 0.24, 19, 3.1], [19.5, 0.9, 13.6, 2.8], [16.4, 1.55, 8.7, 2.7],
+  [20, 2.2, 4, 2.6], [16, 2.85, 0.1, 2.5], [19.7, 3.5, -4.55, 2.4],
+  [16.35, 4.15, -9.3, 2.3], [19.8, 4.8, -14, 2.2],
+  [24, 5.45, -14, 2.1], [27, 6.1, -9, 2.05], [24, 6.75, -4, 2],
+  [19, 7.4, -7, 1.95], [22, 8.05, -12, 1.9], [27, 8.7, -15, 1.85],
+  [32, 9.35, -12, 1.8], [35, 10, -7, 1.75], [32, 10.65, -2, 1.7],
+  [27, 11.3, -5, 1.65], [30, 11.95, -10, 1.6], [35, 12.6, -13, 1.55],
+  [40, 13.25, -10, 1.5],
+];
+
 export const PRACTICE_COURSES = [
-  { id: 'parkour_east', name: 'Escada do Estaleiro', color: 0x67e8f9, checkpoints: [0, 3, 6], pads: [
-    [17, 0.24, 19, 3.1], [19.5, 0.9, 13.6, 2.4], [16.4, 1.55, 8.7, 2.4],
-    [20, 2.2, 4, 2.8], [16, 2.85, 0.1, 2.25], [19.7, 3.5, -4.55, 2.25],
-    [16.35, 4.15, -9.3, 2.8], [19.8, 4.8, -14, 2.25], [15.9, 5.45, -18.7, 2.6],
-    [20.2, 6.1, -18.1, 2.25], [17.4, 6.75, -13.1, 2.6],
-  ] },
-  { id: 'parkour_west', name: 'Zigue-Zague no Céu', color: 0xfbbf24, checkpoints: [0, 3, 6], pads: [
-    [-18, 0.24, 19, 3.0], [-20, 1.0, 13.1, 2.05], [-15.8, 1.75, 8.4, 2.0],
-    [-20.3, 2.5, 3.95, 2.65], [-16.1, 3.25, -0.9, 1.9], [-20.2, 4, -5.65, 1.9],
-    [-15.85, 4.75, -10.3, 2.6], [-20.2, 5.5, -15.0, 1.95], [-16.1, 6.2, -19.55, 2.45],
-  ] },
+  { id: 'parkour_east', name: 'Espiral do Estaleiro', color: 0x67e8f9, checkpoints: [0, 3, 6, 10, 14, 18], pads: EAST_PADS },
+  { id: 'parkour_west', name: 'Espiral no Céu', color: 0xfbbf24, checkpoints: [0, 3, 6, 10, 14, 18],
+    pads: EAST_PADS.map(([x, y, z, size]) => [-x, y, z, size]) },
 ];
 
 export const PRACTICE_ACHIEVEMENTS = {
-  parkour_east: { title: 'Escada do Estaleiro', text: 'Chegou à bandeira leste sem a Minigun na mão.', hint: 'Parkour leste · sem Minigun na chegada', art: 'parkour', color: '#67e8f9' },
-  parkour_west: { title: 'Zigue-Zague no Céu', text: 'Conquistou o percurso oeste sem a Minigun na mão.', hint: 'Parkour oeste · sem Minigun na chegada', art: 'parkour', color: '#fbbf24' },
+  parkour_east: { title: 'Espiral do Estaleiro', text: 'Chegou à bandeira leste sem a Minigun na mão.', hint: 'Parkour leste · sem Minigun na chegada', art: 'parkour', color: '#67e8f9' },
+  parkour_west: { title: 'Espiral no Céu', text: 'Conquistou o percurso oeste sem a Minigun na mão.', hint: 'Parkour oeste · sem Minigun na chegada', art: 'parkour', color: '#fbbf24' },
   long_shot: { title: 'De Outra Cidade', text: 'Acertou um alvo a pelo menos 35 metros.', hint: 'Acerte um alvo a 35 m', art: 'shot', color: '#fca5a5' },
   moving_shot: { title: 'Mira no Movimento', text: 'Acertou um bot em movimento a pelo menos 20 metros.', hint: 'Acerte um bot móvel a 20 m', art: 'shot', color: '#a7f3d0' },
   prism_shot: { title: 'Geometria Aplicada', text: 'Acertou um alvo com a Prisma depois de dois ricochetes ou mais.', hint: 'Prisma · acerte após 2 ricochetes', art: 'prism', color: '#c4b5fd' },
@@ -29,7 +32,7 @@ const PROFILE_KEY = 'arena97_practice_achievements_v1';
 
 export function practiceCourseObstacles() {
   return PRACTICE_COURSES.flatMap(({ pads }) => pads.map(([x, top, z, size], i) => {
-    const h = i === 0 ? top : 0.5;
+    const h = i === 0 ? top : Math.max(0.16, 0.48 - i * 0.016);
     return { x, y: top - h / 2, z, w: size, d: size, h, mat: 'concrete' };
   }));
 }
