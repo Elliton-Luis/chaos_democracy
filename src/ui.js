@@ -1206,7 +1206,7 @@ export class UI {
     }
   }
 
-  updateMapVote(counts, myVote, remaining, currentMapId, totalPlayers) {
+  updateMapVote(counts, myVote, remaining, currentMapId, totalPlayers, secret = false, voteTotal = 0) {
     this.updateMapVoteTimer(remaining);
     if (!this.el.mapVoteGrid) return;
 
@@ -1240,7 +1240,8 @@ export class UI {
       badge.className = 'map-vote-count';
       badge.textContent = `${votes} ${votes === 1 ? 'voto' : 'votos'}`;
 
-      head.append(title, badge);
+      head.append(title);
+      if (!secret) head.append(badge);
 
       const desc = document.createElement('small');
       desc.textContent = opt.id === currentMapId ? `${opt.summary} · Atual` : opt.summary;
@@ -1252,12 +1253,13 @@ export class UI {
       barFill.style.width = `${pct}%`;
       barBg.appendChild(barFill);
 
-      btn.append(thumb, head, desc, barBg);
+      btn.append(thumb, head, desc);
+      if (!secret) btn.append(barBg);
       this.el.mapVoteGrid.appendChild(btn);
     }
 
     if (this.el.mapVoteStatus) {
-      this.el.mapVoteStatus.textContent = `${totalVotes} / ${Math.max(1, totalPlayers)} jogadores votaram`;
+      this.el.mapVoteStatus.textContent = `${secret ? voteTotal : totalVotes} / ${Math.max(1, totalPlayers)} jogadores votaram`;
     }
   }
 
@@ -1397,16 +1399,12 @@ export class UI {
     const previousScroll = this._lastRuleBallotId === state.id ? this.el.ruleVoteGrid.scrollTop : 0;
     this._lastRuleBallotId = state.id;
     const picked = votes.get(localId);
-    const counts = new Map(state.options.map((id) => [id, 0]));
-    for (const id of votes.values()) counts.set(id, counts.get(id) + 1);
-    const totalVotes = votes.size;
+    const totalVotes = state.totalVotes ?? votes.size;
     const hint = catalogStage ? ' · Role o catálogo e clique em uma regra' : ' · Clique ou aperte 1–4 para votar';
     this.el.ruleVoteStatus.textContent = `${totalVotes}/${state.eligibleCount} votaram${picked ? ' · Seu voto foi registrado' : hint}`;
     this.el.ruleVoteGrid.replaceChildren(...state.options.map((id, index) => {
       const rule = banStage ? WEAPONS[id] : CHAOS_RULES[id];
       const accent = banStage ? '#ef4444' : (rule.accent || '#a855f7');
-      const count = counts.get(id) || 0;
-      const pct = totalVotes > 0 ? Math.round((count / totalVotes) * 100) : 0;
 
       const button = document.createElement('button');
       button.type = 'button';
@@ -1457,16 +1455,8 @@ export class UI {
       foot.className = 'rule-card-foot';
 
       const votesLabel = document.createElement('small');
-      votesLabel.textContent = `${count} ${count === 1 ? 'voto' : 'votos'}${state.activeRules.includes(id) ? ' · Já ativa' : ''}`;
-
-      const barBg = document.createElement('div');
-      barBg.className = 'rule-vote-bar-bg';
-      const barFill = document.createElement('div');
-      barFill.className = 'rule-vote-bar-fill';
-      barFill.style.width = `${pct}%`;
-      barBg.appendChild(barFill);
-
-      foot.append(votesLabel, barBg);
+      votesLabel.textContent = state.activeRules.includes(id) ? 'Já ativa' : 'Votos ocultos';
+      foot.append(votesLabel);
       body.append(topRow, description, foot);
       button.append(iconBox, body);
       return button;

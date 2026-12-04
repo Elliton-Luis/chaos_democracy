@@ -29,6 +29,31 @@ test('link de convite preenche o código e aceita links antigos', () => {
   assert.equal(roomCodeFromSearch('?outro=valor'), '');
 });
 
+test('votos de regras e mapas são enviados apenas ao próprio eleitor', () => {
+  const round = new RuleVoteRound();
+  round.openStage('rules', ['moon', 'ice'], 1000);
+  const voters = new Set(['a', 'b', 'c']);
+  assert.equal(round.cast(round.id, 'a', 'moon', 1, voters), true);
+  assert.equal(round.cast(round.id, 'b', 'ice', 1, voters), true);
+  assert.deepEqual(round.snapshot(2, 3, 'a').votes, [['a', 'moon']]);
+  assert.deepEqual(round.snapshot(2, 3, 'b').votes, [['b', 'ice']]);
+  assert.deepEqual(round.snapshot(2, 3, 'c').votes, []);
+  assert.equal(round.snapshot(2, 3, 'c').totalVotes, 2);
+
+  const sent = [];
+  const game = Object.create(Game.prototype);
+  Object.assign(game, {
+    isHost: true, _roomMode: 'democracy', _mapVoteActive: true, _mapVoteTimer: 10,
+    _mapVotes: new Map([['a', 'arena_01'], ['b', 'forest_camp']]),
+    _applyMapVoteState: () => {},
+    net: { connections: new Map([['a', {}], ['b', {}], ['c', {}]]), sendEvent: (id, msg) => sent.push([id, msg]) },
+  });
+  game._hostBroadcastMapVoteState();
+  assert.deepEqual(sent.map(([id, msg]) => [id, msg.votes, msg.totalVotes]), [
+    ['a', { a: 'arena_01' }, 2], ['b', { b: 'forest_camp' }, 2], ['c', {}, 2],
+  ]);
+});
+
 test('Rei da Torre tem uma rota de subida acessível em cada arena', () => {
   assert.equal(normalizeMatchObjective('chaos', 'ctf'), 'ctf');
   assert.equal(normalizeMatchObjective('democracy', 'ctf'), 'ctf');

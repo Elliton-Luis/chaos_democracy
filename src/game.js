@@ -707,7 +707,11 @@ export class Game {
       remaining: this._mapVoteTimer,
     };
     this.ui.updateLobbyPlayers(this._lobbyPlayers.values(), this._localPendingInfo?.localId, this._hostId);
-    this.net.broadcastEvent(payload);
+    if (this._roomMode === 'democracy') {
+      for (const peerId of this.net.connections.keys()) {
+        this.net.sendEvent(peerId, { ...payload, votes: this._privateMapVotes(peerId), totalVotes: this._mapVotes.size });
+      }
+    } else this.net.broadcastEvent(payload);
   }
 
   _hostStartLobbyVote() {
@@ -951,13 +955,22 @@ export class Game {
       votes: votesObj,
     };
     this._applyMapVoteState(payload);
-    this.net.broadcastEvent(payload);
+    if (this._roomMode === 'democracy') {
+      for (const peerId of this.net.connections.keys()) {
+        this.net.sendEvent(peerId, { ...payload, votes: this._privateMapVotes(peerId), totalVotes: this._mapVotes.size });
+      }
+    } else this.net.broadcastEvent(payload);
+  }
+
+  _privateMapVotes(viewerId) {
+    return this._mapVotes.has(viewerId) ? { [viewerId]: this._mapVotes.get(viewerId) } : {};
   }
 
   _applyMapVoteState(msg) {
     this._mapVoteActive = Boolean(msg.active);
     this._mapVoteTimer = msg.remaining ?? 0;
     this._mapVotes = new Map(Object.entries(msg.votes || {}));
+    this._mapVoteTotal = msg.totalVotes ?? this._mapVotes.size;
     this._syncMapVoteUi();
     if (this._mapVoteActive && !this._mapVoteOpen) {
       this.ui.setNetworkStatus('Votação de mapa aberta! Pressione [V] para votar');
@@ -976,7 +989,8 @@ export class Game {
       ? this._lobbyPlayers.size
       : [...this.players.values()].filter((p) => !p.isDummy).length;
     const activeMapId = this.inMatch ? this.mapData?.id : null;
-    this.ui.updateMapVote(counts, myVote, this._mapVoteTimer, activeMapId, totalPlayers);
+    this.ui.updateMapVote(counts, myVote, this._mapVoteTimer, activeMapId, totalPlayers,
+      this._roomMode === 'democracy', this.isHost ? this._mapVotes.size : this._mapVoteTotal);
   }
 
   _hostFinishMapVote() {
@@ -1392,9 +1406,12 @@ export class Game {
   }
 
   _publishRuleVoteState(now) {
-    const state = this._ruleRound.snapshot(now, this._ruleVoters().size);
+    const eligibleCount = this._ruleVoters().size;
+    const state = this._ruleRound.snapshot(now, eligibleCount, this.localPlayer?.id);
     this._applyRuleVoteState(state, now);
-    this.net.broadcastEvent({ type: MSG.RULE_VOTE_STATE, state });
+    for (const peerId of this.net.connections.keys()) {
+      this.net.sendEvent(peerId, { type: MSG.RULE_VOTE_STATE, state: this._ruleRound.snapshot(now, eligibleCount, peerId) });
+    }
   }
 
   _applyRuleVoteState(state, now = performance.now()) {
@@ -1716,7 +1733,7 @@ export class Game {
           players: playersPayload,
           firePatches: [...this._firePatches].map(([id, { point, remaining }]) => ({ id, point, duration: remaining })),
           ruleVote: this._roomMode !== 'normal' && (this._roomMode === 'democracy' || this._ruleRound.nextVoteAt > 0)
-            ? this._ruleRound.snapshot(performance.now(), this._ruleVoters().size) : null,
+            ? this._ruleRound.snapshot(performance.now(), this._ruleVoters().size, peerId) : null,
           hunterPose: this.world.hunter?.snapshot(),
           companyPose: this.world.company?.snapshot(),
         });
@@ -1769,6 +1786,7 @@ export class Game {
           this._mapVoteActive = true;
           this._mapVoteTimer = msg.remaining ?? 15;
           this._mapVotes = new Map(Object.entries(msg.votes || {}));
+          this._mapVoteTotal = msg.totalVotes ?? this._mapVotes.size;
           this.ui.setMapVoteVisible(true, false);
           this._syncMapVoteUi();
         }
@@ -1786,6 +1804,7 @@ export class Game {
         this._mapVoteActive = true;
         this._mapVoteTimer = msg.remaining ?? 15;
         this._mapVotes = new Map(Object.entries(msg.votes || {}));
+        this._mapVoteTotal = msg.totalVotes ?? this._mapVotes.size;
         this.ui.setMapVoteVisible(true, false);
         this._syncMapVoteUi();
         break;

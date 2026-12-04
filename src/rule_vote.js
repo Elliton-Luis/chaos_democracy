@@ -387,12 +387,13 @@ export class RuleVoteRound {
     return true;
   }
 
-  snapshot(now, eligibleCount) {
+  snapshot(now, eligibleCount, viewerId = null) {
     return {
       id: this.id,
       stage: this.stage,
       options: [...this.options],
-      votes: [...this.votes],
+      votes: this.votes.has(viewerId) ? [[viewerId, this.votes.get(viewerId)]] : [],
+      totalVotes: this.votes.size,
       eligibleCount,
       activeRules: [...this.activeRules],
       companyRoster: this.getCompanyRoster(),
