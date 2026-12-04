@@ -14,12 +14,20 @@ import { PRACTICE_COURSES, PracticeChallenges, practiceCourseObstacles } from '.
 import { batchStaticMeshes, DenseInstances } from '../src/render_optimization.js';
 import { World } from '../src/world.js';
 import { applyHurricaneWind } from '../src/hurricane.js';
-import { createShotMessage, createStateMessage, generateRoomCode, parseRoomCode } from '../src/network/protocol.js';
+import { createRoomInviteUrl, createShotMessage, createStateMessage, generateRoomCode, parseRoomCode, roomCodeFromSearch } from '../src/network/protocol.js';
 import { ImmortalHunter, HUNTER_ID } from '../src/hunter.js';
 import { CompanyEncounter, CRYSTAL_BOSS_HEALTH, CRYSTAL_BOSS_ID, GHOST_ID } from '../src/company.js';
 import { StateInterpolator } from '../src/network/sync.js';
 import { Game } from '../src/game.js';
 import { EXTRA_CHAOS_RULES, adjustChaosMovement, modifyChaosDamage } from '../src/extra_chaos.js';
+
+test('link de convite preenche o código e aceita links antigos', () => {
+  const invite = new URL(createRoomInviteUrl({ origin: 'https://example.com', pathname: '/jogo/' }, 'd-abc234'));
+  assert.equal(invite.pathname, '/jogo/');
+  assert.equal(roomCodeFromSearch(invite.search), 'D-ABC234');
+  assert.equal(roomCodeFromSearch('?sala=c-abc234'), 'C-ABC234');
+  assert.equal(roomCodeFromSearch('?outro=valor'), '');
+});
 
 test('Rei da Torre tem uma rota de subida acessível em cada arena', () => {
   assert.equal(normalizeMatchObjective('chaos', 'ctf'), 'ctf');

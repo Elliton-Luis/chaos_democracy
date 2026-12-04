@@ -48,6 +48,17 @@ export const ROOM_MODES = {
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
+export function roomCodeFromSearch(search) {
+  const params = new URLSearchParams(search);
+  return (params.get('room') || params.get('sala') || '').trim().toUpperCase();
+}
+
+export function createRoomInviteUrl(location, code) {
+  const url = new URL(location.pathname, location.origin);
+  url.searchParams.set('room', code.trim().toUpperCase());
+  return url.toString();
+}
+
 export function generateRoomCode(mode = 'democracy', length = 6) {
   const prefix = ROOM_MODES[mode]?.prefix;
   if (!prefix) throw new Error('Modo de sala inválido.');

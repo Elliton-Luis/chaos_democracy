@@ -3,7 +3,7 @@
 
 import { COSMETICS, DEFAULT_APPEARANCE, MAPS, PLAYABLE_MAP_IDS, SKINS, WEAPONS, WEAPON_CATEGORIES } from './config.js';
 import { ACCUMULATE_RULE, BAN_WEAPON, CHAOS_RULES, CHOOSE_RULE, normalizeChaosIntervalSeconds, REMOVE_RULE } from './rule_vote.js';
-import { ROOM_MODES } from './network/protocol.js';
+import { createRoomInviteUrl, roomCodeFromSearch, ROOM_MODES } from './network/protocol.js';
 import { PRACTICE_ACHIEVEMENTS } from './practice_challenges.js';
 import { rankMatchPlayers } from './flag_mode.js';
 import { createCosmeticIconDataURL, createMapPreviewDataURL, createWeaponIconDataURL, createWeaponSpriteDataURL } from './textures.js';
@@ -280,10 +280,9 @@ export class UI {
     this._updateMenuSelectedWeaponLabel();
     this._renderRulesCatalog();
 
-    const params = new URLSearchParams(window.location.search);
-    const codeFromUrl = params.get('sala');
+    const codeFromUrl = roomCodeFromSearch(window.location.search);
     if (codeFromUrl) {
-      this.el.roomCodeInput.value = codeFromUrl.toUpperCase();
+      this.el.roomCodeInput.value = codeFromUrl;
     }
   }
 
@@ -761,7 +760,7 @@ export class UI {
       this._copyText(this._currentRoomCode, this.el.lobbyStatus, 'Código copiado!');
     });
     this.el.btnLobbyCopyLink?.addEventListener('click', () => {
-      const url = `${window.location.origin}${window.location.pathname}?room=${this._currentRoomCode}`;
+      const url = createRoomInviteUrl(window.location, this._currentRoomCode);
       this._copyText(url, this.el.lobbyStatus, 'Link de convite copiado!');
     });
 
