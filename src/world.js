@@ -10,6 +10,7 @@ import { applyHurricaneWind, Hurricane } from './hurricane.js';
 import { HUNTER_ID, ImmortalHunter } from './hunter.js';
 import { CompanyEncounter, CRYSTAL_BOSS_ID, GHOST_ID } from './company.js';
 import { createArenaTextureSet, createFireTexture, createSmokeTexture } from './textures.js';
+import { batchStaticMeshes, DenseInstances } from './render_optimization.js';
 
 // Objetos temporários reutilizáveis (evita spikes de Garbage Collection)
 const _pos = new THREE.Vector3();
@@ -22,7 +23,6 @@ const _quat = new THREE.Quaternion();
 const _mat = new THREE.Matrix4();
 const _color = new THREE.Color();
 const _zAxis = new THREE.Vector3(0, 0, 1);
-const _hiddenMat = new THREE.Matrix4().makeScale(0, 0, 0);
 
 export class World {
   constructor(scene, mapData) {
@@ -144,6 +144,7 @@ export class World {
   _buildGeometry() {
     const { size, wallHeight, wallThickness, obstacles } = this.mapData;
     const half = size / 2;
+    const staticSources = [];
 
     // Texturas procedurais retrô 128x128 reutilizadas em toda a arena
     this.textures = createArenaTextureSet();
@@ -197,15 +198,28 @@ export class World {
       foliage: new THREE.MeshLambertMaterial({ color: 0x264d23, flatShading: true }),
     };
 
-    const floorGeo = new THREE.PlaneGeometry(size, size);
     const floorMat = this.materials[this.mapData.floorMat] || this.materials.floor;
-    const floor = new THREE.Mesh(floorGeo, floorMat);
-    this.floor = floor;
     this.baseFloorMaterial = floorMat;
-    floor.rotation.x = -Math.PI / 2;
-    this._freezeStatic(floor);
-    this.group.add(floor);
-    this.solidMeshes.push(floor);
+    this.floors = [];
+    const holes = this.mapData.groundHoles ?? [];
+    const xs = [...new Set([-half, half, ...holes.flatMap((h) => [h.minX, h.maxX])])].sort((a, b) => a - b);
+    const zs = [...new Set([-half, half, ...holes.flatMap((h) => [h.minZ, h.maxZ])])].sort((a, b) => a - b);
+    for (let i = 1; i < xs.length; i++) for (let j = 1; j < zs.length; j++) {
+      const x = (xs[i] + xs[i - 1]) / 2, z = (zs[j] + zs[j - 1]) / 2;
+      if (holes.some((h) => x > h.minX && x < h.maxX && z > h.minZ && z < h.maxZ)) continue;
+      const w = xs[i] - xs[i - 1], d = zs[j] - zs[j - 1];
+      const geo = new THREE.PlaneGeometry(w, d);
+      const uv = geo.attributes.uv;
+      for (let k = 0; k < uv.count; k++) uv.setXY(k, (xs[i - 1] + half + uv.getX(k) * w) / size,
+        (half - zs[j] + uv.getY(k) * d) / size);
+      const floor = new THREE.Mesh(geo, floorMat);
+      floor.position.set(x, 0, z);
+      floor.rotation.x = -Math.PI / 2;
+      this._freezeStatic(floor);
+      this.floors.push(floor);
+      this.group.add(floor);
+      this.solidMeshes.push(floor);
+    }
 
     const wallSpecs = [
       { x: 0, y: wallHeight / 2, z: -half - wallThickness / 2, w: size + wallThickness * 2, h: wallHeight, d: wallThickness },
@@ -230,6 +244,7 @@ export class World {
       mesh.position.set(obs.x, obs.y, obs.z);
       this._freezeStatic(mesh);
       this.group.add(mesh);
+      staticSources.push(mesh);
       if (!obs.noCollision) {
         this.solidMeshes.push(mesh);
       }
@@ -265,6 +280,7 @@ export class World {
       const mesh = new THREE.Mesh(geo, mat);
       this._freezeStatic(mesh);
       this.group.add(mesh);
+      staticSources.push(mesh);
       this.solidMeshes.push(mesh);
     }
 
@@ -273,7 +289,6 @@ export class World {
       const trunkGeo = new THREE.CylinderGeometry(0.32, 0.44, 3.2, 6);
       const coneLowGeo = new THREE.ConeGeometry(2.1, 3.4, 6);
       const coneTopGeo = new THREE.ConeGeometry(1.5, 2.8, 6);
-      this._treeGeometries = [trunkGeo, coneLowGeo, coneTopGeo];
 
       for (const t of this.mapData.trees) {
         const sc = t.scale ?? 1;
@@ -295,25 +310,27 @@ export class World {
         c2.scale.set(sc, sc, sc);
         this._freezeStatic(c2);
         this.group.add(c2);
+        staticSources.push(trunk, c1, c2);
       }
     }
+    this.staticBatches = batchStaticMeshes(this.group, staticSources);
   }
 
   _addPracticeCourseMarkers() {
     if (!this.mapData.practiceCourses) return;
-    this.practiceMarkerAssets = new Set();
-    for (const { pads, color } of this.mapData.practiceCourses) {
+    for (const { pads, color, checkpoints } of this.mapData.practiceCourses) {
       const material = new THREE.MeshBasicMaterial({ color });
-      this.practiceMarkerAssets.add(material);
-      const add = (geometry, x, y, z) => {
-        const marker = new THREE.Mesh(geometry, material);
+      const checkpointMat = new THREE.MeshBasicMaterial({ color: 0x86efac });
+      const add = (geometry, x, y, z, mat = material) => {
+        const marker = new THREE.Mesh(geometry, mat);
         marker.position.set(x, y, z);
-        this.practiceMarkerAssets.add(geometry);
+        this._freezeStatic(marker);
         this.group.add(marker);
       };
       pads.forEach(([x, y, z, size], i) => {
         const stripe = new THREE.BoxGeometry(size * 0.76, 0.025, i === 0 ? 0.45 : 0.16);
         add(stripe, x, y + 0.019, z + size * 0.34);
+        if (checkpoints.includes(i) && i !== 0) add(new THREE.BoxGeometry(size * 0.65, 0.035, 0.48), x, y + 0.028, z, checkpointMat);
       });
       const [x, y, z] = pads.at(-1);
       add(new THREE.BoxGeometry(0.08, 1.9, 0.08), x + 1, y + 0.95, z - 1);
@@ -399,11 +416,9 @@ export class World {
     const tracerMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     this.tracerMesh = new THREE.InstancedMesh(tracerGeo, tracerMat, tracerCount);
     this.tracerMesh.frustumCulled = false;
-    this.tracerMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.tracerInstances = new DenseInstances(this.tracerMesh, true);
     this.tracerSlots = [];
     for (let i = 0; i < tracerCount; i++) {
-      this.tracerMesh.setMatrixAt(i, _hiddenMat);
-      this.tracerMesh.setColorAt(i, _color.setHex(0xfef08a));
       this.tracerSlots.push({
         active: false,
         age: 0,
@@ -430,10 +445,9 @@ export class World {
     });
     this.holeMesh = new THREE.InstancedMesh(holeGeo, holeMat, holeCount);
     this.holeMesh.frustumCulled = false;
-    this.holeMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.holeInstances = new DenseInstances(this.holeMesh);
     this.holeSlots = [];
     for (let i = 0; i < holeCount; i++) {
-      this.holeMesh.setMatrixAt(i, _hiddenMat);
       this.holeSlots.push({
         active: false,
         age: 0,
@@ -457,10 +471,9 @@ export class World {
     });
     this.slashMesh = new THREE.InstancedMesh(slashGeo, slashMat, slashCount);
     this.slashMesh.frustumCulled = false;
-    this.slashMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.slashInstances = new DenseInstances(this.slashMesh);
     this.slashSlots = [];
     for (let i = 0; i < slashCount; i++) {
-      this.slashMesh.setMatrixAt(i, _hiddenMat);
       this.slashSlots.push({
         active: false,
         age: 0,
@@ -483,10 +496,9 @@ export class World {
     });
     this.dentMesh = new THREE.InstancedMesh(dentGeo, dentMat, dentCount);
     this.dentMesh.frustumCulled = false;
-    this.dentMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.dentInstances = new DenseInstances(this.dentMesh);
     this.dentSlots = [];
     for (let i = 0; i < dentCount; i++) {
-      this.dentMesh.setMatrixAt(i, _hiddenMat);
       this.dentSlots.push({
         active: false,
         age: 0,
@@ -506,11 +518,9 @@ export class World {
     const sparkMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     this.sparkMesh = new THREE.InstancedMesh(sparkGeo, sparkMat, sparkCount);
     this.sparkMesh.frustumCulled = false;
-    this.sparkMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.sparkInstances = new DenseInstances(this.sparkMesh, true);
     this.sparkSlots = [];
     for (let i = 0; i < sparkCount; i++) {
-      this.sparkMesh.setMatrixAt(i, _hiddenMat);
-      this.sparkMesh.setColorAt(i, _color.setHex(0xfde047));
       this.sparkSlots.push({
         active: false,
         age: 0,
@@ -540,7 +550,6 @@ export class World {
       });
       const sprite = new THREE.Sprite(mat);
       sprite.visible = false;
-      sprite.frustumCulled = false;
       this.scene.add(sprite);
       this.smokeSlots.push({
         active: false,
@@ -569,7 +578,6 @@ export class World {
       });
       const sprite = new THREE.Sprite(mat);
       sprite.visible = false;
-      sprite.frustumCulled = false;
       this.scene.add(sprite);
       this.fireSlots.push({
         active: false,
@@ -598,7 +606,7 @@ export class World {
 
   setChaosIce(active) {
     this._chaosIce = Boolean(active);
-    this.floor.material = active ? this.materials.ice : this.baseFloorMaterial;
+    for (const floor of this.floors) floor.material = active ? this.materials.ice : this.baseFloorMaterial;
   }
 
   setChaosBlackout(active) {
@@ -656,8 +664,7 @@ export class World {
     slot.dz = _dir.z;
     slot.quat.setFromUnitVectors(_zAxis, _dir);
 
-    this.tracerMesh.setColorAt(idx, _color.setHex(colorHex));
-    this.tracerMesh.instanceColor.needsUpdate = true;
+    this.tracerInstances.setColor(idx, _color.setHex(colorHex));
   }
 
   updateConfettiMarkers(players, now, traceShooter = false, localId = null) {
@@ -703,8 +710,7 @@ export class World {
     _pos.set(slot.px, slot.py, slot.pz);
     _scale.setScalar(slot.baseScale);
     _mat.compose(_pos, slot.quat, _scale);
-    this.holeMesh.setMatrixAt(idx, _mat);
-    this.holeMesh.instanceMatrix.needsUpdate = true;
+    this.holeInstances.setMatrix(idx, _mat);
   }
 
   addMeleeMark(point, normal, markType = 'slash', lifetime = EFFECTS.BULLET_HOLE_LIFETIME) {
@@ -727,8 +733,7 @@ export class World {
       _pos.set(slot.px, slot.py, slot.pz);
       _scale.setScalar(slot.baseScale);
       _mat.compose(_pos, slot.quat, _scale);
-      this.dentMesh.setMatrixAt(idx, _mat);
-      this.dentMesh.instanceMatrix.needsUpdate = true;
+      this.dentInstances.setMatrix(idx, _mat);
       return;
     }
 
@@ -754,8 +759,7 @@ export class World {
     _pos.set(slot.px, slot.py, slot.pz);
     _scale.set(slot.sx, slot.sy, 1);
     _mat.compose(_pos, slot.quat, _scale);
-    this.slashMesh.setMatrixAt(idx, _mat);
-    this.slashMesh.instanceMatrix.needsUpdate = true;
+    this.slashInstances.setMatrix(idx, _mat);
   }
 
   addImpactSparks(point, normal = null, colorHex = 0xfde047, count = 3) {
@@ -780,9 +784,8 @@ export class World {
       s.vy = (ny + Math.random() * 0.9) * spd;
       s.vz = (nz + (Math.random() - 0.5) * 1.4) * spd;
 
-      this.sparkMesh.setColorAt(idx, _color.setHex(colorHex));
+      this.sparkInstances.setColor(idx, _color.setHex(colorHex));
     }
-    this.sparkMesh.instanceColor.needsUpdate = true;
   }
 
   addFragDebris(point) {
@@ -799,9 +802,8 @@ export class World {
         vx: Math.cos(angle) * speed, vy: 3.8 + Math.random() * 5, vz: Math.sin(angle) * speed,
         fragmentScale: 1.8 + Math.random() * 3.8,
       });
-      this.sparkMesh.setColorAt(idx, _color.setHex(colors[i % colors.length]));
+      this.sparkInstances.setColor(idx, _color.setHex(colors[i % colors.length]));
     }
-    this.sparkMesh.instanceColor.needsUpdate = true;
   }
 
   addSmokePuff(point, {
@@ -1529,16 +1531,14 @@ export class World {
     this.hunter?.update(dt);
     this.hurricane?.update(dt);
     // Atualiza traçadores animados (projétil viajando até o impacto)
-    let tracersDirty = false;
     for (let i = 0; i < this.tracerSlots.length; i++) {
       const t = this.tracerSlots[i];
       if (!t.active) continue;
-      tracersDirty = true;
       t.age += dt;
 
       if (t.age >= t.duration) {
         t.active = false;
-        this.tracerMesh.setMatrixAt(i, _hiddenMat);
+        this.tracerInstances.remove(i);
       } else {
         const progress = t.age / t.duration;
         const headDist = Math.min(t.distance, Math.max(1.2, progress * t.distance * 1.35));
@@ -1549,15 +1549,11 @@ export class World {
         _pos.set(t.fx + t.dx * midDist, t.fy + t.dy * midDist, t.fz + t.dz * midDist);
         _scale.set(thickness, thickness, segLen);
         _mat.compose(_pos, t.quat, _scale);
-        this.tracerMesh.setMatrixAt(i, _mat);
+        this.tracerInstances.setMatrix(i, _mat);
       }
-    }
-    if (tracersDirty) {
-      this.tracerMesh.instanceMatrix.needsUpdate = true;
     }
 
     // Atualiza marcas de tiro nas paredes (duram 10s e encolhem suavemente nos últimos 1.5s)
-    let holesDirty = false;
     for (let i = 0; i < this.holeSlots.length; i++) {
       const h = this.holeSlots[i];
       if (!h.active) continue;
@@ -1565,78 +1561,59 @@ export class World {
 
       if (h.age >= h.lifetime) {
         h.active = false;
-        this.holeMesh.setMatrixAt(i, _hiddenMat);
-        holesDirty = true;
+        this.holeInstances.remove(i);
       } else if (h.age > h.lifetime - 1.5) {
         const fade = Math.max(0, (h.lifetime - h.age) / 1.5);
         _pos.set(h.px, h.py, h.pz);
         _scale.setScalar(h.baseScale * fade);
         _mat.compose(_pos, h.quat, _scale);
-        this.holeMesh.setMatrixAt(i, _mat);
-        holesDirty = true;
+        this.holeInstances.setMatrix(i, _mat);
       }
-    }
-    if (holesDirty) {
-      this.holeMesh.instanceMatrix.needsUpdate = true;
     }
 
     // Atualiza marcas de cortes de armas brancas (somem em 10s)
-    let slashDirty = false;
     for (let i = 0; i < this.slashSlots.length; i++) {
       const s = this.slashSlots[i];
       if (!s.active) continue;
       s.age += dt;
       if (s.age >= s.lifetime) {
         s.active = false;
-        this.slashMesh.setMatrixAt(i, _hiddenMat);
-        slashDirty = true;
+        this.slashInstances.remove(i);
       } else if (s.age > s.lifetime - 1.5) {
         const fade = Math.max(0, (s.lifetime - s.age) / 1.5);
         _pos.set(s.px, s.py, s.pz);
         _scale.set(s.sx * fade, s.sy * fade, 1);
         _mat.compose(_pos, s.quat, _scale);
-        this.slashMesh.setMatrixAt(i, _mat);
-        slashDirty = true;
+        this.slashInstances.setMatrix(i, _mat);
       }
-    }
-    if (slashDirty) {
-      this.slashMesh.instanceMatrix.needsUpdate = true;
     }
 
     // Atualiza marcas de amassos da marreta (somem em 10s)
-    let dentDirty = false;
     for (let i = 0; i < this.dentSlots.length; i++) {
       const d = this.dentSlots[i];
       if (!d.active) continue;
       d.age += dt;
       if (d.age >= d.lifetime) {
         d.active = false;
-        this.dentMesh.setMatrixAt(i, _hiddenMat);
-        dentDirty = true;
+        this.dentInstances.remove(i);
       } else if (d.age > d.lifetime - 1.5) {
         const fade = Math.max(0, (d.lifetime - d.age) / 1.5);
         _pos.set(d.px, d.py, d.pz);
         _scale.setScalar(d.baseScale * fade);
         _mat.compose(_pos, d.quat, _scale);
-        this.dentMesh.setMatrixAt(i, _mat);
-        dentDirty = true;
+        this.dentInstances.setMatrix(i, _mat);
       }
-    }
-    if (dentDirty) {
-      this.dentMesh.instanceMatrix.needsUpdate = true;
     }
 
     // Atualiza faíscas de impacto
-    let sparksDirty = false;
     for (let i = 0; i < this.sparkSlots.length; i++) {
       const s = this.sparkSlots[i];
       if (!s.active) continue;
-      sparksDirty = true;
       s.age += dt;
 
       if (s.age >= s.duration) {
         s.active = false;
-        this.sparkMesh.setMatrixAt(i, _hiddenMat);
+        this.sparkInstances.remove(i);
       } else {
         s.vy -= 14 * dt;
         s.px += s.vx * dt;
@@ -1653,11 +1630,8 @@ export class World {
           _scale.setScalar(shrink);
         }
         _mat.compose(_pos, _quat, _scale);
-        this.sparkMesh.setMatrixAt(i, _mat);
+        this.sparkInstances.setMatrix(i, _mat);
       }
-    }
-    if (sparksDirty) {
-      this.sparkMesh.instanceMatrix.needsUpdate = true;
     }
 
     // Atualiza sprites 2D billboard de fumaça suave (sobe, expande e some suavemente)
@@ -1704,21 +1678,17 @@ export class World {
   }
 
   dispose() {
-    this.flagVisual?.traverse((obj) => { obj.geometry?.dispose(); obj.material?.dispose(); });
-    this.practiceMarkerAssets?.forEach((asset) => asset.dispose());
-    this.confettiMarkerGeo?.dispose();
-    this.confettiMarkerMat?.dispose();
     this.setCompanyRoster([]);
     this.setHurricane(false);
     this.scene.remove(this.group);
-    for (const mesh of this.solidMeshes) {
-      mesh.geometry?.dispose();
-    }
-    if (this.materials) {
-      for (const mat of Object.values(this.materials)) {
-        mat?.dispose();
-      }
-    }
+    const geometries = new Set();
+    const materials = new Set(Object.values(this.materials));
+    this.group.traverse((obj) => {
+      if (obj.geometry) geometries.add(obj.geometry);
+      if (obj.material) materials.add(obj.material);
+    });
+    geometries.forEach((geo) => geo.dispose());
+    materials.forEach((mat) => mat.dispose());
     if (this.textures) {
       for (const tex of Object.values(this.textures)) {
         tex?.dispose();
@@ -1729,16 +1699,12 @@ export class World {
         tex?.dispose();
       }
     }
-    if (this._treeGeometries) {
-      for (const geo of this._treeGeometries) {
-        geo?.dispose();
-      }
-    }
     this.scene.remove(this.tracerMesh);
     this.scene.remove(this.holeMesh);
     this.scene.remove(this.slashMesh);
     this.scene.remove(this.dentMesh);
     this.scene.remove(this.sparkMesh);
+    for (const mesh of [this.tracerMesh, this.holeMesh, this.slashMesh, this.dentMesh, this.sparkMesh]) mesh.dispose();
     for (const s of this.smokeSlots) {
       this.scene.remove(s.sprite);
       s.mat.dispose();

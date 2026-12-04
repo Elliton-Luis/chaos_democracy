@@ -140,7 +140,7 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
   const prevY = state.y;
   state.y += state.vy * dt;
   const arenaHalfSize = surfaceOpts?.arenaHalfSize ?? Infinity;
-  resolveVerticalCollisions(state, prevY, radius, height, colliders, ramps, arenaHalfSize);
+  resolveVerticalCollisions(state, prevY, radius, height, colliders, ramps, arenaHalfSize, surfaceOpts?.groundHoles);
   if (state.grounded && state.umbrellaOpen) state.umbrellaOpen = false;
   if (!wasGrounded && state.grounded && state.foamBounce) {
     state.foamBounce = false;
@@ -228,11 +228,12 @@ function resolveHorizontalCollisions(state, radius, height, colliders, stickyWal
   return touchingWall;
 }
 
-function resolveVerticalCollisions(state, prevY, radius, height, colliders, ramps, arenaHalfSize) {
+function resolveVerticalCollisions(state, prevY, radius, height, colliders, ramps, arenaHalfSize, holes) {
   state.grounded = false;
 
   // O piso visível termina na borda da arena. Não puxe de volta quem já caiu abaixo dele.
-  if (prevY >= 0 && state.y <= 0 && Math.abs(state.x) <= arenaHalfSize && Math.abs(state.z) <= arenaHalfSize) {
+  if (prevY >= 0 && state.y <= 0 && Math.abs(state.x) <= arenaHalfSize && Math.abs(state.z) <= arenaHalfSize &&
+      !holes?.some((h) => state.x > h.minX && state.x < h.maxX && state.z > h.minZ && state.z < h.maxZ)) {
     state.y = 0;
     if (state.vy < 0) state.vy = 0;
     state.grounded = true;

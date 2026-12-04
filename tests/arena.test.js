@@ -10,6 +10,7 @@ import { ACCUMULATE_RULE, CHOOSE_RULE, MYSTERY_RULE, RuleVoteRound, TEST_RULE_ID
 import { buildCollidersFromMap, stepPlayerPhysics } from '../src/physics.js';
 import { PracticeBot } from '../src/practice_bot.js';
 import { PRACTICE_COURSES, PracticeChallenges } from '../src/practice_challenges.js';
+import { batchStaticMeshes, DenseInstances } from '../src/render_optimization.js';
 import { World } from '../src/world.js';
 import { applyHurricaneWind } from '../src/hurricane.js';
 import { createShotMessage, createStateMessage, generateRoomCode, parseRoomCode } from '../src/network/protocol.js';
@@ -62,7 +63,7 @@ test('posse da bandeira pontua por segundo, a queda interrompe a posse e a bande
   assert.equal(rankMatchPlayers(entries, 'deathmatch')[0].id, 'b');
 });
 
-test('as plataformas dos dois percursos podem ser alcançadas com saltos normais', () => {
+test('os saltos longos dos dois percursos têm uma aterrissagem possível sobre o vazio', () => {
   const colliders = buildCollidersFromMap(MAPS.shooting_range);
   for (const { id, pads } of PRACTICE_COURSES) {
     for (let i = 1; i < pads.length; i++) {
@@ -73,7 +74,8 @@ test('as plataformas dos dois percursos podem ser alcançadas com saltos normais
       for (let release = 14; release <= 42 && !reachable; release += 2) {
         const player = { x, y, z, yaw, vx: 0, vy: 0, vz: 0, grounded: true };
         for (let tick = 0; tick < 65 && !reachable; tick++) {
-          stepPlayerPhysics(player, { moveX: 0, moveZ: tick < release ? 1 : 0, jump: tick === 0 }, colliders, 1 / 60, PLAYER);
+          stepPlayerPhysics(player, { moveX: 0, moveZ: tick < release ? 1 : 0, jump: tick === 0, sprint: true }, colliders, 1 / 60,
+            PLAYER, [], { arenaHalfSize: 22, groundHoles: MAPS.shooting_range.groundHoles });
           reachable = player.grounded && Math.abs(player.y - ty) < 0.02 &&
             Math.abs(player.x - tx) <= size / 2 && Math.abs(player.z - tz) <= size / 2;
         }
@@ -81,6 +83,63 @@ test('as plataformas dos dois percursos podem ser alcançadas com saltos normais
       assert.ok(reachable, `${id} · salto ${i}`);
     }
   }
+});
+
+test('o vazio deixa o jogador cair e retomar do último checkpoint ativado', () => {
+  const player = { x: 18, y: 0.05, z: 0, yaw: 0, vx: 0, vy: -4, vz: 0, grounded: false };
+  stepPlayerPhysics(player, { moveX: 0, moveZ: 0 }, [], 1 / 60, PLAYER, [], { groundHoles: MAPS.shooting_range.groundHoles });
+  assert.ok(!player.grounded && player.y < 0);
+  const progress = new PracticeChallenges();
+  const { pads } = PRACTICE_COURSES[0];
+  for (const [x, y, z] of pads.slice(0, 6)) progress.step({ x, y, z, grounded: true, alive: true }, 'knife');
+  const recovered = progress.retryFromCheckpoint();
+  assert.deepEqual([recovered.x, recovered.y, recovered.z], pads[3].slice(0, 3));
+  assert.equal(progress.checkpoints, 4);
+});
+
+test('remover um efeito intermediário preserva os efeitos visíveis e suas cores', () => {
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), 4);
+  const pool = new DenseInstances(mesh, true);
+  for (const slot of [0, 2, 3]) {
+    pool.setMatrix(slot, new THREE.Matrix4().makeTranslation(slot, 0, 0));
+    pool.setColor(slot, new THREE.Color(slot === 3 ? 0xff0000 : 0xffffff));
+  }
+  pool.remove(2);
+  assert.equal(mesh.count, 2);
+  const color = new THREE.Color();
+  mesh.getColorAt(1, color);
+  assert.equal(color.getHex(), 0xff0000);
+  const matrix = new THREE.Matrix4();
+  mesh.getMatrixAt(1, matrix);
+  assert.equal(matrix.elements[12], 3);
+  pool.remove(3);
+  pool.remove(0);
+  assert.equal(mesh.visible, false);
+});
+
+test('agrupar a geometria visual mantém alcance e normais dos raycasts nas malhas originais', () => {
+  const group = new THREE.Group();
+  const material = new THREE.MeshLambertMaterial();
+  const objects = [5, 8].map((z) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), material);
+    mesh.position.set(1, 1, z);
+    mesh.matrixAutoUpdate = false;
+    mesh.updateMatrix();
+    group.add(mesh);
+    return mesh;
+  });
+  group.updateMatrixWorld(true);
+  const ray = new THREE.Raycaster(new THREE.Vector3(1.3, 1, 0), new THREE.Vector3(0, 0, 1));
+  const before = ray.intersectObjects(objects)[0];
+  const batches = batchStaticMeshes(group, objects);
+  assert.equal(batches.length, 1);
+  assert.ok(objects.every((object) => !object.visible));
+  const after = ray.intersectObjects(objects)[0];
+  assert.equal(after.object, before.object);
+  assert.equal(after.distance, before.distance);
+  assert.deepEqual(after.face.normal, before.face.normal);
+  const visual = ray.intersectObjects(batches)[0];
+  assert.equal(visual.distance, before.distance);
 });
 
 test('a conquista de parkour exige todos os checkpoints e chegar com outra arma', () => {

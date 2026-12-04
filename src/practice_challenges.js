@@ -1,12 +1,19 @@
+export const PRACTICE_VOID = [
+  { minX: 14.5, maxX: 22, minZ: -21.5, maxZ: 15.8 },
+  { minX: -22, maxX: -14.5, minZ: -21.5, maxZ: 15.8 },
+];
+
 export const PRACTICE_COURSES = [
-  { id: 'parkour_east', name: 'Escada do Estaleiro', color: 0x67e8f9, pads: [
-    [17, 0.24, 18, 3.0], [17, 0.95, 14.1, 2.6], [17, 1.7, 10.3, 2.6],
-    [17, 2.45, 6.4, 2.7], [17, 3.2, 2.3, 2.7], [17, 3.95, -1.8, 3.0],
+  { id: 'parkour_east', name: 'Escada do Estaleiro', color: 0x67e8f9, checkpoints: [0, 3, 6], pads: [
+    [17, 0.24, 19, 3.1], [19.5, 0.9, 13.6, 2.4], [16.4, 1.55, 8.7, 2.4],
+    [20, 2.2, 4, 2.8], [16, 2.85, 0.1, 2.25], [19.7, 3.5, -4.55, 2.25],
+    [16.35, 4.15, -9.3, 2.8], [19.8, 4.8, -14, 2.25], [15.9, 5.45, -18.7, 2.6],
+    [20.2, 6.1, -18.1, 2.25], [17.4, 6.75, -13.1, 2.6],
   ] },
-  { id: 'parkour_west', name: 'Zigue-Zague no Céu', color: 0xfbbf24, pads: [
-    [-18, 0.24, 19, 3.0], [-18, 1.1, 14.9, 2.45], [-19.3, 1.95, 10.8, 2.4],
-    [-16.7, 2.8, 6.7, 2.4], [-19.2, 3.65, 2.6, 2.4], [-16.8, 4.5, -1.5, 2.4],
-    [-19.1, 5.35, -5.7, 2.8], [-18, 6.15, -10, 2.9],
+  { id: 'parkour_west', name: 'Zigue-Zague no Céu', color: 0xfbbf24, checkpoints: [0, 3, 6], pads: [
+    [-18, 0.24, 19, 3.0], [-20, 1.0, 13.1, 2.05], [-15.8, 1.75, 8.4, 2.0],
+    [-20.3, 2.5, 3.95, 2.65], [-16.1, 3.25, -0.9, 1.9], [-20.2, 4, -5.65, 1.9],
+    [-15.85, 4.75, -10.3, 2.6], [-20.2, 5.5, -15.0, 1.95], [-16.1, 6.2, -19.55, 2.45],
   ] },
 ];
 
@@ -41,7 +48,18 @@ export class PracticeChallenges {
   resetCourse() {
     this.course = null;
     this.checkpoints = 0;
+    this.savedPad = -1;
     this.blocked = false;
+  }
+
+  retryFromCheckpoint() {
+    if (!this.course || this.savedPad < 0) return null;
+    const { pads } = this.course;
+    const [x, y, z] = pads[this.savedPad];
+    const [nx, , nz] = pads[this.savedPad + 1];
+    this.checkpoints = this.savedPad + 1;
+    this.blocked = false;
+    return { x, y, z, yaw: Math.atan2(x - nx, z - nz) };
   }
 
   unlock(id) {
@@ -60,13 +78,18 @@ export class PracticeChallenges {
     if (start) {
       this.course = start;
       this.checkpoints = 1;
+      this.savedPad = 0;
       this.blocked = false;
       return null;
     }
     if (player.y < 0.16) this.resetCourse();
     if (!this.course || !onPad(this.course.pads[this.checkpoints])) return null;
     const finish = this.checkpoints === this.course.pads.length - 1;
-    if (!finish) { this.checkpoints++; return null; }
+    if (!finish) {
+      if (this.course.checkpoints.includes(this.checkpoints)) this.savedPad = this.checkpoints;
+      this.checkpoints++;
+      return null;
+    }
     if (weaponId === 'minigun') { this.blocked = true; return null; }
     const id = this.unlock(this.course.id);
     this.resetCourse();
@@ -76,7 +99,7 @@ export class PracticeChallenges {
   get courseHint() {
     if (this.blocked) return 'Troque da Minigun para outra arma na bandeira.';
     if (!this.course) return 'Parkour: plataformas ciano à direita, douradas à esquerda.';
-    return `${this.course.name} · ${this.checkpoints}/${this.course.pads.length} plataformas`;
+    return `${this.course.name} · ${this.checkpoints}/${this.course.pads.length} · checkpoint ${this.savedPad + 1}`;
   }
 
   recordShot({ distance, movingBot, weaponId, bounces }) {

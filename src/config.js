@@ -2,7 +2,7 @@
 // Estruturado para facilitar balanceamento e futuras expansões (novas armas, skins, mapas, modos).
 
 import { ODD_WEAPONS } from './odd_weapons.js';
-import { PRACTICE_COURSES, practiceCourseObstacles } from './practice_challenges.js';
+import { PRACTICE_COURSES, PRACTICE_VOID, practiceCourseObstacles } from './practice_challenges.js';
 
 export const SIMULATION = {
   FIXED_DT: 1 / 60,
@@ -1880,6 +1880,7 @@ export const MAPS = {
       ...practiceCourseObstacles(),
     ],
     practiceCourses: PRACTICE_COURSES,
+    groundHoles: PRACTICE_VOID,
     spawns: [
       { x: 0, y: 0, z: 18, yaw: 0 },
     ],

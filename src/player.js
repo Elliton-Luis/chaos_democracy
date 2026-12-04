@@ -174,6 +174,21 @@ function buildWeaponMesh(weaponId) {
   return group;
 }
 
+function disposeVisualTree(root) {
+  if (!root) return;
+  root.removeFromParent();
+  const geometries = new Set();
+  const materials = new Set();
+  root.traverse((obj) => {
+    const mat = obj.material;
+    if (mat === extrudedWeaponMat || mat === umbrellaCanopyMat || mat === glueRingMat || mat === sharedSpotMarkerMat) return;
+    if (obj.geometry && !obj.isSprite) geometries.add(obj.geometry);
+    if (mat) materials.add(mat);
+  });
+  geometries.forEach((g) => g.dispose());
+  materials.forEach((m) => { m.map?.dispose(); m.dispose(); });
+}
+
 export class Player {
   constructor({
     id,
@@ -691,7 +706,7 @@ export class Player {
   _attachRemoteWeapon(weaponId) {
     if (!this.remoteWeaponPivot) return;
     if (this.remoteWeaponMesh) {
-      this.remoteWeaponPivot.remove(this.remoteWeaponMesh);
+      disposeVisualTree(this.remoteWeaponMesh);
     }
     const mesh = buildWeaponMesh(weaponId);
     mesh.position.set(0, -0.02, -0.52);
@@ -718,7 +733,7 @@ export class Player {
 
     if (this.viewmodel) {
       if (this.viewmodelWeapon) {
-        this.viewmodel.remove(this.viewmodelWeapon);
+        disposeVisualTree(this.viewmodelWeapon);
       }
       this.viewmodelWeapon = buildWeaponMesh(weaponId);
       if (weaponId === 'throwing_knives') {
@@ -1177,19 +1192,12 @@ export class Player {
   }
 
   disposeDecoy() {
-    this.meshGroup.removeFromParent();
-    const weapon = this.remoteWeaponMesh;
-    weapon?.removeFromParent();
-    weapon?.userData.muzzleFlash.geometry.dispose();
-    weapon?.userData.muzzleFlash.material.dispose();
-    const geometries = new Set();
-    const materials = new Set();
-    this.meshGroup.traverse((obj) => {
-      if (obj.geometry && !obj.isSprite) geometries.add(obj.geometry);
-      if (obj.material) materials.add(obj.material);
-    });
-    geometries.forEach((g) => g.dispose());
-    materials.forEach((m) => { m.map?.dispose(); m.dispose(); });
+    this.disposeVisuals();
+  }
+
+  disposeVisuals() {
+    disposeVisualTree(this.meshGroup);
+    disposeVisualTree(this.viewmodel);
   }
 
   getStateSnapshot() {

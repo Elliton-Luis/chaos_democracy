@@ -31,6 +31,9 @@ const EVENTS_DURING_RULE_VOTE = new Set([
 
 const SETTINGS_KEY = 'arena97_settings_v1';
 const BASE_FOV = 75;
+const markerFrustum = new THREE.Frustum();
+const markerProjection = new THREE.Matrix4();
+const markerBounds = new THREE.Sphere(new THREE.Vector3(), 3.4);
 
 // Cálculo puro de dano (exportado para testes automatizados).
 export function computeWeaponDamage(weaponCfg, isHead, distance = 0, hitZone = null, penetrationIndex = 0, firstHitZone = null) {
@@ -488,7 +491,7 @@ export class Game {
     this._customizeOpen = Boolean(open && !this.inMatch);
     if (!this._customizeOpen) {
       if (this._previewPlayer?.meshGroup && this._previewStageGroup) {
-        this._previewStageGroup.remove(this._previewPlayer.meshGroup);
+        this._previewPlayer.disposeVisuals();
       }
       this._previewPlayer = null;
       return;
@@ -520,7 +523,7 @@ export class Game {
     if (!this._previewStageGroup) return;
     if (this._previewPlayer?.meshGroup) {
       this._previewYaw = this._previewPlayer.meshGroup.rotation.y;
-      this._previewStageGroup.remove(this._previewPlayer.meshGroup);
+      this._previewPlayer.disposeVisuals();
     }
     const mannequin = new Player({
       id: 'preview-mannequin',
@@ -1528,8 +1531,7 @@ export class Game {
   _clearPlayers() {
     this._clearLocalDeathRagdoll();
     for (const p of this.players.values()) {
-      if (p.meshGroup) this.scene.remove(p.meshGroup);
-      if (p.viewmodel) this.camera.remove(p.viewmodel);
+      p.disposeVisuals();
     }
     this.players.clear();
     this.localPlayer = null;
@@ -1604,7 +1606,7 @@ export class Game {
     if (p) {
       if (this.isHost) this._dropFlag(p);
       this.ui.addPlayerPresenceCard(p.name, false, p.appearance);
-      if (p.meshGroup) this.scene.remove(p.meshGroup);
+      p.disposeVisuals();
       this.players.delete(peerId);
       this.interpolator.clearPlayer(peerId);
       this._hostAmmo.delete(peerId);
@@ -1872,7 +1874,7 @@ export class Game {
         const p = this.players.get(msg.id);
         if (p) {
           this.ui.addPlayerPresenceCard(p.name, false, p.appearance);
-          if (p.meshGroup) this.scene.remove(p.meshGroup);
+          p.disposeVisuals();
           this.players.delete(msg.id);
           this.interpolator.clearPlayer(msg.id);
           this._refreshScoreboard();
@@ -2720,7 +2722,15 @@ export class Game {
   }
 
   _hostCheckVoidFall(player, y) {
-    if (!this.isHost || !player?.alive || !Number.isFinite(y) || y > PLAYER.VOID_DEATH_Y) return;
+    if (!this.isHost || !player?.alive || !Number.isFinite(y)) return;
+    if (this._isTestMode && player === this.localPlayer && y <= -4) {
+      const spawn = this.practiceChallenges?.retryFromCheckpoint();
+      if (spawn) {
+        this._applyRespawnEvent({ playerId: player.id, spawn, practiceRetry: true });
+        return;
+      }
+    }
+    if (y > PLAYER.VOID_DEATH_Y) return;
     this._hostKillPlayer(player, null, { cause: 'void' });
   }
 
@@ -2924,7 +2934,7 @@ export class Game {
     if (!player) return;
 
     player.spawnAt(msg.spawn);
-    if (player === this.localPlayer && this._isTestMode) this.practiceChallenges?.resetCourse();
+    if (player === this.localPlayer && this._isTestMode && !msg.practiceRetry) this.practiceChallenges?.resetCourse();
     player.practiceBot?.reset();
     player.setAlive(true);
     this.interpolator.clearPlayer(player.id);
@@ -2982,9 +2992,6 @@ export class Game {
         }
 
         if (!this._ruleVoteOpen) {
-          this._updateRemotePlayers(now, frameDt);
-          if (this.flagState) this._updateFlagDisplay();
-          this.world.updateConfettiMarkers(this.players, this._gameTimeMs, this._chaosEffects.traceShooter, this.localPlayer?.id);
           this._cameraKick = Math.max(0, this._cameraKick - frameDt * 0.28);
           this._screenShake = Math.max(0, this._screenShake - frameDt * 2.4);
           if (this._flashBlind > 0) {
@@ -2996,6 +3003,9 @@ export class Game {
           }
           this._updateScopeFov(frameDt);
           this._syncCamera();
+          this._updateRemotePlayers(now, frameDt);
+          if (this.flagState) this._updateFlagDisplay();
+          this.world.updateConfettiMarkers(this.players, this._gameTimeMs, this._chaosEffects.traceShooter, this.localPlayer?.id);
           this._updateFirstPersonWeaponSprite(frameDt);
           this.world.updateEffects(frameDt, (shot, weaponId) => this._playGhostShot(shot, weaponId));
           this._updateCompanyBossHud();
@@ -3120,6 +3130,7 @@ export class Game {
       applyWind: this.world.hurricane ? (body, step) => this.world.applyPlayerWind(body, step) : null,
       friction: Math.min(this.mapData.groundFriction ?? 1, this._chaosEffects.friction ?? 1),
       arenaHalfSize: this.mapData.size / 2,
+      groundHoles: this.mapData.groundHoles,
       stickyWalls: this._chaosEffects.stickyWalls,
     };
 
@@ -4340,7 +4351,7 @@ export class Game {
 
   _clearLocalDeathRagdoll() {
     if (this._localDeathRagdoll?.meshGroup) {
-      this.scene.remove(this._localDeathRagdoll.meshGroup);
+      this._localDeathRagdoll.disposeVisuals();
     }
     this._localDeathRagdoll = null;
   }
@@ -4351,6 +4362,9 @@ export class Game {
     }
     const camPos = this.camera.position;
     const colliders = this.world.getColliders();
+    this.camera.updateMatrixWorld();
+    markerFrustum.setFromProjectionMatrix(markerProjection.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
+    const fovFactor = Math.tan(THREE.MathUtils.degToRad((this.camera.fov || 75) * 0.5));
 
     for (const p of this.players.values()) {
       if (p.isLocal) continue;
@@ -4370,7 +4384,9 @@ export class Game {
       p.updateVisuals(dt, false);
 
       if (p.nameTag || p.spotMarker) {
-        if (!p.alive) {
+        markerBounds.center.set(p.x, p.y + 2.3, p.z);
+        markerBounds.radius = 3.4 + (p.chaosBodyScale ?? 1);
+        if (!p.alive || p.chaosInvisible || !markerFrustum.intersectsSphere(markerBounds)) {
           if (p.nameTag) p.nameTag.visible = false;
           if (p.spotMarker) p.spotMarker.visible = false;
         } else {
@@ -4384,7 +4400,6 @@ export class Game {
             p.spotMarker.visible = inSight;
             if (inSight) {
               const dist = Math.hypot(p.x - camPos.x, headY - camPos.y, p.z - camPos.z);
-              const fovFactor = Math.tan(THREE.MathUtils.degToRad((this.camera.fov || 75) * 0.5));
               const parentScale = Math.max(0.35, p.meshGroup?.scale.y || 1);
               const worldSize = Math.max(0.38, Math.min(4.2, dist * fovFactor * 0.055));
               const s = worldSize / parentScale;
