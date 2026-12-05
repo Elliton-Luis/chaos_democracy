@@ -3710,6 +3710,7 @@ export class Game {
       point,
       radius: cfg.radius,
       color: cfg.explosionColor,
+      grenadeImpulses: this._grenadeBlastImpulses(point, cfg.radius),
     };
     this._applyGrenadeExplode(ev);
     this.net.broadcastEvent(ev);
@@ -3748,6 +3749,24 @@ export class Game {
     }
   }
 
+  _grenadeBlastImpulses(point, radius) {
+    const impulses = [];
+    const colliders = this.world.getColliders();
+    for (const grenade of this.world.grenades.values()) {
+      const dx = grenade.x - point.x;
+      const dy = grenade.y - point.y;
+      const dz = grenade.z - point.z;
+      const distance = Math.hypot(dx, dy, dz);
+      if (distance >= radius || !hasLineOfSight(point.x, point.y, point.z, grenade.x, grenade.y, grenade.z, colliders)) continue;
+      const strength = 14 * (1 - distance / radius);
+      const scale = distance > 0.001 ? 1 / distance : 0;
+      impulses.push({ id: grenade.id, x: grenade.x, y: grenade.y, z: grenade.z,
+        vx: grenade.vx + dx * scale * strength, vy: grenade.vy + Math.max(0.35, dy * scale) * strength,
+        vz: grenade.vz + dz * scale * strength });
+    }
+    return impulses;
+  }
+
   _hostTriggerRecursionStage({ id, shooterId, center, stage }) {
     const cfg = GRENADES.recursion;
     const maxBound = this.mapData.size / 2 - 1;
@@ -3768,6 +3787,7 @@ export class Game {
         point: pt,
         radius: stage.radius,
         color: stage.color,
+        grenadeImpulses: this._grenadeBlastImpulses(pt, stage.radius),
       };
       this._applyGrenadeExplode(ev);
       this.net.broadcastEvent(ev);
@@ -3852,6 +3872,17 @@ export class Game {
 
   _applyGrenadeExplode(msg) {
     this.world.removeGrenade(msg.id);
+    for (const impulse of msg.grenadeImpulses || []) {
+      const grenade = this.world.grenades.get(impulse.id);
+      if (!grenade) continue;
+      grenade.x = impulse.x;
+      grenade.y = impulse.y;
+      grenade.z = impulse.z;
+      grenade.vx = impulse.vx;
+      grenade.vy = impulse.vy;
+      grenade.vz = impulse.vz;
+      grenade.group.position.set(impulse.x, impulse.y, impulse.z);
+    }
     const local = this.localPlayer;
     const dist = local
       ? Math.hypot(local.x - msg.point.x, local.y + 1.2 - msg.point.y, local.z - msg.point.z)

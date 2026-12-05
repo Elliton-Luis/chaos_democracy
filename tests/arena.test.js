@@ -358,6 +358,33 @@ test('munição infinita permite disparar sem consumir munição nem recarregar'
   }
 });
 
+test('explosão impulsiona granadas próximas e sincroniza posição e velocidade', () => {
+  const makeGrenade = (id, x) => ({ id, x, y: 1, z: 0, vx: 1, vy: 0, vz: 0, fuse: 1.2,
+    group: { position: { set(x, y, z) { this.x = x; this.y = y; this.z = z; } } } });
+  const source = { x: 0, y: 1, z: 0 };
+  const near = makeGrenade('near', 1);
+  const far = makeGrenade('far', 8);
+  const blocked = makeGrenade('blocked', -3);
+  const game = Object.create(Game.prototype);
+  game.world = {
+    grenades: new Map([['near', near], ['far', far], ['blocked', blocked]]),
+    getColliders: () => [{ minX: -2, maxX: -1.5, minY: 0, maxY: 2, minZ: -1, maxZ: 1 }],
+    removeGrenade() {}, addExplosion() {}, addFragDebris() {},
+  };
+  game.audio = { playExplosion() {} };
+  const impulses = game._grenadeBlastImpulses(source, 5.5);
+  assert.deepEqual(impulses.map((i) => i.id), ['near']);
+  assert.ok(impulses[0].vx > near.vx && impulses[0].vy > 0);
+  near.x = 2;
+  near.vx = 0;
+  game._applyGrenadeExplode({ id: 'source', grenadeType: 'frag', point: source, radius: 5.5, grenadeImpulses: impulses });
+  assert.equal(near.x, 1);
+  assert.equal(near.group.position.x, 1);
+  assert.equal(near.vx, impulses[0].vx);
+  assert.equal(near.fuse, 1.2);
+  assert.equal(far.vx, 1);
+});
+
 test('cada arma recarregável tem suprimento visual e animação sincronizada', () => {
   for (const weapon of WEAPON_LIST.filter((cfg) => !cfg.melee && cfg.reloadTime > 0)) {
     assert.ok(RELOAD_PROFILES[weapon.id], weapon.id);
