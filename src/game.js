@@ -208,7 +208,7 @@ export class Game {
       volume: 0.8,
       sfxEnabled: true,
       musicEnabled: true,
-      graphics: 'medium',
+      graphics: 'low',
       debug: false,
     };
     try {
@@ -225,7 +225,7 @@ export class Game {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings));
     } catch (_) {}
 
-    const preset = GRAPHICS_PRESETS[this.settings.graphics] || GRAPHICS_PRESETS.medium;
+    const preset = GRAPHICS_PRESETS[this.settings.graphics] || GRAPHICS_PRESETS.low;
     const targetRatio = Math.min(window.devicePixelRatio || 1, preset.scale);
     this.renderer.setPixelRatio(preset.scale < 1 ? preset.scale : targetRatio);
     this.renderer.setSize(window.innerWidth, window.innerHeight);
