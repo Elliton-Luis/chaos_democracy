@@ -31,6 +31,7 @@ export class UI {
       rulesCatalogGrid: document.getElementById('rules-catalog-grid'),
       rulesCatalogSubtitle: document.getElementById('rules-catalog-subtitle'),
       testRuleActions: document.getElementById('test-rule-actions'),
+      btnTestInfiniteAmmo: document.getElementById('btn-test-infinite-ammo'),
       btnCloseRulesCatalog: document.getElementById('btn-close-rules-catalog'),
       menuStatus: document.getElementById('menu-status'),
 
@@ -427,6 +428,11 @@ export class UI {
 
   setTestRules(activeRules) {
     this._testRules = activeRules ? new Set(activeRules) : null;
+    const infinite = this._testRules?.has('infinite_ammo') ?? false;
+    if (this.el.btnTestInfiniteAmmo) {
+      this.el.btnTestInfiniteAmmo.textContent = `♾️ Munição infinita: ${infinite ? 'ligada' : 'desligada'}`;
+      this.el.btnTestInfiniteAmmo.setAttribute('aria-pressed', String(infinite));
+    }
     this._renderRulesCatalog();
   }
 
@@ -771,6 +777,7 @@ export class UI {
     this.el.btnCloseArsenal?.addEventListener('click', () => onCloseArsenal && onCloseArsenal());
     this.el.btnPauseMapVote?.addEventListener('click', () => onOpenMapVote && onOpenMapVote());
     this.el.btnPauseRuleVote.addEventListener('click', () => onRequestRuleVote?.());
+    this.el.btnTestInfiniteAmmo?.addEventListener('click', () => onChangeTestRules?.('toggle', 'infinite_ammo'));
     this.el.testRuleActions.addEventListener('click', (e) => {
       const action = e.target.closest('[data-test-rule-action]')?.dataset.testRuleAction;
       if (action) onChangeTestRules?.(action);
@@ -1151,7 +1158,7 @@ export class UI {
     opts.push({
       id: 'random',
       name: '🎲 Aleatório (Random)',
-      summary: 'Sorteia automaticamente entre os 5 mapas',
+      summary: `Sorteia entre os ${PLAYABLE_MAP_IDS.length} mapas`,
       accent: '#f59e0b',
     });
     return opts;
@@ -1164,7 +1171,7 @@ export class UI {
     }
     if (this.selectedMap === 'random') {
       this.el.menuSelectedMapName.textContent = '🎲 Aleatório (Random)';
-      this.el.menuSelectedMapDesc.textContent = 'Sorteia automaticamente entre os 5 mapas';
+      this.el.menuSelectedMapDesc.textContent = `Sorteia entre os ${PLAYABLE_MAP_IDS.length} mapas`;
       return;
     }
     const m = MAPS[this.selectedMap] || MAPS.arena_01;

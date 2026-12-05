@@ -1350,6 +1350,18 @@ export function createMapPreviewDataURL(mapId) {
     ctx.fillRect(58, 30, 44, 8);
     ctx.fillRect(62, 38, 5, 18);
     ctx.fillRect(93, 38, 5, 18);
+  } else if (mapId === 'sky_foundry' || mapId === 'sky_citadel') {
+    ctx.fillStyle = mapId === 'sky_foundry' ? '#83afd1' : '#bea3ce';
+    ctx.fillRect(0, 0, w, 80);
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(19, 16, 20, 48);
+    ctx.fillRect(121, 12, 20, 52);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(12, 23, 34, 5);
+    ctx.fillRect(114, 19, 34, 5);
+    ctx.fillRect(50, 35, 60, 7);
+    ctx.fillStyle = '#f1f5f9';
+    for (let i = 0; i < 5; i++) ctx.fillRect(25 + i * 7, 63 - i * 5, 5, 2);
   } else if (mapId === 'ice_rink') {
     const grad = ctx.createLinearGradient(0, 0, 0, 50);
     grad.addColorStop(0, '#78bce8');

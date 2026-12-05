@@ -119,6 +119,49 @@ test('os saltos longos dos dois percursos têm uma aterrissagem possível sobre 
   }
 });
 
+test('os novos mapas permitem subir a base flutuante por todos os saltos', () => {
+  for (const id of ['sky_foundry', 'sky_citadel']) {
+    const map = MAPS[id];
+    const colliders = buildCollidersFromMap(map);
+    const { pads, base } = map.skyRoute;
+    for (let i = 0; i < pads.length; i++) {
+      const from = pads[i];
+      const target = pads[i + 1] || base;
+      const yaw = Math.atan2(from.x - target.x, from.z - target.z);
+      let reachable = false;
+      for (let release = 6; release <= 42 && !reachable; release += 2) {
+        const player = { x: from.x, y: from.top, z: from.z, yaw, vx: 0, vy: 0, vz: 0, grounded: true };
+        for (let tick = 0; tick < 65 && !reachable; tick++) {
+          stepPlayerPhysics(player, { moveX: 0, moveZ: tick < release ? 1 : 0, jump: tick === 0, sprint: true },
+            colliders, 1 / 60, PLAYER, map.ramps, { arenaHalfSize: map.size / 2 });
+          reachable = player.grounded && Math.abs(player.y - target.top) < 0.03 &&
+            Math.abs(player.x - target.x) <= target.size / 2 && Math.abs(player.z - target.z) <= target.size / 2;
+        }
+      }
+      assert.ok(reachable, `${id} · salto ${i + 1}`);
+    }
+  }
+});
+
+test('as rampas das torres dos novos mapas chegam aos três andares', () => {
+  for (const id of ['sky_foundry', 'sky_citadel']) {
+    const map = MAPS[id];
+    const colliders = buildCollidersFromMap(map);
+    for (const ramp of map.ramps) {
+      const north = ramp.dir === '-z';
+      const body = { x: (ramp.minX + ramp.maxX) / 2, y: ramp.yLow, z: north ? ramp.maxZ : ramp.minZ,
+        yaw: north ? 0 : Math.PI, vx: 0, vy: 0, vz: 0, grounded: true };
+      let reached = false;
+      for (let i = 0; i < 300 && !reached; i++) {
+        stepPlayerPhysics(body, { moveX: 0, moveZ: 1 }, colliders, 1 / 60, PLAYER, map.ramps,
+          { arenaHalfSize: map.size / 2 });
+        reached = body.grounded && body.y >= ramp.yHigh - 0.2;
+      }
+      assert.ok(reached, `${id} · rampa até ${ramp.yHigh} m`);
+    }
+  }
+});
+
 test('as espirais avançam para além da arena com lajes cada vez menores e mais finas', () => {
   const obstacles = practiceCourseObstacles();
   let offset = 0;
@@ -295,6 +338,24 @@ test('a recarga lenta preserva o progresso quando a regra muda', () => {
   weapon.setChaosHandling(getChaosEffects(['slow_reload']).reloadMult, false);
   assert.equal(weapon.reloadTimer / weapon.reloadDuration, 0.5);
   assert.ok(weapon.update(weapon.reloadDuration / 2).reloadFinished);
+});
+
+test('munição infinita permite disparar sem consumir munição nem recarregar', () => {
+  for (const cfg of WEAPON_LIST.filter((weapon) => !weapon.melee)) {
+    const weapon = new Weapon(cfg);
+    weapon.ammo = 0;
+    weapon.setInfiniteAmmo(true);
+    for (let i = 0; i < 3; i++) {
+      weapon.update(10);
+      weapon.tryFire(false);
+      assert.equal(weapon.tryFire(true).fired, true, cfg.id);
+      assert.equal(weapon.reloading, false, cfg.id);
+      assert.equal(weapon.startReload(), false, cfg.id);
+    }
+    assert.equal(weapon.ammo, 0, cfg.id);
+    weapon.setInfiniteAmmo(false);
+    assert.equal(weapon.hasInfiniteAmmo, false, cfg.id);
+  }
 });
 
 test('cada arma recarregável tem suprimento visual e animação sincronizada', () => {

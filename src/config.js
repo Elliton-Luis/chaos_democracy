@@ -3,6 +3,7 @@
 
 import { ODD_WEAPONS } from './odd_weapons.js';
 import { PRACTICE_COURSES, PRACTICE_VOID, practiceCourseObstacles } from './practice_challenges.js';
+import { SKY_MAPS } from './sky_maps.js';
 
 export const SIMULATION = {
   FIXED_DT: 1 / 60,
@@ -1932,7 +1933,20 @@ export const MAPS = {
   },
 };
 
-export const PLAYABLE_MAP_IDS = ['arena_01', 'forest_camp', 'desert_town', 'cargo_dock', 'snow_fort', 'ice_rink'];
+export const PLAYABLE_MAP_IDS = ['arena_01', 'forest_camp', 'desert_town', 'cargo_dock', 'snow_fort', 'ice_rink', ...Object.keys(SKY_MAPS)];
+Object.assign(MAPS, SKY_MAPS);
+
+// Expande as arenas existentes e oferece cobertura nas novas bordas.
+for (const id of PLAYABLE_MAP_IDS.filter((id) => !SKY_MAPS[id])) {
+  const map = MAPS[id];
+  map.size += 24;
+  map.summary = `${map.size}×${map.size} · ${map.summary.replace(/^\d+\s*[×x]\s*\d+\s*·\s*/, '')}`;
+  const edge = map.size / 2 - 6;
+  for (const side of [-1, 1]) for (const offset of [-18, 18]) {
+    map.obstacles.push({ x: side * edge, y: 1, z: offset, w: 3, h: 2, d: 5, mat: 'crate' });
+    map.obstacles.push({ x: offset, y: 1, z: side * edge, w: 5, h: 2, d: 3, mat: 'crate' });
+  }
+}
 
 // Galerias abertas: a rota do chão passa por baixo, duas rampas chegam ao piso
 // intermediário e uma rampa menor leva ao mirante, com saída pelas laterais.

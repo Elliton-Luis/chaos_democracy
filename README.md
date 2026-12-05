@@ -41,7 +41,7 @@ Escolha **FPS**, **Democracia** ou **Caos** antes de criar uma sala. Salas **Dem
 
 Em **Democracia** e **Caos**, o host pode escolher **Mata-mata** ou **CTF — Rei da Torre**. No CTF, pegue a bandeira no topo da torre e ganhe um ponto por segundo de posse. O portador é revelado periodicamente; na morte, a bandeira cai. Se ficar dez segundos sem dono, ela volta ao topo. Pontos de bandeira decidem a partida, e eliminações são o primeiro desempate.
 
-O **Mapa de Teste** é um estande livre com alvos fixos e três bots que patrulham e pulam. Os dois percursos de parkour têm curvas, saltos sobre o vazio e checkpoints verdes: se cair, você volta ao último checkpoint. Use **T** para configurar regras e **M** para trocar de arma.
+O **Mapa de Teste** é um estande livre com alvos fixos e três bots que patrulham e pulam. Os dois percursos de parkour têm curvas, saltos sobre o vazio e checkpoints verdes: se cair, você volta ao último checkpoint. Use **T** para configurar regras e ligar ou desligar a munição infinita sem recarga; use **M** para trocar de arma.
 
 - **Arsenal (`M`):** experimente as categorias Secundária e Corpo a Corpo. A Placa PARE vira escudo com o botão direito, o Estilingue atira em arco e pistolas de utilidade podem criar fumaça, curar ou empurrar.
 - **Furacão na Arena (Democracia):** o vento puxa jogadores, levanta quem chega perto do centro e desvia granadas, facas arremessadas e outros projéteis. O furacão acaba quando a próxima regra entra, inclusive no modo acumulativo.
@@ -57,7 +57,7 @@ Entre as regras: chão de gelo, paredes grudentas, jogadores invisíveis, muniç
 
 A **Carabina Relâmpago** encadeia o tiro em até dois alvos próximos. A **Pistola Carimbo** marca o alvo por 4 segundos para um acerto com outra arma. Com o botão direito, a **Espada-Guarda** reduz o dano recebido e o **Bastão de Mola** joga um alvo para cima. As **Facas Arremessáveis** giram no ar e atingem apenas por contato.
 
-Os seis mapas de partida têm passarelas com dois acessos, mirantes e paredes de cobertura. As rotas pelo chão passam por baixo das estruturas.
+As arenas foram ampliadas com cobertura nas bordas. **Fundição Celeste** e **Cidadela Suspensa** têm torres de 24 metros, rampas, bases flutuantes e percursos de parkour; a Cidadela também tem uma ponte entre as torres.
 
 ## Decisões Técnicas
 
