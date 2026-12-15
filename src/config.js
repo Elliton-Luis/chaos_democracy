@@ -1178,17 +1178,18 @@ function makeStairs({ x, z, yLow = 0, yHigh = 3.0, width = 2.4, length = 6.0, st
 function makeTower({ x, z, height = 6.0, size = 6.4, stairDir = '+z', openSides = [] }) {
   const half = size / 2;
   const openSet = new Set([stairDir, ...openSides]);
+  const pillarH = height - 0.5;
   const parts = [
-    // 4 pilares de sustentação
-    { x: x - half + 0.45, y: height / 2, z: z - half + 0.45, w: 0.9, h: height, d: 0.9, mat: 'rust' },
-    { x: x + half - 0.45, y: height / 2, z: z - half + 0.45, w: 0.9, h: height, d: 0.9, mat: 'rust' },
-    { x: x - half + 0.45, y: height / 2, z: z + half - 0.45, w: 0.9, h: height, d: 0.9, mat: 'rust' },
-    { x: x + half - 0.45, y: height / 2, z: z + half - 0.45, w: 0.9, h: height, d: 0.9, mat: 'rust' },
+    // 4 pilares de sustentação (param exatamente abaixo da plataforma, zero Z-fighting)
+    { x: x - half + 0.45, y: pillarH / 2, z: z - half + 0.45, w: 0.9, h: pillarH, d: 0.9, mat: 'rust' },
+    { x: x + half - 0.45, y: pillarH / 2, z: z - half + 0.45, w: 0.9, h: pillarH, d: 0.9, mat: 'rust' },
+    { x: x - half + 0.45, y: pillarH / 2, z: z + half - 0.45, w: 0.9, h: pillarH, d: 0.9, mat: 'rust' },
+    { x: x + half - 0.45, y: pillarH / 2, z: z + half - 0.45, w: 0.9, h: pillarH, d: 0.9, mat: 'rust' },
     // Plataforma superior
     { x, y: height - 0.25, z, w: size, h: 0.5, d: size, mat: 'concrete' },
   ];
 
-  // Parapeitos com aberturas de tiro nos lados fechados (lados abertos permitem passar andando livremente!)
+  // Parapeitos com aberturas de tiro nos lados fechados (lados L/O encurtados p/ não sobrepor cantos)
   if (!openSet.has('-z')) {
     parts.push(...makeHoledWall({ x, yBase: height, z: z - half + 0.25, length: size, height: 1.9, thickness: 0.4, axis: 'x', holeWidth: 2.6, holeBottom: 1.05, holeTop: 1.9, mat: 'rust' }));
   }
@@ -1196,10 +1197,10 @@ function makeTower({ x, z, height = 6.0, size = 6.4, stairDir = '+z', openSides 
     parts.push(...makeHoledWall({ x, yBase: height, z: z + half - 0.25, length: size, height: 1.9, thickness: 0.4, axis: 'x', holeWidth: 2.6, holeBottom: 1.05, holeTop: 1.9, mat: 'rust' }));
   }
   if (!openSet.has('-x')) {
-    parts.push(...makeHoledWall({ x: x - half + 0.25, yBase: height, z, length: size, height: 1.9, thickness: 0.4, axis: 'z', holeWidth: 2.6, holeBottom: 1.05, holeTop: 1.9, mat: 'rust' }));
+    parts.push(...makeHoledWall({ x: x - half + 0.25, yBase: height, z, length: size - 0.9, height: 1.9, thickness: 0.4, axis: 'z', holeWidth: 2.6, holeBottom: 1.05, holeTop: 1.9, mat: 'rust' }));
   }
   if (!openSet.has('+x')) {
-    parts.push(...makeHoledWall({ x: x + half - 0.25, yBase: height, z, length: size, height: 1.9, thickness: 0.4, axis: 'z', holeWidth: 2.6, holeBottom: 1.05, holeTop: 1.9, mat: 'rust' }));
+    parts.push(...makeHoledWall({ x: x + half - 0.25, yBase: height, z, length: size - 0.9, height: 1.9, thickness: 0.4, axis: 'z', holeWidth: 2.6, holeBottom: 1.05, holeTop: 1.9, mat: 'rust' }));
   }
 
   // Escada de 20 degraus suaves (0.30m cada) conectada ao lado aberto da torre
@@ -1274,30 +1275,36 @@ function makeAqueduct({ xStart = -20.5, xEnd = 28, z = -26, height = 5.2, width 
 function makeGuardhouse({ x, z, height = 3.2, size = 4.8, stairDir = '+z' }) {
   const half = size / 2;
   const roofH = height + 2.55;
+  const lowPostH = height - 0.4;
+  const highPostH = roofH - height;
   const parts = [
-    // 4 postes de sustentação indo do chão até o teto
-    { x: x - half + 0.25, y: roofH / 2, z: z - half + 0.25, w: 0.45, h: roofH, d: 0.45, mat: 'wood' },
-    { x: x + half - 0.25, y: roofH / 2, z: z - half + 0.25, w: 0.45, h: roofH, d: 0.45, mat: 'wood' },
-    { x: x - half + 0.25, y: roofH / 2, z: z + half - 0.25, w: 0.45, h: roofH, d: 0.45, mat: 'wood' },
-    { x: x + half - 0.25, y: roofH / 2, z: z + half - 0.25, w: 0.45, h: roofH, d: 0.45, mat: 'wood' },
+    // 4 postes inferiores (param abaixo do piso) e 4 superiores (começam acima do piso, zero sobreposição)
+    { x: x - half + 0.25, y: lowPostH / 2, z: z - half + 0.25, w: 0.45, h: lowPostH, d: 0.45, mat: 'wood' },
+    { x: x + half - 0.25, y: lowPostH / 2, z: z - half + 0.25, w: 0.45, h: lowPostH, d: 0.45, mat: 'wood' },
+    { x: x - half + 0.25, y: lowPostH / 2, z: z + half - 0.25, w: 0.45, h: lowPostH, d: 0.45, mat: 'wood' },
+    { x: x + half - 0.25, y: lowPostH / 2, z: z + half - 0.25, w: 0.45, h: lowPostH, d: 0.45, mat: 'wood' },
+    { x: x - half + 0.25, y: height + highPostH / 2, z: z - half + 0.25, w: 0.45, h: highPostH, d: 0.45, mat: 'wood' },
+    { x: x + half - 0.25, y: height + highPostH / 2, z: z - half + 0.25, w: 0.45, h: highPostH, d: 0.45, mat: 'wood' },
+    { x: x - half + 0.25, y: height + highPostH / 2, z: z + half - 0.25, w: 0.45, h: highPostH, d: 0.45, mat: 'wood' },
+    { x: x + half - 0.25, y: height + highPostH / 2, z: z + half - 0.25, w: 0.45, h: highPostH, d: 0.45, mat: 'wood' },
     // Piso da guarita
     { x, y: height - 0.2, z, w: size, h: 0.4, d: size, mat: 'wood' },
     // Teto rústico
     { x, y: roofH + 0.15, z, w: size + 0.6, h: 0.3, d: size + 0.6, mat: 'rust' },
   ];
 
-  // Parapeitos de madeira nos 3 lados fechados (lado da escada livre!)
+  // Parapeitos de madeira nos 3 lados fechados (estritamente entre os postes, zero sobreposição)
   if (stairDir !== '-z') {
-    parts.push({ x, y: height + 0.55, z: z - half + 0.2, w: size - 0.4, h: 1.1, d: 0.3, mat: 'wood' });
+    parts.push({ x, y: height + 0.55, z: z - half + 0.2, w: size - 1.0, h: 1.1, d: 0.3, mat: 'wood' });
   }
   if (stairDir !== '+z') {
-    parts.push({ x, y: height + 0.55, z: z + half - 0.2, w: size - 0.4, h: 1.1, d: 0.3, mat: 'wood' });
+    parts.push({ x, y: height + 0.55, z: z + half - 0.2, w: size - 1.0, h: 1.1, d: 0.3, mat: 'wood' });
   }
   if (stairDir !== '-x') {
-    parts.push({ x: x - half + 0.2, y: height + 0.55, z, w: 0.3, h: 1.1, d: size - 0.4, mat: 'wood' });
+    parts.push({ x: x - half + 0.2, y: height + 0.55, z, w: 0.3, h: 1.1, d: size - 1.0, mat: 'wood' });
   }
   if (stairDir !== '+x') {
-    parts.push({ x: x + half - 0.2, y: height + 0.55, z, w: 0.3, h: 1.1, d: size - 0.4, mat: 'wood' });
+    parts.push({ x: x + half - 0.2, y: height + 0.55, z, w: 0.3, h: 1.1, d: size - 1.0, mat: 'wood' });
   }
 
   // Escada de madeira de 11 degraus (~0.29m cada)
@@ -1339,7 +1346,7 @@ function makeShack({
 
   const addWall = (side) => {
     const isX = side === '-z' || side === '+z';
-    const len = isX ? w : d;
+    const len = isX ? w : Math.max(1, d - thickness * 2);
     const wx = side === '-x' ? x - halfW + thickness / 2 : side === '+x' ? x + halfW - thickness / 2 : x;
     const wz = side === '-z' ? z - halfD + thickness / 2 : side === '+z' ? z + halfD - thickness / 2 : z;
 

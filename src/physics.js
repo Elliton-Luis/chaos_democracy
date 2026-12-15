@@ -128,10 +128,12 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
   surfaceOpts?.applyWind?.(state, dt);
   if (state.umbrellaOpen) state.vy = Math.max(state.vy, -2.3);
 
-  // Integração horizontal + colisão cilindro vs AABB (com step-up automático em degraus <= 0.42m)
+  // Integração horizontal + colisão cilindro vs AABB e rampas sólidas (com step-up automático em degraus <= 0.42m)
+  const prevX = state.x;
+  const prevZ = state.z;
   state.x += state.vx * dt;
   state.z += state.vz * dt;
-  const touchingWall = resolveHorizontalCollisions(state, radius, height, colliders, surfaceOpts?.stickyWalls);
+  const touchingWall = resolveHorizontalCollisions(state, radius, height, colliders, surfaceOpts?.stickyWalls, ramps, prevX, prevZ);
   if (touchingWall && !state.grounded) state.vy = Math.max(state.vy, -0.4);
 
   // Integração vertical + colisão chão, topo de blocos e rampas inclinadas
@@ -140,7 +142,7 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
   const prevY = state.y;
   state.y += state.vy * dt;
   const arenaHalfSize = surfaceOpts?.arenaHalfSize ?? Infinity;
-  resolveVerticalCollisions(state, prevY, radius, height, colliders, ramps, arenaHalfSize, surfaceOpts?.groundHoles);
+  resolveVerticalCollisions(state, prevY, radius, height, colliders, ramps, arenaHalfSize, surfaceOpts?.groundHoles, prevX, prevZ);
   if (state.grounded && state.umbrellaOpen) state.umbrellaOpen = false;
   if (!wasGrounded && state.grounded && state.foamBounce) {
     state.foamBounce = false;
@@ -161,7 +163,7 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
 
 const MAX_STEP_HEIGHT = 0.42;
 
-function resolveHorizontalCollisions(state, radius, height, colliders, stickyWalls) {
+function resolveHorizontalCollisions(state, radius, height, colliders, stickyWalls, ramps = [], prevX = state.x, prevZ = state.z) {
   const playerBottom = state.y;
   const playerTop = state.y + height;
   let touchingWall = false;
@@ -225,10 +227,88 @@ function resolveHorizontalCollisions(state, radius, height, colliders, stickyWal
       }
     }
   }
+
+  // Colisão horizontal sólida com laterais e costas das rampas (impede atravessar de lado ou por trás!)
+  for (const ramp of ramps) {
+    const closestX = clamp(state.x, ramp.minX, ramp.maxX);
+    const closestZ = clamp(state.z, ramp.minZ, ramp.maxZ);
+    const dx = state.x - closestX;
+    const dz = state.z - closestZ;
+    const distSq = dx * dx + dz * dz;
+    if (distSq >= radius * radius) continue;
+
+    const rampY = getRampHeightAt(ramp, closestX, closestZ);
+    const rampBottom = ramp.yLow;
+    if (playerTop <= rampBottom + 0.01 || state.y >= rampY - 0.05) continue;
+
+    // Verifica se o jogador já estava acima da superfície da rampa no tick anterior (ex.: subindo ou pulando nela)
+    const prevClosestX = clamp(prevX, ramp.minX, ramp.maxX);
+    const prevClosestZ = clamp(prevZ, ramp.minZ, ramp.maxZ);
+    const prevRampY = getRampHeightAt(ramp, prevClosestX, prevClosestZ);
+    const wasOverRamp =
+      prevX + radius > ramp.minX &&
+      prevX - radius < ramp.maxX &&
+      prevZ + radius > ramp.minZ &&
+      prevZ - radius < ramp.maxZ;
+
+    if (wasOverRamp && state.y >= prevRampY - 0.45) {
+      // Subindo/pulando sobre a rampa: desliza por cima da superfície sem atravessar!
+      state.y = rampY;
+      if (state.vy < 0) state.vy = 0;
+      state.grounded = state.vy <= 0;
+      continue;
+    }
+
+    // Entrada pela ponta baixa da rampa (step-up suave)
+    const stepDelta = rampY - state.y;
+    if (stepDelta > 0 && stepDelta <= MAX_STEP_HEIGHT) {
+      state.y = rampY;
+      if (state.vy < 0) state.vy = 0;
+      state.grounded = state.vy <= 0;
+      continue;
+    }
+
+    // Bloqueia atravessar as laterais e a traseira alta da rampa!
+    if (stickyWalls) touchingWall = true;
+    if (distSq > 1e-8) {
+      const dist = Math.sqrt(distSq);
+      const overlap = radius - dist;
+      const nx = dx / dist;
+      const nz = dz / dist;
+      state.x += nx * overlap;
+      state.z += nz * overlap;
+      const vn = state.vx * nx + state.vz * nz;
+      if (vn < 0) {
+        state.vx -= vn * nx;
+        state.vz -= vn * nz;
+      }
+    } else {
+      const penLeft = Math.abs(state.x - ramp.minX);
+      const penRight = Math.abs(ramp.maxX - state.x);
+      const penBack = Math.abs(state.z - ramp.minZ);
+      const penFront = Math.abs(ramp.maxZ - state.z);
+      const minPen = Math.min(penLeft, penRight, penBack, penFront);
+
+      if (minPen === penLeft) {
+        state.x = ramp.minX - radius;
+        state.vx = Math.min(0, state.vx);
+      } else if (minPen === penRight) {
+        state.x = ramp.maxX + radius;
+        state.vx = Math.max(0, state.vx);
+      } else if (minPen === penBack) {
+        state.z = ramp.minZ - radius;
+        state.vz = Math.min(0, state.vz);
+      } else {
+        state.z = ramp.maxZ + radius;
+        state.vz = Math.max(0, state.vz);
+      }
+    }
+  }
+
   return touchingWall;
 }
 
-function resolveVerticalCollisions(state, prevY, radius, height, colliders, ramps, arenaHalfSize, holes) {
+function resolveVerticalCollisions(state, prevY, radius, height, colliders, ramps, arenaHalfSize, holes, prevX = state.x, prevZ = state.z) {
   state.grounded = false;
 
   // O piso visível termina na borda da arena. Não puxe de volta quem já caiu abaixo dele.
@@ -239,7 +319,7 @@ function resolveVerticalCollisions(state, prevY, radius, height, colliders, ramp
     state.grounded = true;
   }
 
-  // Rampas inclinadas
+  // Rampas inclinadas sólidas: impede cair/atravessar mesmo pulando na subida!
   for (const ramp of ramps) {
     if (
       state.x + radius < ramp.minX ||
@@ -251,11 +331,23 @@ function resolveVerticalCollisions(state, prevY, radius, height, colliders, ramp
     }
 
     const rampY = getRampHeightAt(ramp, state.x, state.z);
-    // Cola suavemente na superfície da rampa ao subir ou descer
-    if (state.vy <= 0.5 && prevY >= rampY - 0.55 && state.y <= rampY + 0.18) {
-      state.y = rampY;
+    const prevRampY = getRampHeightAt(ramp, clamp(prevX, ramp.minX, ramp.maxX), clamp(prevZ, ramp.minZ, ramp.maxZ));
+
+    // Batendo a cabeça embaixo de uma rampa elevada
+    if (state.vy > 0 && prevY + height <= ramp.yLow + 0.14 && state.y + height >= ramp.yLow) {
+      state.y = ramp.yLow - height;
       state.vy = 0;
-      state.grounded = true;
+      continue;
+    }
+
+    // Se estava acima (ou na superfície) da rampa e cruzou para baixo (mesmo pulando subindo a rampa!)
+    const wasAbove = prevY >= Math.min(rampY, prevRampY) - 0.55;
+    if (wasAbove && state.y <= rampY + (state.vy <= 0.5 ? 0.18 : 0.0)) {
+      state.y = rampY;
+      if (state.vy <= 0.5) {
+        state.vy = 0;
+        state.grounded = true;
+      }
     }
   }
 

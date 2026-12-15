@@ -13,9 +13,12 @@ function createSkyMap(id, name, skyColor, material, mirror = 1) {
   ];
   const ramps = [];
   for (const x of [-43, 43]) {
-    // Quatro colunas abertas deixam o interior da torre transitável.
-    for (const dx of [-4, 4]) for (const dz of [-4, 4]) {
-      obstacles.push({ x: x + dx, y: 12, z: -31 + dz, w: 1, h: 24, d: 1, mat: 'concrete' });
+    // Quatro colunas segmentadas entre andares (zero sobreposição / Z-fighting com as lajes!)
+    for (const [yBot, yTop] of [[0, 7.5], [8, 15.5], [16, 23.5]]) {
+      const segH = yTop - yBot;
+      for (const dx of [-4, 4]) for (const dz of [-4, 4]) {
+        obstacles.push({ x: x + dx, y: yBot + segH / 2, z: -31 + dz, w: 1, h: segH, d: 1, mat: 'concrete' });
+      }
     }
     for (const top of [8, 16, 24]) {
       obstacles.push({ x, y: top - 0.25, z: -31, w: 10, h: 0.5, d: 10, mat: material });

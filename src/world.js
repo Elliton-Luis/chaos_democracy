@@ -368,13 +368,37 @@ export class World {
 
     const positions = [];
     const uvs = [];
-    const addTri = (a, b, c) => {
-      positions.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
-      uvs.push(0, 0, 1, 0, 1, 1);
-    };
+    const tile = 2.6;
+    const dist3 = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
     const addQuad = (a, b, c, d) => {
-      addTri(a, b, c);
-      addTri(a, c, d);
+      const uLen = Math.max(0.25, Math.max(dist3(a, b), dist3(d, c)) / tile);
+      const vLen = Math.max(0.25, Math.max(dist3(a, d), dist3(b, c)) / tile);
+      positions.push(
+        a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2],
+        a[0], a[1], a[2], c[0], c[1], c[2], d[0], d[1], d[2],
+      );
+      uvs.push(
+        0, 0, uLen, 0, uLen, vLen,
+        0, 0, uLen, vLen, 0, vLen,
+      );
+    };
+    const addTri = (a, b, c) => {
+      const uLen = Math.max(0.25, dist3(a, b) / tile);
+      const vLen = Math.max(0.25, dist3(b, c) / tile);
+      positions.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+      uvs.push(0, 0, uLen, 0, uLen, vLen);
+    };
+    const addSide = (botA, topA, topB, botB) => {
+      const hA = topA[1] - botA[1];
+      const hB = topB[1] - botB[1];
+      if (hA <= 0.001 && hB <= 0.001) return;
+      if (hA <= 0.001) {
+        addTri(botA, topB, botB);
+      } else if (hB <= 0.001) {
+        addTri(botA, topA, botB);
+      } else {
+        addQuad(botA, topA, topB, botB);
+      }
     };
 
     const nwTop = [minX, hNW, minZ];
@@ -389,11 +413,11 @@ export class World {
 
     // Superfície inclinada superior (winding CCW visto de cima)
     addQuad(nwTop, swTop, seTop, neTop);
-    // Lados verticais fechados
-    addQuad(nwBot, nwTop, neTop, neBot); // Norte (-Z)
-    addQuad(seBot, seTop, swTop, swBot); // Sul (+Z)
-    addQuad(swBot, swTop, nwTop, nwBot); // Oeste (-X)
-    addQuad(neBot, neTop, seTop, seBot); // Leste (+X)
+    // Lados verticais fechados (sem triângulos degenerados na ponta baixa)
+    addSide(nwBot, nwTop, neTop, neBot); // Norte (-Z)
+    addSide(seBot, seTop, swTop, swBot); // Sul (+Z)
+    addSide(swBot, swTop, nwTop, nwBot); // Oeste (-X)
+    addSide(neBot, neTop, seTop, seBot); // Leste (+X)
 
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));

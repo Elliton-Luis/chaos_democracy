@@ -554,11 +554,11 @@ test('Serra Elétrica consome bateria ao cortar e exige troca de bateria ao desc
 });
 
 test('túneis subterrâneos dos mapas permitem descer abaixo de y=0 sem cair no vazio', () => {
-  assert.ok(MAPS.pyramid_ruins && MAPS.canyon_fortress);
+  assert.ok(MAPS.pyramid_ruins && MAPS.pyramid_oasis && MAPS.canyon_fortress);
   const map = MAPS.pyramid_ruins;
   const colliders = buildCollidersFromMap(map);
-  // Entra pela rampa Oeste do túnel Sul (x = -19 -> 0 em z = 32)
-  const body = { x: -18.5, y: 0, z: 32, yaw: -Math.PI / 2, vx: 0, vy: 0, vz: 0, grounded: true };
+  // Entra pela rampa Oeste do túnel Sul (x = -17.5 -> 0 em z = 34)
+  const body = { x: -17.0, y: 0, z: 34, yaw: -Math.PI / 2, vx: 0, vy: 0, vz: 0, grounded: true };
   let minY = 0;
   for (let i = 0; i < 240; i++) {
     stepPlayerPhysics(body, { moveX: 0, moveZ: 1 }, colliders, 1 / 60, PLAYER, map.ramps,
@@ -567,6 +567,45 @@ test('túneis subterrâneos dos mapas permitem descer abaixo de y=0 sem cair no 
   }
   assert.ok(minY <= -3.5 && minY > PLAYER.VOID_DEATH_Y, `minY=${minY}`);
   assert.ok(body.grounded);
+});
+
+test('rampa bloqueia entrada pela lateral e não deixa atravessar ao subir pulando', () => {
+  const ramp = { minX: -2, maxX: 2, minZ: 0, maxZ: 10, yLow: 0, yHigh: 4, dir: '+z' };
+  // 1. Tentar entrar pela lateral onde a rampa já tem 2.4m de altura -> deve bloquear em x <= -2 - RADIUS
+  const sideWalker = { x: -3.2, y: 0, z: 6, yaw: -Math.PI / 2, vx: 0, vy: 0, vz: 0, grounded: true };
+  for (let i = 0; i < 90; i++) {
+    stepPlayerPhysics(sideWalker, { moveX: 0, moveZ: 1 }, [], 1 / 60, PLAYER, [ramp]);
+  }
+  assert.ok(sideWalker.x <= ramp.minX - PLAYER.RADIUS + 0.02, `atravessou lateral da rampa: x=${sideWalker.x}`);
+
+  // 2. Subir a rampa pulando repetidamente -> nunca deve cair abaixo da superfície inclinada!
+  const jumper = { x: 0, y: 0, z: -0.5, yaw: Math.PI, vx: 0, vy: 0, vz: 0, grounded: true };
+  for (let i = 0; i < 150; i++) {
+    const jump = i % 18 === 0;
+    stepPlayerPhysics(jumper, { moveX: 0, moveZ: 1, jump, sprint: true }, [], 1 / 60, PLAYER, [ramp]);
+    if (jumper.z >= ramp.minZ && jumper.z <= ramp.maxZ) {
+      const surfaceY = ((jumper.z - ramp.minZ) / (ramp.maxZ - ramp.minZ)) * ramp.yHigh;
+      assert.ok(jumper.y >= surfaceY - 0.15, `atravessou rampa pulando em z=${jumper.z}: y=${jumper.y} < ${surfaceY}`);
+    }
+  }
+});
+
+test('novos mapas de pirâmides e fortaleza não têm obstáculos sobrepostos (sem Z-fighting)', () => {
+  for (const id of ['pyramid_ruins', 'pyramid_oasis', 'canyon_fortress']) {
+    const obs = MAPS[id].obstacles;
+    let overlaps = 0;
+    for (let i = 0; i < obs.length; i++) {
+      const a = obs[i];
+      for (let j = i + 1; j < obs.length; j++) {
+        const b = obs[j];
+        const ox = Math.min(a.x + a.w / 2, b.x + b.w / 2) - Math.max(a.x - a.w / 2, b.x - b.w / 2);
+        const oy = Math.min(a.y + a.h / 2, b.y + b.h / 2) - Math.max(a.y - a.h / 2, b.y - b.h / 2);
+        const oz = Math.min(a.z + a.d / 2, b.z + b.d / 2) - Math.max(a.z - a.d / 2, b.z - b.d / 2);
+        if (ox > 0.05 && oy > 0.05 && oz > 0.05) overlaps++;
+      }
+    }
+    assert.equal(overlaps, 0, `${id} tem ${overlaps} sobreposições`);
+  }
 });
 
 test('estado de mira da sniper é sincronizado para exibir o brilho de luneta', () => {
