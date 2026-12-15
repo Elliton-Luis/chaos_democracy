@@ -725,6 +725,42 @@ export class AudioEngine {
     osc.stop(now + 0.22);
   }
 
+  playChainsaw(isSkill = false) {
+    if (!this.sfxEnabled) return;
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const dur = isSkill ? 0.24 : 0.12;
+
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(isSkill ? 145 : 108, now);
+    osc.frequency.linearRampToValueAtTime(isSkill ? 215 : 132, now + dur * 0.6);
+    osc.frequency.linearRampToValueAtTime(92, now + dur);
+
+    const osc2 = ctx.createOscillator();
+    osc2.type = 'square';
+    osc2.frequency.setValueAtTime(isSkill ? 290 : 216, now);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(isSkill ? 900 : 620, now);
+    filter.Q.value = 1.6;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.14 * this.masterVolume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    osc.connect(filter);
+    osc2.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc2.start(now);
+    osc.stop(now + dur + 0.02);
+    osc2.stop(now + dur + 0.02);
+  }
+
   _click(ctx, time, freq, vol) {
     const osc = ctx.createOscillator();
     osc.type = 'square';

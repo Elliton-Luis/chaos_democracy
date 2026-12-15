@@ -14,12 +14,10 @@ export const RELOAD_PROFILES = {
   minigun: ['belt', 0xd6a842], flamethrower: ['tank', 0xef6c25],
   grenade_launcher: ['grenade', 0x798849], crossbow: ['bolt', 0x9a673b],
   railgun: ['battery', 0x38bdf8], throwing_knives: ['knife', 0xcbd5e1],
-  slingshot: ['marble', 0x67e8f9], bubble_pistol: ['bottle', 0x67e8f9],
-  mustard_pistol: ['bottle', 0xfacc15], espresso_pistol: ['coffee', 0xf8fafc],
-  smoke_pistol: ['tank', 0x94a3b8], magnet_pistol: ['magnet', 0xef4444],
-  remote_pistol: ['battery', 0x86efac], confetti_pistol: ['confetti', 0xf472b6],
-  prism_pistol: ['prism', 0x67e8f9], disco_pistol: ['disco', 0xd946ef],
-  overdrive_pistol: ['tank', 0xf97316],
+  slingshot: ['marble', 0x67e8f9], espresso_pistol: ['coffee', 0xf8fafc],
+  magnet_pistol: ['magnet', 0xef4444], remote_pistol: ['battery', 0x86efac],
+  prism_pistol: ['prism', 0x67e8f9], overdrive_pistol: ['tank', 0xf97316],
+  chainsaw: ['battery', 0xfacc15],
 };
 
 const clamp = (v) => Math.max(0, Math.min(1, v));

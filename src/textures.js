@@ -1306,6 +1306,65 @@ export function createMapPreviewDataURL(mapId) {
     ctx.fillRect(62, 34, 36, 22);
     ctx.fillStyle = '#9a3412';
     ctx.fillRect(58, 30, 44, 5);
+  } else if (mapId === 'pyramid_oasis') {
+    const grad = ctx.createLinearGradient(0, 0, 0, 52);
+    grad.addColorStop(0, '#5ea1d4');
+    grad.addColorStop(1, '#f3d9a8');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, 52);
+    ctx.fillStyle = '#d9ae6c';
+    ctx.fillRect(0, 52, w, 28);
+    // 3 Pirâmides + 2 torres altas de parkour + árvores
+    ctx.fillStyle = '#b47b3d';
+    ctx.beginPath(); ctx.moveTo(46, 54); ctx.lineTo(80, 14); ctx.lineTo(114, 54); ctx.fill();
+    ctx.fillStyle = '#8c5a28';
+    ctx.beginPath(); ctx.moveTo(80, 14); ctx.lineTo(114, 54); ctx.lineTo(88, 54); ctx.fill();
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(16, 10, 14, 46);
+    ctx.fillRect(130, 10, 14, 46);
+    ctx.fillStyle = '#2d5a27';
+    ctx.beginPath(); ctx.moveTo(4, 56); ctx.lineTo(11, 38); ctx.lineTo(18, 56); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(142, 56); ctx.lineTo(149, 38); ctx.lineTo(156, 56); ctx.fill();
+  } else if (mapId === 'pyramid_ruins') {
+    const grad = ctx.createLinearGradient(0, 0, 0, 52);
+    grad.addColorStop(0, '#c27b43');
+    grad.addColorStop(1, '#f6d39c');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, 52);
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.arc(130, 18, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#d4a363';
+    ctx.fillRect(0, 52, w, 28);
+    // Grande Pirâmide central e duas pirâmides laterais
+    ctx.fillStyle = '#b47b3d';
+    ctx.beginPath(); ctx.moveTo(42, 54); ctx.lineTo(80, 14); ctx.lineTo(118, 54); ctx.fill();
+    ctx.fillStyle = '#8c5a28';
+    ctx.beginPath(); ctx.moveTo(80, 14); ctx.lineTo(118, 54); ctx.lineTo(88, 54); ctx.fill();
+    ctx.fillStyle = '#c58b4b';
+    ctx.beginPath(); ctx.moveTo(8, 56); ctx.lineTo(30, 32); ctx.lineTo(52, 56); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(108, 56); ctx.lineTo(132, 30); ctx.lineTo(154, 56); ctx.fill();
+    // Entrada das catacumbas
+    ctx.fillStyle = '#291c10';
+    ctx.fillRect(72, 46, 16, 10);
+  } else if (mapId === 'canyon_fortress') {
+    const grad = ctx.createLinearGradient(0, 0, 0, 52);
+    grad.addColorStop(0, '#5a7ea3');
+    grad.addColorStop(1, '#d9a484');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, 52);
+    ctx.fillStyle = '#b57b56';
+    ctx.fillRect(0, 52, w, 28);
+    // Torres gêmeas + ponte aérea
+    ctx.fillStyle = '#525b66';
+    ctx.fillRect(24, 14, 22, 44);
+    ctx.fillRect(114, 14, 22, 44);
+    ctx.fillStyle = '#9a4326';
+    ctx.fillRect(46, 18, 68, 5);
+    // Espiral de parkour central
+    ctx.fillStyle = '#cbd5e1';
+    for (let i = 0; i < 6; i++) ctx.fillRect(72 + (i % 2 ? 6 : -6), 50 - i * 5, 10, 3);
   } else if (mapId === 'desert_town') {
     const grad = ctx.createLinearGradient(0, 0, 0, 52);
     grad.addColorStop(0, '#78b4e3');

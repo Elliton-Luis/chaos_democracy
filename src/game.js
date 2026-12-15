@@ -35,37 +35,55 @@ const markerFrustum = new THREE.Frustum();
 const markerProjection = new THREE.Matrix4();
 const markerBounds = new THREE.Sphere(new THREE.Vector3(), 3.4);
 
+// Multiplicador de queda de dano por distância (todas as armas perdem dano longe,
+// exceto a Carabina Relâmpago que possui noDistanceFalloff: true).
+export function computeDistanceFalloff(weaponCfg, distance = 0) {
+  if (!weaponCfg || weaponCfg.melee || weaponCfg.noDistanceFalloff || !Number.isFinite(distance) || distance <= 0) {
+    return 1;
+  }
+  const maxRange = weaponCfg.maxRange || 80;
+  const start = weaponCfg.falloffStart ?? Math.min(24, Math.max(8, maxRange * 0.22));
+  const end = weaponCfg.falloffEnd ?? Math.max(start + 18, maxRange * 0.72);
+  const minMult = weaponCfg.minFalloffMult ?? 0.4;
+  if (distance <= start) return 1;
+  if (distance >= end) return minMult;
+  const t = (distance - start) / Math.max(1, end - start);
+  return 1 - t * (1 - minMult);
+}
+
 // Cálculo puro de dano (exportado para testes automatizados).
 export function computeWeaponDamage(weaponCfg, isHead, distance = 0, hitZone = null, penetrationIndex = 0, firstHitZone = null) {
   const zone = hitZone || (isHead ? 'head' : 'body');
+  const falloff = computeDistanceFalloff(weaponCfg, distance);
+  const scale = (base) => (base > 0 ? Math.max(1, Math.round(base * falloff)) : 0);
 
   if (weaponCfg.penetration && penetrationIndex > 0) {
     if (firstHitZone === 'head' && zone === 'head') {
       if (weaponCfg.headshotFalloffStart && distance > weaponCfg.headshotFalloffStart) {
-        return Math.round((weaponCfg.penetrationHeadDamage ?? 70) * 0.5);
+        return scale(Math.round((weaponCfg.penetrationHeadDamage ?? 70) * 0.5));
       }
-      return weaponCfg.penetrationHeadDamage ?? 70;
+      return scale(weaponCfg.penetrationHeadDamage ?? 70);
     }
     if (zone === 'arm') {
-      return weaponCfg.penetrationArmDamage ?? 8;
+      return scale(weaponCfg.penetrationArmDamage ?? 8);
     }
-    return weaponCfg.penetrationBodyDamage ?? 15;
+    return scale(weaponCfg.penetrationBodyDamage ?? 15);
   }
 
   if (zone === 'arm' && weaponCfg.armDamage !== undefined) {
-    return weaponCfg.armDamage;
+    return scale(weaponCfg.armDamage);
   }
 
   if (zone === 'head' && weaponCfg.headshotDamage !== undefined) {
     if (weaponCfg.headshotFalloffStart && distance > weaponCfg.headshotFalloffStart) {
-      return weaponCfg.headshotFarDamage ?? Math.round(weaponCfg.headshotDamage * 0.5);
+      return scale(weaponCfg.headshotFarDamage ?? Math.round(weaponCfg.headshotDamage * 0.5));
     }
-    return weaponCfg.headshotDamage;
+    return scale(weaponCfg.headshotDamage);
   }
   if (zone === 'head' && weaponCfg.headshotMultiplier) {
-    return Math.round(weaponCfg.damage * weaponCfg.headshotMultiplier);
+    return scale(Math.round(weaponCfg.damage * weaponCfg.headshotMultiplier));
   }
-  return weaponCfg.damage;
+  return scale(weaponCfg.damage);
 }
 
 // Vetores reutilizáveis para evitar alocações por tiro/frame
@@ -102,10 +120,12 @@ export class Game {
     this.scene.add(this.camera);
 
     this.renderer = new THREE.WebGLRenderer({
-      antialias: false,
+      antialias: true,
       powerPreference: 'high-performance',
     });
     this.renderer.shadowMap.enabled = false;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.06;
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.container.appendChild(this.renderer.domElement);
 
@@ -208,7 +228,7 @@ export class Game {
       volume: 0.8,
       sfxEnabled: true,
       musicEnabled: true,
-      graphics: 'low',
+      graphics: 'medium',
       debug: false,
     };
     try {
@@ -225,10 +245,11 @@ export class Game {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings));
     } catch (_) {}
 
-    const preset = GRAPHICS_PRESETS[this.settings.graphics] || GRAPHICS_PRESETS.low;
+    const preset = GRAPHICS_PRESETS[this.settings.graphics] || GRAPHICS_PRESETS.medium;
     const targetRatio = Math.min(window.devicePixelRatio || 1, preset.scale);
     this.renderer.setPixelRatio(preset.scale < 1 ? preset.scale : targetRatio);
     this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.domElement.classList.toggle('retro-pixel', this.settings.graphics === 'low');
 
     this.audio.setMasterVolume(this.settings.volume);
     this.audio.setSfxEnabled(this.settings.sfxEnabled !== false);
@@ -863,6 +884,7 @@ export class Game {
     const next = Boolean(aiming && this.localPlayer?.alive && !this._chaosEffects.noAds);
     if (this._isAiming === next) return;
     this._isAiming = next;
+    if (this.localPlayer) this.localPlayer.isAiming = next;
     // Luneta telescópica na Sniper; mira transparente na Bazuca, RPG e Minigun
     this.ui.setScoped(next && Boolean(this.weapon.config.hasScope));
     this.ui.setBazookaSight(next && Boolean(this.weapon.config.transparentSight));
@@ -2206,8 +2228,16 @@ export class Game {
     this._applyRocketExplode(explodeEvent);
     this.net.broadcastEvent(explodeEvent);
 
+    const travelDist = rocket.originX !== undefined
+      ? Math.hypot(point.x - rocket.originX, point.y - rocket.originY, point.z - rocket.originZ)
+      : 0;
+    const distFalloff = computeDistanceFalloff(weaponCfg, travelDist);
+
     if (weaponCfg?.isThrowingKnife) {
-      if (directHitPlayerId) this._hostProcessHit(rocket.shooterId, directHitPlayerId, rocket.damage, false, false, rocket.weaponId);
+      if (directHitPlayerId) {
+        const dmg = Math.max(1, Math.round(rocket.damage * distFalloff));
+        this._hostProcessHit(rocket.shooterId, directHitPlayerId, dmg, false, false, rocket.weaponId);
+      }
       return;
     }
     if (rocket.damage <= 0 || weaponCfg?.windImpulse) return;
@@ -2217,19 +2247,22 @@ export class Game {
       const victim = this.players.get(directHitPlayerId);
       if (victim) {
         const isHead = Boolean(weaponCfg.isThrowingKnife && point.y >= victim.y + (victim.crouching ? 0.95 : 1.45));
-        const damage = isHead ? computeWeaponDamage(weaponCfg, true) : rocket.damage;
+        const damage = isHead
+          ? computeWeaponDamage(weaponCfg, true, travelDist)
+          : Math.max(1, Math.round(rocket.damage * distFalloff));
         this._hostProcessHit(attackerId, victim.id, damage, isHead, false, rocket.weaponId);
       }
       return;
     }
     const radius = rocket.splashRadius || 4.5;
+    const effectiveRocketDamage = Math.max(1, Math.round(rocket.damage * distFalloff));
 
     for (const victim of this.players.values()) {
       if (!victim.alive) continue;
 
-      // Impacto direto no jogador: HITKILL garantido (120 HP Bazuca / 130 HP RPG)
+      // Impacto direto no jogador (também sofre queda por distância se disparado muito longe)
       if (directHitPlayerId && victim.id === directHitPlayerId) {
-        this._hostProcessHit(attackerId, victim.id, rocket.damage, false, true, rocket.weaponId);
+        this._hostProcessHit(attackerId, victim.id, effectiveRocketDamage, false, true, rocket.weaponId);
         continue;
       }
 
@@ -2241,7 +2274,7 @@ export class Game {
       if (dist <= radius) {
         const falloff = Math.max(0.25, 1 - (dist / radius) * 0.75);
         const selfFactor = victim.id === attackerId ? 0.5 : 1;
-        const dmg = Math.round(rocket.damage * falloff * selfFactor);
+        const dmg = Math.round(effectiveRocketDamage * falloff * selfFactor);
         if (dmg > 0) {
           this._hostProcessHit(attackerId, victim.id, dmg, false, true, rocket.weaponId);
         }
@@ -3383,7 +3416,14 @@ export class Game {
       if (this.weapon.config.melee) {
         const sk = this.weapon.config.skill;
         const rem = this._skillCooldowns.get(this.weapon.config.id) || 0;
-        this.ui.updateMeleeHud(rem, sk?.cooldown || 1);
+        const battery = this.weapon.config.usesBattery ? {
+          ammo: this.weapon.ammo,
+          magSize: this.weapon.config.magSize,
+          reloading: this.weapon.reloading,
+          reloadProgress: this.weapon.reloading ? 1 - this.weapon.reloadTimer / this.weapon.reloadDuration : 0,
+          infinite: this.weapon.hasInfiniteAmmo,
+        } : null;
+        this.ui.updateMeleeHud(rem, sk?.cooldown || 1, battery);
       } else {
         const reloadProgress = this.weapon.reloading
           ? 1 - this.weapon.reloadTimer / this.weapon.reloadDuration
@@ -3952,6 +3992,21 @@ export class Game {
       this.audio.playEmptyClick();
       return;
     }
+    if (cfg.usesBattery && !this.weapon.hasInfiniteAmmo) {
+      if (this.weapon.reloading || this.weapon.ammo <= 0) {
+        this.audio.playEmptyClick();
+        if (this.weapon.ammo <= 0 && !this.weapon.reloading && this.weapon.startReload()) {
+          this.audio.playReload();
+        }
+        return;
+      }
+      const cost = cfg.skill.batteryCost || 0;
+      this.weapon.ammo = Math.max(0, this.weapon.ammo - cost);
+      this.weapon.ammoByWeapon.set(cfg.id, this.weapon.ammo);
+      if (this.weapon.ammo === 0 && this.weapon.startReload()) {
+        this.audio.playReload();
+      }
+    }
     this._skillCooldowns.set(cfg.id, cfg.skill.cooldown);
     this._performLocalMelee(true);
   }
@@ -3969,7 +4024,11 @@ export class Game {
     local.triggerMeleeSwing(cfg.swingType, isSkill);
     this._cameraKick = Math.min(0.1, this._cameraKick + (cfg.cameraKick || 0.02) * (isSkill ? 1.5 : 1));
 
-    if (isSkill) {
+    if (cfg.soundProfile === 'chainsaw') {
+      this.audio.playChainsaw(isSkill);
+      if (isSkill && skill.shake) this._addScreenShake(skill.shake);
+      else if (cfg.fireShake) this._addScreenShake(cfg.fireShake);
+    } else if (isSkill) {
       this.audio.playMeleeSkill();
       if (skill.shake) this._addScreenShake(skill.shake);
     } else {
@@ -4175,7 +4234,10 @@ export class Game {
     attacker.spawnProtectionTimer = 0;
     attacker.triggerMeleeSwing(cfg.swingType, Boolean(msg.isSkill));
 
-    if (msg.isSkill) {
+    if (cfg.soundProfile === 'chainsaw') {
+      this.audio.playChainsaw(Boolean(msg.isSkill));
+      if (msg.isSkill) this._spawnMeleeSkillVfx(attacker, cfg, msg.origin, msg.dir);
+    } else if (msg.isSkill) {
       this.audio.playMeleeSkill();
       this._spawnMeleeSkillVfx(attacker, cfg, msg.origin, msg.dir);
     } else {
@@ -4539,9 +4601,10 @@ export class Game {
         p.pitch = sampled.pitch;
         p.crouching = Boolean(sampled.crouching);
         p.umbrellaOpen = p.alive && p.weaponId === 'spring_umbrella' && sampled.umbrellaOpen;
+        p.isAiming = Boolean(sampled.aiming);
       }
       p.setGlueVisual(p.alive && p.gluedUntil > this._gameTimeMs);
-      p.updateVisuals(dt, false);
+      p.updateVisuals(dt, false, null, camPos);
 
       if (p.nameTag || p.spotMarker) {
         markerBounds.center.set(p.x, p.y + 2.3, p.z);

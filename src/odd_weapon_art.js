@@ -1,5 +1,21 @@
 // Silhuetas 64×36: a frente do item aponta para a direita. A mesma arte vira ícone e malha 3D.
 export const ODD_WEAPON_ART = {
+  chainsaw: (p) => {
+    // Alça traseira + bateria amarela recarregável
+    p(4, 15, 7, 13, '#1f2937'); p(6, 17, 4, 9, '#0f172a');
+    p(9, 19, 8, 9, '#eab308'); p(10, 20, 6, 3, '#fef08a'); p(11, 25, 4, 2, '#22c55e');
+    // Motor laranja e preto + alça superior
+    p(14, 12, 18, 15, '#ea580c'); p(16, 13, 14, 4, '#fb923c');
+    p(17, 19, 10, 5, '#1e293b'); p(19, 20, 6, 3, '#475569');
+    p(15, 7, 14, 3, '#334155'); p(15, 7, 3, 6, '#334155'); p(26, 7, 3, 6, '#334155');
+    // Protetor de mão + lâmina longa metálica com dentes de serra
+    p(30, 10, 3, 17, '#0f172a');
+    p(33, 15, 27, 8, '#64748b'); p(34, 17, 24, 4, '#cbd5e1'); p(58, 16, 3, 6, '#94a3b8');
+    for (let x = 34; x < 59; x += 4) {
+      p(x, 13, 2, 2, '#f8fafc');
+      p(x + 2, 23, 2, 2, '#f8fafc');
+    }
+  },
   slingshot: (p) => {
     p(12, 17, 24, 5, '#9a542d'); p(13, 17, 17, 2, '#e6a15e');
     p(32, 13, 9, 13, '#b77741'); p(38, 9, 8, 5, '#d29150');

@@ -77,25 +77,44 @@ export class World {
     this._freezeStatic(skyDome);
     this.group.add(skyDome);
 
-    // Iluminação diurna mais clara e equilibrada (sem sombras dinâmicas — alto FPS)
-    const hemiLight = new THREE.HemisphereLight(0xf2f7ff, 0x625a4e, 1.05);
-    hemiLight.position.set(0, 30, 0);
+    // Iluminação atmosférica de 3 pontos (key quente, bounce celeste e contra-luz suave)
+    const hemiLight = new THREE.HemisphereLight(0xf4f8ff, 0x5c5347, 1.12);
+    hemiLight.position.set(0, 42, 0);
     hemiLight.matrixAutoUpdate = false;
     hemiLight.updateMatrix();
     this.group.add(hemiLight);
 
-    const dirLight = new THREE.DirectionalLight(0xfff5e0, 1.05);
-    dirLight.position.set(22, 34, 16);
+    const dirLight = new THREE.DirectionalLight(0xfff1d6, 1.18);
+    dirLight.position.set(28, 44, 20);
     dirLight.matrixAutoUpdate = false;
     dirLight.updateMatrix();
     this.group.add(dirLight);
 
-    const fillLight = new THREE.DirectionalLight(0x9bc4ec, 0.42);
-    fillLight.position.set(-22, 16, -18);
+    const fillLight = new THREE.DirectionalLight(0x8ec5f0, 0.48);
+    fillLight.position.set(-26, 20, -22);
     fillLight.matrixAutoUpdate = false;
     fillLight.updateMatrix();
     this.group.add(fillLight);
-    this.mapLights = [[hemiLight, 1.05], [dirLight, 1.05], [fillLight, 0.42]];
+    this.mapLights = [[hemiLight, 1.12], [dirLight, 1.18], [fillLight, 0.48]];
+
+    // Disco solar sutil no céu na direção da luz principal
+    const sunRadius = Math.max(125, size * 1.65);
+    const sunDir = new THREE.Vector3(28, 44, 20).normalize();
+    const sunHalo = new THREE.Mesh(
+      new THREE.CircleGeometry(14, 20),
+      new THREE.MeshBasicMaterial({ color: 0xfff7dc, transparent: true, opacity: 0.22, fog: false, depthWrite: false })
+    );
+    sunHalo.position.copy(sunDir).multiplyScalar(sunRadius);
+    sunHalo.lookAt(0, 0, 0);
+    this._freezeStatic(sunHalo);
+    const sunCore = new THREE.Mesh(
+      new THREE.CircleGeometry(5.5, 16),
+      new THREE.MeshBasicMaterial({ color: 0xfffbeb, transparent: true, opacity: 0.72, fog: false, depthWrite: false })
+    );
+    sunCore.position.copy(sunDir).multiplyScalar(sunRadius - 0.5);
+    sunCore.lookAt(0, 0, 0);
+    this._freezeStatic(sunCore);
+    this.group.add(sunHalo, sunCore);
   }
 
   // Pre-baked lighting suave via vertex colors (AO de contato no chão + bounce direcional, 0 custo em runtime)
@@ -1148,6 +1167,9 @@ export class World {
       vz: dir.z * speed,
       gravity,
       speed,
+      originX: origin.x,
+      originY: origin.y,
+      originZ: origin.z,
       launchSpeed: speed,
       isPellet,
       bouncesLeft: cfg?.projectileBounces ?? 0,
@@ -1189,7 +1211,7 @@ export class World {
   stepRockets(dt, players, onDetonate) {
     const toDetonate = [];
     const maxBound = this.mapData.size / 2 + 1.5;
-    const maxCeiling = 22;
+    const maxCeiling = 48;
 
     for (const r of this.rockets.values()) {
       r.age += dt;

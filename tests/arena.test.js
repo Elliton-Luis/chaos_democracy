@@ -18,7 +18,7 @@ import { createRoomInviteUrl, createShotMessage, createStateMessage, generateRoo
 import { ImmortalHunter, HUNTER_ID } from '../src/hunter.js';
 import { CompanyEncounter, CRYSTAL_BOSS_HEALTH, CRYSTAL_BOSS_ID, GHOST_ID } from '../src/company.js';
 import { StateInterpolator } from '../src/network/sync.js';
-import { Game } from '../src/game.js';
+import { Game, computeWeaponDamage, computeDistanceFalloff } from '../src/game.js';
 import { EXTRA_CHAOS_RULES, adjustChaosMovement, modifyChaosDamage } from '../src/extra_chaos.js';
 
 test('link de convite preenche o código e aceita links antigos', () => {
@@ -386,7 +386,7 @@ test('explosão impulsiona granadas próximas e sincroniza posição e velocidad
 });
 
 test('cada arma recarregável tem suprimento visual e animação sincronizada', () => {
-  for (const weapon of WEAPON_LIST.filter((cfg) => !cfg.melee && cfg.reloadTime > 0)) {
+  for (const weapon of WEAPON_LIST.filter((cfg) => (!cfg.melee || cfg.usesBattery) && cfg.reloadTime > 0)) {
     assert.ok(RELOAD_PROFILES[weapon.id], weapon.id);
     const visual = createReloadVisual(weapon.id, 0xc69373);
     assert.ok(visual && !visual.visible, weapon.id);
@@ -399,7 +399,7 @@ test('cada arma recarregável tem suprimento visual e animação sincronizada', 
     assert.equal(visual.visible, false, weapon.id);
     assert.equal(reloadPose(RELOAD_PROFILES[weapon.id][0], 1).envelope, 0);
   }
-  assert.equal(RELOAD_PROFILES.confetti_pistol[0], 'confetti');
+  assert.equal(RELOAD_PROFILES.chainsaw[0], 'battery');
   assert.equal(RELOAD_PROFILES.prism_pistol[0], 'prism');
   assert.equal(RELOAD_PROFILES.espresso_pistol[0], 'coffee');
 });
@@ -425,9 +425,11 @@ test('os bots de teste completam a patrulha e pulam com a física do estande', (
   }
 });
 
-test('os 21 itens entram no arsenal com silhuetas próprias e podem ser usados', () => {
-  assert.equal(new Set(ODD_WEAPONS.map(({ id }) => id)).size, 21);
-  assert.equal(ODD_WEAPONS.filter(({ category }) => category === 'melee').length, 10);
+test('os itens alternativos selecionados entram no arsenal com silhuetas próprias e podem ser usados', () => {
+  assert.equal(new Set(ODD_WEAPONS.map(({ id }) => id)).size, ODD_WEAPONS.length);
+  assert.equal(WEAPONS.smoke_pistol, undefined);
+  assert.equal(WEAPONS.disco_pistol, undefined);
+  assert.ok(WEAPONS.espresso_pistol.rpm >= 140 && WEAPONS.espresso_pistol.reloadTime <= 1.5);
   const silhouettes = new Set();
   for (const cfg of ODD_WEAPONS) {
     assert.ok(WEAPON_CATEGORIES[cfg.category].includes(cfg.id));
@@ -441,7 +443,7 @@ test('os 21 itens entram no arsenal com silhuetas próprias e podem ser usados',
     assert.equal(weapon.tryFire(true).fired, true);
     if (cfg.melee) assert.ok(cfg.skill.cooldown > 0);
   }
-  assert.equal(silhouettes.size, 21);
+  assert.equal(silhouettes.size, ODD_WEAPONS.length);
 });
 
 test('Pé de Chumbo só acelera o rival atingido e o host sorteia a duração de 1 a 5s', (t) => {
@@ -516,26 +518,64 @@ test('espuma transforma o próximo pouso em um único salto', () => {
   assert.ok(body.grounded && body.vy === 0);
 });
 
-test('Discoteca lança no terceiro acerto rápido, mas reinicia a contagem quando passa o tempo', () => {
-  const source = { id: 'source', oddStatus: {} };
-  const target = { id: 'target', alive: true, health: 100 };
-  const effects = [];
-  const game = Object.assign(Object.create(Game.prototype), {
-    world: { rockets: new Map() }, players: new Map([[source.id, source], [target.id, target]]), _chaosEffects: {},
-    _hostProcessHit: (_, __, damage) => { target.health -= damage; },
-    _emitOddWeaponEffect: (effect) => effects.push(effect),
-  });
-  const hit = (time) => {
-    game._gameTimeMs = time;
-    game._hostResolveShotDamage(source.id, WEAPONS.disco_pistol, [{ hitPlayerId: target.id }]);
-  };
-  hit(100);
-  hit(180);
-  hit(1000);
-  hit(1080);
-  assert.equal(effects.length, 0);
-  hit(1160);
-  assert.deepEqual(effects, [{ kind: 'rhythm', targetId: target.id, weaponId: 'disco_pistol' }]);
+test('dano cai conforme a distância, exceto na Carabina Relâmpago', () => {
+  const akNear = computeWeaponDamage(WEAPONS.ak47, false, 10);
+  const akMid = computeWeaponDamage(WEAPONS.ak47, false, 50);
+  const akFar = computeWeaponDamage(WEAPONS.ak47, false, 100);
+  assert.ok(akNear > akMid && akMid > akFar, `AK falloff: ${akNear} > ${akMid} > ${akFar}`);
+
+  const smgNear = computeWeaponDamage(WEAPONS.smg, false, 8);
+  const smgFar = computeWeaponDamage(WEAPONS.smg, false, 90);
+  assert.ok(smgNear > smgFar);
+
+  const arcNear = computeWeaponDamage(WEAPONS.arc_carbine, false, 5);
+  const arcMid = computeWeaponDamage(WEAPONS.arc_carbine, false, 45);
+  const arcFar = computeWeaponDamage(WEAPONS.arc_carbine, false, 85);
+  assert.equal(arcNear, arcMid);
+  assert.equal(arcMid, arcFar);
+  assert.equal(computeDistanceFalloff(WEAPONS.arc_carbine, 120), 1);
+});
+
+test('Serra Elétrica consome bateria ao cortar e exige troca de bateria ao descarregar', () => {
+  const saw = new Weapon(WEAPONS.chainsaw);
+  const full = WEAPONS.chainsaw.magSize;
+  saw.update(1);
+  for (let i = 0; i < full; i++) {
+    saw.update(1);
+    assert.equal(saw.tryFire(true).fired, true);
+  }
+  assert.equal(saw.ammo, 0);
+  assert.equal(saw.reloading, true);
+  saw.update(0.5);
+  assert.equal(saw.tryFire(true).fired, false);
+  saw.update(WEAPONS.chainsaw.reloadTime);
+  assert.equal(saw.reloading, false);
+  assert.equal(saw.ammo, full);
+});
+
+test('túneis subterrâneos dos mapas permitem descer abaixo de y=0 sem cair no vazio', () => {
+  assert.ok(MAPS.pyramid_ruins && MAPS.canyon_fortress);
+  const map = MAPS.pyramid_ruins;
+  const colliders = buildCollidersFromMap(map);
+  // Entra pela rampa Oeste do túnel Sul (x = -19 -> 0 em z = 32)
+  const body = { x: -18.5, y: 0, z: 32, yaw: -Math.PI / 2, vx: 0, vy: 0, vz: 0, grounded: true };
+  let minY = 0;
+  for (let i = 0; i < 240; i++) {
+    stepPlayerPhysics(body, { moveX: 0, moveZ: 1 }, colliders, 1 / 60, PLAYER, map.ramps,
+      { arenaHalfSize: map.size / 2, groundHoles: map.groundHoles });
+    minY = Math.min(minY, body.y);
+  }
+  assert.ok(minY <= -3.5 && minY > PLAYER.VOID_DEATH_Y, `minY=${minY}`);
+  assert.ok(body.grounded);
+});
+
+test('estado de mira da sniper é sincronizado para exibir o brilho de luneta', () => {
+  const states = new StateInterpolator(0);
+  const pose = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0 };
+  states.pushSnapshot('sniper', createStateMessage('sniper', { ...pose, aiming: true }), 100);
+  states.pushSnapshot('sniper', createStateMessage('sniper', { ...pose, aiming: false }), 160);
+  assert.equal(states.sample('sniper', 100).aiming, true);
+  assert.equal(states.sample('sniper', 170).aiming, false);
 });
 
 function closeVote(round, choice) {
@@ -688,18 +728,17 @@ test('Companhia sorteia um monstro por ativação e só reúne os três no Acúm
   assert.deepEqual(round.snapshot(3, 2).companyRoster, []);
 });
 
-test('Formiguinhas e outros efeitos percentuais acumulam quando voltam a vencer', () => {
+test('efeitos percentuais acumulam quando voltam a vencer e Formiguinhas foi removida', () => {
   const round = new RuleVoteRound(() => 0);
-  closeVote(round, 'tiny_players');
-  closeVote(round, 'tiny_players');
-  assert.equal(getChaosEffects(round.activeRules).playerScale, 0.75);
+  assert.equal(TEST_RULE_IDS.includes('tiny_players'), false);
+  closeVote(round, 'turbo');
+  closeVote(round, 'turbo');
+  assert.equal(getChaosEffects(round.activeRules).speed, 1.5);
   closeVote(round, ACCUMULATE_RULE);
   round.start(0);
-  assert.ok(round.options.includes('tiny_players'));
-  round.cast(round.id, 'player', 'tiny_players', 1, new Set(['player']));
+  assert.ok(round.options.includes('turbo'));
+  round.cast(round.id, 'player', 'turbo', 1, new Set(['player']));
   round.finish(2);
-  assert.equal(getChaosEffects(round.activeRules).playerScale, 0.65625);
-  closeVote(round, 'turbo');
   assert.ok(getChaosEffects(round.activeRules).speed > 1.5);
 });
 

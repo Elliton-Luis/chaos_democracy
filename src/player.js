@@ -111,6 +111,74 @@ function createSpotMarkerSprite() {
   return sprite;
 }
 
+let sharedSniperGlintMat = null;
+function createSniperGlintSprite() {
+  if (!sharedSniperGlintMat) {
+    if (typeof document !== 'undefined') {
+      const c = document.createElement('canvas');
+      c.width = 128;
+      c.height = 128;
+      const ctx = c.getContext('2d');
+      const cx = 64, cy = 64;
+
+      // Halo externo suave azul-claro/branco
+      const halo = ctx.createRadialGradient(cx, cy, 2, cx, cy, 60);
+      halo.addColorStop(0, 'rgba(255, 255, 255, 1)');
+      halo.addColorStop(0.16, 'rgba(219, 244, 255, 0.92)');
+      halo.addColorStop(0.42, 'rgba(125, 211, 252, 0.35)');
+      halo.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = halo;
+      ctx.fillRect(0, 0, 128, 128);
+
+      // Raios de reflexo em cruz (lens flare característico de luneta)
+      const drawRay = (w, h, alpha) => {
+        const g = ctx.createRadialGradient(cx, cy, 1, cx, cy, Math.max(w, h) / 2);
+        g.addColorStop(0, `rgba(255, 255, 255, ${alpha})`);
+        g.addColorStop(0.45, `rgba(186, 230, 253, ${alpha * 0.55})`);
+        g.addColorStop(1, 'rgba(186, 230, 253, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(cx - w / 2, cy - h / 2, w, h);
+      };
+      drawRay(124, 9, 0.95);
+      drawRay(10, 96, 0.8);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(Math.PI / 4);
+      ctx.translate(-cx, -cy);
+      drawRay(68, 5, 0.5);
+      drawRay(5, 68, 0.5);
+      ctx.restore();
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      sharedSniperGlintMat = new THREE.SpriteMaterial({
+        map: tex,
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.95,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+      });
+    } else {
+      sharedSniperGlintMat = new THREE.SpriteMaterial({
+        color: 0xe0f2fe,
+        transparent: true,
+        opacity: 0.95,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+      });
+    }
+  }
+  const sprite = new THREE.Sprite(sharedSniperGlintMat.clone());
+  sprite.position.set(0, 0.085, -0.34);
+  sprite.scale.set(0.9, 0.9, 1);
+  sprite.renderOrder = 8;
+  sprite.visible = false;
+  return sprite;
+}
+
 const extrudedWeaponMat = new THREE.MeshLambertMaterial({
   vertexColors: true,
   flatShading: true,
@@ -171,6 +239,12 @@ function buildWeaponMesh(weaponId) {
   }
   group.add(muzzleFlash);
   group.userData.muzzleFlash = muzzleFlash;
+
+  if (weaponId === 'sniper') {
+    const glint = createSniperGlintSprite();
+    group.add(glint);
+    group.userData.sniperGlint = glint;
+  }
 
   return group;
 }
@@ -973,7 +1047,7 @@ export class Player {
     this.remoteKnifeTime = 0.26;
   }
 
-  updateVisuals(dt, isReloading = false, fpAnim = null) {
+  updateVisuals(dt, isReloading = false, fpAnim = null, viewerPos = null) {
     if (this.remoteKnifeTime > 0) this.remoteKnifeTime = Math.max(0, this.remoteKnifeTime - dt);
     if (this.weaponId === 'spring_umbrella') {
       const target = this.alive && this.umbrellaOpen ? 1 : 0.08;
@@ -1057,6 +1131,13 @@ export class Player {
           swingZ = -0.32 * arc * power;
           swingX = -0.08 * arc;
           swingRotX = -0.18 * arc;
+        } else if (this.meleeSwingType === 'chainsaw') {
+          const vib = Math.sin(progress * Math.PI * 10) * 0.018;
+          swingX = vib;
+          swingY = -0.02 + Math.cos(progress * Math.PI * 8) * 0.014;
+          swingZ = -0.14 * Math.sin(progress * Math.PI) * power;
+          swingRotX = -0.08 * Math.sin(progress * Math.PI);
+          swingRotZ = vib * 2.4;
         } else if (this.meleeSwingType === 'heavy') {
           // Ergue e esmaga para baixo
           const slam = progress < 0.35 ? -(progress / 0.35) * 0.6 : Math.sin(((progress - 0.35) / 0.65) * Math.PI);
@@ -1107,46 +1188,34 @@ export class Player {
       }
     }
 
-    // Animação bouncy / mole (squash & stretch + balanço elástico) para jogadores remotos
+    // Animação suave de movimento (sem encolher/achatar o personagem!)
     if (this.meshGroup && dt > 0) {
       const moved = Math.hypot(this.x - this._prevX, this.z - this._prevZ);
-      const dy = this.y - this._prevY;
       const speed = moved / dt;
-      const vyApprox = dy / dt;
       this._prevX = this.x;
       this._prevY = this.y;
       this._prevZ = this.z;
 
-      // Estica no pulo e achata elástico na aterrissagem
-      if (vyApprox > 3.2) {
-        this._squashVel += (1.18 - this._squashY) * 28 * dt;
-      } else if (vyApprox < -3.2 && this.y <= 0.15) {
-        this._squashVel -= 4.5;
-      }
-
-      // Mola frouxa de squash & stretch (personagem bem mole!)
-      const targetSq = this.crouching ? 0.72 : 1.0;
-      this._squashVel += (targetSq - this._squashY) * 95 * dt;
-      this._squashVel *= Math.max(0, 1 - dt * 7.2);
-      this._squashY = Math.max(0.58, Math.min(1.26, this._squashY + this._squashVel * dt));
+      const targetCrouchScale = this.crouching ? 0.78 : 1.0;
+      this._squashY = (this._squashY ?? 1.0) + (targetCrouchScale - (this._squashY ?? 1.0)) * Math.min(1, dt * 14);
 
       if (speed > 0.3) {
         this.walkPhase += dt * Math.min(16, speed * 2.15);
-        const swing = Math.sin(this.walkPhase) * 0.72;
-        const bounce = Math.abs(Math.sin(this.walkPhase)) * 0.08;
+        const swing = Math.sin(this.walkPhase) * 0.65;
+        const bounce = Math.abs(Math.sin(this.walkPhase)) * 0.04;
         if (this.leftLegPivot) this.leftLegPivot.rotation.x = swing;
         if (this.rightLegPivot) this.rightLegPivot.rotation.x = -swing;
         if (this.leftArmPivot) {
-          this.leftArmPivot.rotation.x = -swing * 0.85;
-          this.leftArmPivot.rotation.z = Math.sin(this.walkPhase * 0.5) * 0.16;
+          this.leftArmPivot.rotation.x = -swing * 0.75;
+          this.leftArmPivot.rotation.z = Math.sin(this.walkPhase * 0.5) * 0.08;
         }
         if (this.headGroup) {
-          this.headGroup.rotation.z = Math.sin(this.walkPhase) * 0.12;
-          this.headGroup.rotation.x = Math.cos(this.walkPhase * 2) * 0.06;
+          this.headGroup.rotation.z = Math.sin(this.walkPhase) * 0.05;
+          this.headGroup.rotation.x = Math.cos(this.walkPhase * 2) * 0.03;
         }
         this._runBounce = bounce;
       } else {
-        const damp = Math.min(1, dt * 9);
+        const damp = Math.min(1, dt * 10);
         if (this.leftLegPivot) this.leftLegPivot.rotation.x *= 1 - damp;
         if (this.rightLegPivot) this.rightLegPivot.rotation.x *= 1 - damp;
         if (this.leftArmPivot) {
@@ -1161,20 +1230,18 @@ export class Player {
       }
     }
 
-    this.syncVisuals();
+    this.syncVisuals(viewerPos);
   }
 
-  syncVisuals() {
+  syncVisuals(viewerPos = null) {
     if (!this.meshGroup) return;
     if (this.chaosInvisible) this.meshGroup.visible = false;
     if (this.ragdoll?.active) return;
     this.meshGroup.visible = this.alive && !this.chaosInvisible;
     this.meshGroup.position.set(this.x, this.y + (this._runBounce || 0), this.z);
     this.meshGroup.rotation.y = this.yaw;
-    const sqY = this._squashY ?? (this.crouching ? 0.72 : 1.0);
-    const sqXZ = 1 + (1 - sqY) * 0.38;
-    const bodySc = this.chaosBodyScale ?? 1;
-    this.meshGroup.scale.set(sqXZ * bodySc, sqY * bodySc, sqXZ * bodySc);
+    const crouchY = this._squashY ?? (this.crouching ? 0.78 : 1.0);
+    this.meshGroup.scale.set(1, crouchY, 1);
     const headSc = this.chaosHeadScale ?? 1;
     if (this.headGroup) this.headGroup.scale.setScalar(headSc);
     if (this.headHitMesh) this.headHitMesh.scale.setScalar(headSc);
@@ -1197,6 +1264,39 @@ export class Player {
         swingPitch = -Math.sin(progress * Math.PI) * 1.1;
       }
       this.remoteWeaponPivot.rotation.x = this.umbrellaOpen ? this.pitch * 0.15 : this.pitch + swingPitch;
+
+      // Reflexo de luz da luneta da Sniper para identificar snipers à distância
+      const glint = this.remoteWeaponMesh?.userData.sniperGlint;
+      if (glint) {
+        if (!this.alive || this.chaosInvisible || this.weaponId !== 'sniper') {
+          glint.visible = false;
+        } else {
+          let dist = 18;
+          let facingViewer = 1;
+          if (viewerPos) {
+            const dx = viewerPos.x - this.x;
+            const dy = viewerPos.y - (this.y + 1.45);
+            const dz = viewerPos.z - this.z;
+            dist = Math.hypot(dx, dy, dz) || 1;
+            const fx = -Math.sin(this.yaw) * Math.cos(this.pitch);
+            const fy = Math.sin(this.pitch);
+            const fz = -Math.cos(this.yaw) * Math.cos(this.pitch);
+            facingViewer = (fx * dx + fy * dy + fz * dz) / dist;
+          }
+          const scoped = Boolean(this.isAiming);
+          const show = scoped || facingViewer > 0.1 || this.isDummy;
+          glint.visible = show;
+          if (show) {
+            const pulse = 1 + Math.sin(performance.now() * 0.014) * 0.12;
+            const baseScale = scoped
+              ? Math.min(2.35, Math.max(0.75, dist * 0.028))
+              : Math.min(1.3, Math.max(0.42, dist * 0.016));
+            const s = baseScale * pulse;
+            glint.scale.set(s, s, 1);
+            glint.material.opacity = scoped ? 0.98 : Math.min(0.8, 0.45 + Math.max(0, facingViewer) * 0.35);
+          }
+        }
+      }
     }
   }
 
@@ -1232,6 +1332,7 @@ export class Player {
       pitch: this.pitch,
       crouching: this.crouching,
       umbrellaOpen: this.umbrellaOpen,
+      aiming: Boolean(this.isAiming),
     };
   }
 }

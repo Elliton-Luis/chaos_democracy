@@ -1035,14 +1035,39 @@ export class UI {
     this._setWeaponSpriteState(weaponConfig.id, false);
   }
 
-  updateMeleeHud(skillRemaining = 0, skillCooldown = 1) {
-    if (this._lastAmmo !== 'MELEE') {
-      this._lastAmmo = 'MELEE';
-      this.el.ammo.textContent = 'MELEE';
-    }
-    if (this._lastReloading !== false) {
-      this._lastReloading = false;
-      this.el.reloadWrap.classList.add('hidden');
+  updateMeleeHud(skillRemaining = 0, skillCooldown = 1, battery = null) {
+    if (battery) {
+      const pct = battery.infinite ? '∞' : `${Math.max(0, Math.round((battery.ammo / Math.max(1, battery.magSize)) * 100))}%`;
+      const label = `🔋 ${pct}`;
+      if (this._lastAmmo !== label) {
+        this._lastAmmo = label;
+        this.el.ammo.textContent = label;
+      }
+      const resLabel = battery.reloading ? 'TROCANDO' : 'BATERIA';
+      if (this._lastAmmoReserve !== resLabel) {
+        this._lastAmmoReserve = resLabel;
+        this.el.ammoReserve.textContent = `/ ${resLabel}`;
+      }
+      if (this._lastReloading !== battery.reloading) {
+        this._lastReloading = battery.reloading;
+        this.el.reloadWrap.classList.toggle('hidden', !battery.reloading);
+      }
+      if (battery.reloading) {
+        const rPct = Math.min(100, Math.round((battery.reloadProgress || 0) * 100));
+        if (rPct !== this._lastReloadPct) {
+          this._lastReloadPct = rPct;
+          this.el.reloadBar.style.width = `${rPct}%`;
+        }
+      }
+    } else {
+      if (this._lastAmmo !== 'MELEE') {
+        this._lastAmmo = 'MELEE';
+        this.el.ammo.textContent = 'MELEE';
+      }
+      if (this._lastReloading !== false) {
+        this._lastReloading = false;
+        this.el.reloadWrap.classList.add('hidden');
+      }
     }
     if (!this.el.skillState || !this.el.skillBar) return;
     const ready = skillRemaining <= 0.01;

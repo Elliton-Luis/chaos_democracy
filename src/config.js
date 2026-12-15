@@ -4,6 +4,7 @@
 import { ODD_WEAPONS } from './odd_weapons.js';
 import { PRACTICE_COURSES, PRACTICE_VOID, practiceCourseObstacles } from './practice_challenges.js';
 import { SKY_MAPS } from './sky_maps.js';
+import { EXTRA_MAPS, enhanceClassicMaps } from './map_structures.js';
 
 export const SIMULATION = {
   FIXED_DT: 1 / 60,
@@ -303,6 +304,9 @@ export const WEAPONS = {
     headshotDamage: 105,
     headshotFalloffStart: 26,
     headshotFarDamage: 65,
+    falloffStart: 32,
+    falloffEnd: 120,
+    minFalloffMult: 0.55,
     penetration: true, // Vara o primeiro jogador e continua até a parede/segundo jogador
     penetrationHeadDamage: 40,
     penetrationBodyDamage: 10,
@@ -468,7 +472,8 @@ export const WEAPONS = {
   },
   arc_carbine: {
     id: 'arc_carbine', slot: 25, name: 'Carabina Relâmpago', shortName: 'RAIO',
-    summary: 'Ao acertar, o raio salta para até dois alvos próximos',
+    summary: 'Dano fixo em qualquer distância · Raio salta p/ até 2 alvos',
+    noDistanceFalloff: true,
     rpm: 145, damage: 22, headshotMultiplier: 1.55, pellets: 1, magSize: 8, reloadTime: 1.95,
     maxRange: 85, automatic: false, spread: 0.013, adsSpread: 0.003, adsFov: 62,
     moveSpeedMult: 0.96, tracerColor: 0x52ddff, tracerSpeed: 165, tracerDuration: 0.09,
@@ -632,32 +637,41 @@ export const WEAPONS = {
     cameraKick: 0.008,
     soundProfile: 'smg',
   },
-  tec9: {
-    id: 'tec9',
-    slot: 13,
-    name: 'TEC-9',
-    shortName: 'TEC-9',
-    summary: '680 RPM · 24 balas · 12 dano',
-    rpm: 680,
-    damage: 12,
-    headshotMultiplier: 1.6,
-    pellets: 1,
-    magSize: 24,
-    reloadTime: 1.6,
-    maxRange: 80,
-    automatic: true,
-    spread: 0.018,
-    adsSpread: 0.007,
-    adsFov: 59,
-    tracerDuration: 0.06,
-    tracerSpeed: 190,
-    tracerColor: 0xfbbf24,
-    recoilKick: 0.022,
-    cameraKick: 0.01,
-    soundProfile: 'smg',
-  },
 
   // ---- Armas Brancas (Botão Esq: Ataque | Botão Dir: Skill exclusiva | HS = Hitkill) ----
+  chainsaw: {
+    id: 'chainsaw',
+    slot: 13,
+    name: 'Serra Elétrica',
+    shortName: 'SERRA',
+    summary: 'Corte contínuo · 14/tick · Bateria descarrega (Troque com [R])',
+    melee: true,
+    usesBattery: true,
+    moveSpeedMult: 1.02,
+    rpm: 540, // 9 cortes/s (126 DPS de perto)
+    damage: 14,
+    lethalMeleeHeadshot: false,
+    range: 2.55,
+    swingType: 'chainsaw',
+    magSize: 45, // ~5s de corte contínuo antes da bateria acabar
+    reloadTime: 2.2, // tempo de troca de bateria
+    automatic: true,
+    recoilKick: 0.025,
+    cameraKick: 0.008,
+    fireShake: 0.06,
+    soundProfile: 'chainsaw',
+    meleeMark: 'slash',
+    skill: {
+      name: 'Sobrecarga',
+      type: 'dash_strike',
+      cooldown: 5.5,
+      damage: 48,
+      range: 3.1,
+      dashSpeed: 13.5,
+      batteryCost: 10,
+      color: 0xfacc15,
+    },
+  },
   knife: {
     id: 'knife',
     slot: 14,
@@ -827,13 +841,6 @@ export const WEAPONS = {
       dashSpeed: 14.5,
       color: 0x34d399,
     },
-  },
-  guard_blade: {
-    id: 'guard_blade', slot: 27, name: 'Espada-Guarda', shortName: 'GUARDA',
-    summary: '38 dano · Botão direito: reduz o dano recebido em 75% por 1,2s',
-    melee: true, moveSpeedMult: 1.08, rpm: 100, damage: 38, range: 2.75, swingType: 'slash',
-    magSize: 1, reloadTime: 0, automatic: false, cameraKick: 0.023,
-    skill: { name: 'Guarda de Aço', type: 'guard', cooldown: 7, duration: 1.2, damageMult: 0.25, color: 0x55cfff },
   },
   spring_staff: {
     id: 'spring_staff', slot: 28, name: 'Bastão de Mola', shortName: 'MOLA',
@@ -1025,9 +1032,9 @@ export const WEAPON_LIST = [
   WEAPONS.deagle,
   WEAPONS.pistol9mm,
   WEAPONS.uzi,
-  WEAPONS.tec9,
   WEAPONS.throwing_knives,
   WEAPONS.mark_pistol,
+  WEAPONS.chainsaw,
   WEAPONS.knife,
   WEAPONS.katana,
   WEAPONS.axe,
@@ -1035,7 +1042,6 @@ export const WEAPON_LIST = [
   WEAPONS.scythe,
   WEAPONS.spear,
   ...ODD_WEAPONS,
-  WEAPONS.guard_blade,
   WEAPONS.spring_staff,
 ];
 
@@ -1933,11 +1939,11 @@ export const MAPS = {
   },
 };
 
-export const PLAYABLE_MAP_IDS = ['arena_01', 'forest_camp', 'desert_town', 'cargo_dock', 'snow_fort', 'ice_rink', ...Object.keys(SKY_MAPS)];
-Object.assign(MAPS, SKY_MAPS);
+export const PLAYABLE_MAP_IDS = ['arena_01', 'pyramid_ruins', 'pyramid_oasis', 'canyon_fortress', 'forest_camp', 'desert_town', 'cargo_dock', 'snow_fort', 'ice_rink', ...Object.keys(SKY_MAPS)];
+Object.assign(MAPS, SKY_MAPS, EXTRA_MAPS);
 
 // Expande as arenas existentes e oferece cobertura nas novas bordas.
-for (const id of PLAYABLE_MAP_IDS.filter((id) => !SKY_MAPS[id])) {
+for (const id of PLAYABLE_MAP_IDS.filter((id) => !SKY_MAPS[id] && !MAPS[id]?.noAutoExpand)) {
   const map = MAPS[id];
   map.size += 24;
   map.summary = `${map.size}×${map.size} · ${map.summary.replace(/^\d+\s*[×x]\s*\d+\s*·\s*/, '')}`;
@@ -1947,6 +1953,8 @@ for (const id of PLAYABLE_MAP_IDS.filter((id) => !SKY_MAPS[id])) {
     map.obstacles.push({ x: offset, y: 1, z: side * edge, w: 5, h: 2, d: 3, mat: 'crate' });
   }
 }
+
+enhanceClassicMaps(MAPS);
 
 // Galerias abertas: a rota do chão passa por baixo, duas rampas chegam ao piso
 // intermediário e uma rampa menor leva ao mirante, com saída pelas laterais.
@@ -2003,7 +2011,7 @@ export const MATCH = {
 
 export const WEAPON_CATEGORIES = {
   primary: ['smg', 'shotgun', 'sniper', 'ak47', 'm4a1', 'bazooka', 'rpg', 'wind_launcher', 'gravity_launcher', 'glue_launcher', 'blink_launcher', 'arc_carbine', 'minigun', 'flamethrower', 'grenade_launcher', 'crossbow', 'railgun'],
-  secondary: ['shorty', 'revolver', 'deagle', 'pistol9mm', 'uzi', 'tec9', 'throwing_knives', 'mark_pistol'],
-  melee: ['knife', 'katana', 'axe', 'sledgehammer', 'scythe', 'spear', 'guard_blade', 'spring_staff'],
+  secondary: ['shorty', 'revolver', 'deagle', 'pistol9mm', 'uzi', 'throwing_knives', 'mark_pistol'],
+  melee: ['chainsaw', 'knife', 'katana', 'axe', 'sledgehammer', 'scythe', 'spear', 'spring_staff'],
 };
 for (const weapon of ODD_WEAPONS) WEAPON_CATEGORIES[weapon.category].push(weapon.id);

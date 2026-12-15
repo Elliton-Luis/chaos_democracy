@@ -97,6 +97,7 @@ export function createStateMessage(playerId, snap) {
     pitch: round3(snap.pitch),
     crouching: Boolean(snap.crouching),
     umbrellaOpen: Boolean(snap.umbrellaOpen),
+    aiming: Boolean(snap.aiming),
   };
 }
 

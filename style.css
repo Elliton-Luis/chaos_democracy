@@ -22,8 +22,31 @@ html, body {
 }
 
 #canvas-container canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#canvas-container canvas.retro-pixel {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
+}
+
+/* Scrollbar limpa e discreta para painéis */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.55);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.4);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(245, 158, 11, 0.7);
 }
 
 .hidden {
@@ -305,21 +328,21 @@ html, body {
   max-width: 680px;
   max-height: 90vh;
   overflow-y: auto;
-  background: rgba(14, 19, 28, 0.90);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: linear-gradient(165deg, rgba(16, 22, 34, 0.94), rgba(10, 14, 22, 0.96));
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(148, 163, 184, 0.24);
   border-top: 3px solid #f59e0b;
-  border-radius: 14px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 28px 70px rgba(0, 0, 0, 0.65);
-  padding: 26px 32px;
+  border-radius: 16px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 32px 80px rgba(0, 0, 0, 0.72);
+  padding: 28px 34px;
   display: flex;
   flex-direction: column;
   gap: 18px;
 }
 
 .panel-menu {
-  max-width: 920px;
-  background: rgba(13, 18, 27, 0.84);
+  max-width: 940px;
+  background: linear-gradient(160deg, rgba(14, 20, 32, 0.90), rgba(9, 13, 21, 0.94));
 }
 
 .panel-pause {
@@ -496,10 +519,10 @@ html, body {
 }
 
 .hub-card {
-  background: #12171e;
-  border: 2px solid #3a4554;
-  border-radius: 8px;
-  padding: 11px 10px;
+  background: linear-gradient(180deg, rgba(22, 30, 44, 0.92), rgba(14, 19, 28, 0.96));
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 10px;
+  padding: 12px 10px;
   color: #f1f5f9;
   font-family: inherit;
   display: flex;
@@ -508,12 +531,14 @@ html, body {
   gap: 6px;
   cursor: pointer;
   text-align: center;
-  transition: transform 0.08s ease, border-color 0.12s ease;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  transition: transform 0.12s ease, border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
 .hub-card:hover {
-  border-color: #94a3b8;
-  transform: translateY(-1px);
+  border-color: rgba(251, 191, 36, 0.65);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  transform: translateY(-2px);
 }
 
 .hub-card.selected {

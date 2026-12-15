@@ -91,7 +91,7 @@ export class Weapon {
   }
 
   startReload() {
-    if (this.config.melee || this.hasInfiniteAmmo || this.remainingAmmo <= this.ammo) return false;
+    if ((this.config.melee && !this.config.usesBattery) || this.hasInfiniteAmmo || this.remainingAmmo <= this.ammo) return false;
     if (this.reloading || this.ammo >= this.config.magSize) {
       return false;
     }
@@ -132,7 +132,7 @@ export class Weapon {
     if (!this.config.automatic && !justPressed) return { fired: false };
     if (this.reloading || this.fireCooldown > 0) return { fired: false };
 
-    if (this.config.melee || this.hasInfiniteAmmo) {
+    if ((this.config.melee && !this.config.usesBattery) || this.hasInfiniteAmmo) {
       this.fireCooldown = this.fireInterval;
       return { fired: true, autoReload: false };
     }

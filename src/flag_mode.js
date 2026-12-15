@@ -23,6 +23,7 @@ export function addFlagTower(map) {
     const overlaps = (ax, az, bx, bz) => ax < maxX && bx > minX && az < maxZ && bz > minZ;
     return (map.obstacles ?? []).some((o) => !o.noCollision && overlaps(o.x - o.w / 2, o.z - o.d / 2, o.x + o.w / 2, o.z + o.d / 2)) ||
       (map.ramps ?? []).some((r) => overlaps(r.minX, r.minZ, r.maxX, r.maxZ)) ||
+      (map.groundHoles ?? []).some((h) => overlaps(h.minX, h.minZ, h.maxX, h.maxZ)) ||
       (map.trees ?? []).some((t) => overlaps(t.x - 1, t.z - 1, t.x + 1, t.z + 1)) ||
       (map.spawns ?? []).some((p) => overlaps(p.x - 1, p.z - 1, p.x + 1, p.z + 1));
   };
@@ -59,7 +60,7 @@ export class FlagRound {
   drop(player, now, getGround) {
     if (this.carrierId !== player.id) return false;
     this.carrierId = null;
-    this.position = player.y < -0.2 ? this.home : getGround(player);
+    this.position = player.y < -7.5 ? this.home : getGround(player);
     this.returnAt = this.position === this.home ? 0 : now + FLAG_RETURN_MS;
     return true;
   }
@@ -72,7 +73,7 @@ export class FlagRound {
         this.position = this.home;
         return true;
       }
-      if (!carrier.alive || carrier.y < -0.2) return this.drop(carrier, now, getGround);
+      if (!carrier.alive || carrier.y < -7.5) return this.drop(carrier, now, getGround);
       if (now < this.nextPointAt) return false;
       const earned = 1 + Math.floor((now - this.nextPointAt) / 1000);
       this.scores.set(carrier.id, (this.scores.get(carrier.id) ?? 0) + earned);

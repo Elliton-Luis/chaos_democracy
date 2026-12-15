@@ -38,14 +38,6 @@ export const CHAOS_RULES = {
     description: 'As cabeças (e hitboxes!) inflaram para 2.4x. Festa de headshots!',
     effects: { headScale: 2.35 },
   },
-  tiny_players: {
-    icon: '🐜',
-    accent: '#4ade80',
-    tag: 'CAOS',
-    name: 'Formiguinhas',
-    description: 'Todo mundo fica 25% menor e corre 25% mais rápido. Repetições no Acúmulo encolhem ainda mais.',
-    effects: { playerScale: 0.75, speed: 1.25 },
-  },
   vampire: {
     icon: '🧛',
     accent: '#e11d48',
