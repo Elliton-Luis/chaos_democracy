@@ -33,7 +33,7 @@ export const ODD_WEAPONS = [
   sidearm('remote_pistol', 31, 'Controle de Atalho', 'CONTROLE', 'Acertou um rival? Troque de lugar com ele. Acerte uma superfície livre para se teleportar', 0x6ee7b7,
     { ...orb('swap', 25, 4.5, 1.65, 1.8), magSize: 1, rpm: 36, reloadTime: 1.9 }),
   sidearm('prism_pistol', 33, 'Pistola Prisma', 'PRISMA', 'O feixe rebate até 5 vezes · 20 tiros por carregador', 0x67e8f9,
-    { ricochetBounces: 5, damage: 26, headshotMultiplier: 1.8, spread: 0.012, adsSpread: 0, maxRange: 85, adsFov: 46, magSize: 20, tracerDuration: 0.24, soundProfile: 'railgun' }),
+    { ricochetBounces: 5, ricochetAimAssist: 0.18, damage: 26, headshotMultiplier: 1.8, spread: 0.024, adsSpread: 0, maxRange: 85, adsFov: 46, magSize: 20, tracerDuration: 0.24, soundProfile: 'railgun' }),
   sidearm('overdrive_pistol', 45, 'Pistola Pé de Chumbo', 'TURBO', 'Um acerto direto triplica a velocidade do rival por 1 a 5s aleatórios · Sem dano', 0xfb923c,
     { ...orb('overdrive', 29, 2, 1.3, 1.2), magSize: 1, rpm: 18, reloadTime: 2.4, speedBoost: 3 }),
 

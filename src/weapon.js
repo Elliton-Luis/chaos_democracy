@@ -12,6 +12,8 @@ const _worldUp = new THREE.Vector3(0, 1, 0);
 const _altUp = new THREE.Vector3(1, 0, 0);
 const _normalMatrix = new THREE.Matrix3();
 const _worldNormal = new THREE.Vector3();
+const _assistPos = new THREE.Vector3();
+const _assistBest = new THREE.Vector3();
 
 export class Weapon {
   constructor(weaponConfig) {
@@ -292,6 +294,28 @@ export class Weapon {
           const direction = _dir.clone().reflect(_worldNormal);
           const bouncePoint = closestWorldHit.point;
           const nextOrigin = bouncePoint.clone().addScaledVector(direction, 0.06);
+          const assist = this.config.ricochetAimAssist ?? 0;
+          if (assist > 0 && playerMeshes.length > 0) {
+            let bestDot = 0.92;
+            let found = false;
+            for (const pm of playerMeshes) {
+              if (pm.userData?.isHead) continue;
+              pm.getWorldPosition(_assistPos);
+              _assistPos.sub(nextOrigin);
+              const d = _assistPos.length();
+              if (d < 0.2 || d > maxRange - closestWorldDist) continue;
+              _assistPos.divideScalar(d);
+              const dot = direction.dot(_assistPos);
+              if (dot > bestDot) {
+                bestDot = dot;
+                _assistBest.copy(_assistPos);
+                found = true;
+              }
+            }
+            if (found) {
+              direction.lerp(_assistBest, assist).normalize();
+            }
+          }
           const [next] = this.performHitscan(nextOrigin, direction, worldMeshes, playerMeshes, isAiming, rocketMeshes,
             maxRange - closestWorldDist - 0.06, bouncesLeft - 1);
           results.push({ ...next, bouncePoints: [bouncePoint, ...(next.bouncePoints ?? [])], distance: next.distance + closestWorldDist + 0.06 });
