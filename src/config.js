@@ -481,11 +481,11 @@ export const WEAPONS = {
   },
   mark_pistol: {
     id: 'mark_pistol', slot: 26, name: 'Pistola Carimbo', shortName: 'CARIMBO',
-    summary: 'Marca por 4s: seu próximo acerto com outra arma dá +15 de dano',
+    summary: 'Marca o rival por 8s através das paredes (+15 dano no próximo acerto)',
     rpm: 175, damage: 19, headshotMultiplier: 1.6, pellets: 1, magSize: 6, reloadTime: 1.55,
     maxRange: 60, automatic: false, spread: 0.017, adsSpread: 0.007, adsFov: 66,
     moveSpeedMult: 1.05, tracerColor: 0xf472b6, tracerSpeed: 145, tracerDuration: 0.10,
-    recoilKick: 0.06, cameraKick: 0.014, soundProfile: 'rifle', mark: { duration: 4, bonusDamage: 15 },
+    recoilKick: 0.06, cameraKick: 0.014, soundProfile: 'pistol', mark: { duration: 8, bonusDamage: 15 },
   },
   minigun: {
     id: 'minigun',

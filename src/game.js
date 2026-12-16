@@ -2661,8 +2661,9 @@ export class Game {
       if (victim && victim.health < healthBefore) {
         if (weaponCfg.chain) this._hostChainShot(shooterId, victim, weaponCfg, damageByVictim);
         if (weaponCfg.mark && victim.alive) {
-          victim.weaponMark = { attackerId: shooterId, until: this._gameTimeMs + weaponCfg.mark.duration * 1000 };
-          this._hostWeaponEffect({ kind: 'mark', to: this._weaponEffectCenter(victim) });
+          const durationMs = weaponCfg.mark.duration * 1000;
+          victim.weaponMark = { attackerId: shooterId, until: this._gameTimeMs + durationMs };
+          this._hostWeaponEffect({ kind: 'mark', playerId: victim.id, durationMs, to: this._weaponEffectCenter(victim) });
         }
       }
       const practiceHit = practiceHits?.get(victimId);
@@ -2741,6 +2742,10 @@ export class Game {
     if (msg.kind === 'arc') {
       this.world.addTracer(msg.from, msg.to, WEAPONS.arc_carbine.tracerColor, 0.22, 100);
     } else if (msg.kind === 'mark') {
+      const target = this.players.get(msg.playerId);
+      if (target) {
+        target.oddStatus.reveal = Math.max(target.oddStatus.reveal || 0, this._gameTimeMs + (msg.durationMs ?? 8000));
+      }
       this.world.addImpactSparks(msg.to, null, WEAPONS.mark_pistol.tracerColor, 9);
     } else if (msg.kind === 'spring') {
       const target = this.players.get(msg.playerId);
