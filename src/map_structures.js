@@ -165,22 +165,41 @@ export function makeMultiStoryHouse({
 
     const nextY = (f + 1) * floorHeight;
     if (!isTopFloor) {
-      // Laje entre andares: 2 blocos justapostos cobrindo Leste e NW (deixando o cômodo SW aberto p/ escada!)
-      obstacles.push(
-        { x: x + halfW / 2, y: nextY - slabH / 2, z, w: halfW, h: slabH, d, mat: floorMat },
-        { x: x - halfW / 2, y: nextY - slabH / 2, z: z - halfD / 2, w: halfW, h: slabH, d: halfD, mat: floorMat },
-      );
-      // Rampa interna estritamente dentro do cômodo SW (sem encostar nas paredes)
-      ramps.push({
-        minX: x - innerW / 2 + 0.15,
-        maxX: x - divT / 2 - 0.15,
-        minZ: z + divT / 2 + 0.15,
-        maxZ: z + innerD / 2 - 0.15,
-        yLow: yBase,
-        yHigh: nextY,
-        dir: '-z',
-        mat: floorMat,
-      });
+      const openSW = f % 2 === 0;
+      if (openSW) {
+        // Laje entre andares: 2 blocos justapostos cobrindo Leste e NW (deixando o cômodo SW aberto p/ escada!)
+        obstacles.push(
+          { x: x + halfW / 2, y: nextY - slabH / 2, z, w: halfW, h: slabH, d, mat: floorMat },
+          { x: x - halfW / 2, y: nextY - slabH / 2, z: z - halfD / 2, w: halfW, h: slabH, d: halfD, mat: floorMat },
+        );
+        // Rampa interna estritamente dentro do cômodo SW (sem encostar nas paredes)
+        ramps.push({
+          minX: x - innerW / 2 + 0.15,
+          maxX: x - divT / 2 - 0.15,
+          minZ: z + divT / 2 + 0.15,
+          maxZ: z + innerD / 2 - 0.15,
+          yLow: yBase,
+          yHigh: nextY,
+          dir: '-z',
+          mat: floorMat,
+        });
+      } else {
+        // Andar ímpar: cobre Leste e SW, deixando o cômodo NW aberto p/ escada até o próximo andar!
+        obstacles.push(
+          { x: x + halfW / 2, y: nextY - slabH / 2, z, w: halfW, h: slabH, d, mat: floorMat },
+          { x: x - halfW / 2, y: nextY - slabH / 2, z: z + halfD / 2, w: halfW, h: slabH, d: halfD, mat: floorMat },
+        );
+        ramps.push({
+          minX: x - innerW / 2 + 0.15,
+          maxX: x - divT / 2 - 0.15,
+          minZ: z - innerD / 2 + 0.15,
+          maxZ: z - divT / 2 - 0.15,
+          yLow: yBase,
+          yHigh: nextY,
+          dir: '+z',
+          mat: floorMat,
+        });
+      }
     } else {
       // Telhado estritamente acima das paredes do último andar + parapeitos separados
       obstacles.push(
@@ -192,6 +211,253 @@ export function makeMultiStoryHouse({
   }
 
   return { obstacles, ramps };
+}
+
+// Galpão / Fábrica Industrial com portões largos, mezanino interno, rampa e chaminés no teto (zero sobreposição!)
+export function makeIndustrialBuilding({
+  x,
+  z,
+  w = 14.0,
+  d = 11.5,
+  height = 6.8,
+  wallMat = 'concrete',
+  trimMat = 'rust',
+  floorMat = 'concrete',
+  roofMat = 'rust',
+}) {
+  const obstacles = [];
+  const ramps = [];
+  const halfW = w / 2;
+  const halfD = d / 2;
+  const t = 0.5;
+  const innerD = d - t * 2;
+  const mezY = 3.2;
+  const mezH = 0.36;
+
+  // Paredes externas com portões industriais largos nos 4 lados
+  obstacles.push(
+    ...makeDoorWall({ x, yBase: 0, z: z - halfD + t / 2, length: w, height, thickness: t, axis: 'x', doorWidth: 3.6, doorHeight: 3.2, doorOffset: 0, mat: wallMat }),
+    ...makeDoorWall({ x, yBase: 0, z: z + halfD - t / 2, length: w, height, thickness: t, axis: 'x', doorWidth: 3.6, doorHeight: 3.2, doorOffset: 0, mat: wallMat }),
+    ...makeDoorWall({ x: x - halfW + t / 2, yBase: 0, z, length: innerD, height, thickness: t, axis: 'z', doorWidth: 3.2, doorHeight: 3.0, doorOffset: 0, mat: wallMat }),
+    ...makeDoorWall({ x: x + halfW - t / 2, yBase: 0, z, length: innerD, height, thickness: t, axis: 'z', doorWidth: 3.2, doorHeight: 3.0, doorOffset: 0, mat: wallMat }),
+  );
+
+  // Mezanino metálico na metade Leste (sem encostar nas paredes)
+  const mezW = w * 0.38;
+  const mezX = x + halfW - t - mezW / 2 - 0.1;
+  obstacles.push(
+    { x: mezX, y: mezY - mezH / 2, z, w: mezW, h: mezH, d: innerD - 0.3, mat: trimMat },
+    // Pilares de sustentação do mezanino
+    { x: mezX - mezW / 2 + 0.35, y: (mezY - mezH) / 2, z: z - innerD / 2 + 0.8, w: 0.6, h: mezY - mezH, d: 0.6, mat: trimMat },
+    { x: mezX - mezW / 2 + 0.35, y: (mezY - mezH) / 2, z: z + innerD / 2 - 0.8, w: 0.6, h: mezY - mezH, d: 0.6, mat: trimMat },
+    // Coberturas internas no térreo e mezanino
+    { x: x - halfW * 0.35, y: 0.75, z: z - 2.2, w: 1.6, h: 1.5, d: 1.6, mat: 'crate' },
+    { x: mezX, y: mezY + 0.6, z: z - 2.2, w: 1.5, h: 1.2, d: 1.5, mat: 'crate' },
+  );
+
+  // Rampa de acesso ao mezanino (paralela ao eixo Z, lado Oeste do mezanino)
+  ramps.push({
+    minX: mezX - mezW / 2 - 2.0,
+    maxX: mezX - mezW / 2 - 0.1,
+    minZ: z + 0.4,
+    maxZ: z + innerD / 2 - 0.5,
+    yLow: 0,
+    yHigh: mezY,
+    dir: '-z',
+    mat: floorMat,
+  });
+
+  // Telhado industrial + 2 chaminés escalonadas + parapeitos (estritamente acima das paredes)
+  const roofH = 0.4;
+  obstacles.push(
+    { x, y: height + roofH / 2, z, w: w + 0.6, h: roofH, d: d + 0.6, mat: roofMat },
+    { x: x - w * 0.25, y: height + roofH + 1.4, z: z - d * 0.2, w: 1.7, h: 2.8, d: 1.7, mat: trimMat },
+    { x: x - w * 0.25, y: height + roofH + 3.05, z: z - d * 0.2, w: 2.1, h: 0.5, d: 2.1, mat: wallMat },
+    { x: x + w * 0.22, y: height + roofH + 1.1, z: z + d * 0.2, w: 1.5, h: 2.2, d: 1.5, mat: trimMat },
+    { x, y: height + roofH + 0.45, z: z - halfD + 0.2, w: w * 0.7, h: 0.9, d: 0.35, mat: trimMat },
+    { x, y: height + roofH + 0.45, z: z + halfD - 0.2, w: w * 0.7, h: 0.9, d: 0.35, mat: trimMat },
+  );
+
+  return { obstacles, ramps };
+}
+
+// Complexo de Silos / Tanques Industriais ligados por passarela aérea (zero sobreposição!)
+export function makeIndustrialSilos({
+  x,
+  z,
+  mat = 'rust',
+  trimMat = 'concrete',
+  padMat = 'crate',
+}) {
+  const obstacles = [];
+  const ramps = [];
+  const dx = 4.2;
+
+  // Dois silos escalonados (Oeste: 7.4m, Leste: 8.6m) sobre bases de concreto
+  for (const [ox, h] of [[-dx, 7.4], [dx, 8.6]]) {
+    obstacles.push(
+      { x: x + ox, y: 0.35, z, w: 4.8, h: 0.7, d: 4.8, mat: trimMat },
+      { x: x + ox, y: 0.7 + (h - 1.3) / 2, z, w: 4.0, h: h - 1.3, d: 4.0, mat },
+      { x: x + ox, y: h - 0.3, z, w: 4.4, h: 0.6, d: 4.4, mat: trimMat },
+    );
+  }
+
+  // Passarela aérea ligando os dois silos em y = 4.8m (estritamente entre x-dx+2.05 e x+dx-2.05)
+  const bridgeW = (dx - 2.05) * 2;
+  obstacles.push(
+    { x, y: 4.6, z, w: bridgeW, h: 0.4, d: 2.6, mat: trimMat },
+    { x, y: 5.3, z: z - 1.1, w: bridgeW - 0.4, h: 1.0, d: 0.3, mat },
+    { x, y: 5.3, z: z + 1.1, w: bridgeW - 0.4, h: 1.0, d: 0.3, mat },
+    // Tubulação industrial baixa conectando ao chão
+    { x, y: 0.55, z: z + 3.2, w: 6.4, h: 1.1, d: 1.1, mat },
+    { x: x - dx, y: 0.65, z: z - 3.6, w: 1.6, h: 1.3, d: 1.6, mat: padMat },
+  );
+
+  // Rampa de acesso à passarela pelo Sul
+  ramps.push({
+    minX: x - 1.25,
+    maxX: x + 1.25,
+    minZ: z + 1.4,
+    maxZ: z + 8.6,
+    yLow: 0,
+    yHigh: 4.8,
+    dir: '-z',
+    mat,
+  });
+
+  return { obstacles, ramps };
+}
+
+// Casa de Gelo escura com pedra e neve (2 andares, cômodos com portas e cobertura de neve!)
+export function makeIceHouse({
+  x,
+  z,
+  w = 11.5,
+  d = 10.5,
+  floors = 2,
+}) {
+  const house = makeMultiStoryHouse({
+    x,
+    z,
+    w,
+    d,
+    floors,
+    floorHeight: 3.6,
+    wallMat: 'darkStone',
+    interiorMat: 'brick',
+    floorMat: 'ice',
+    roofMat: 'snow',
+  });
+  const topY = floors * 3.6 + 0.36;
+  // Camada extra de neve e gelo no topo + blocos de cobertura ao redor
+  house.obstacles.push(
+    { x, y: topY + 0.25, z, w: w * 0.55, h: 0.5, d: d * 0.55, mat: 'snow' },
+    { x: x - w / 2 - 1.2, y: 0.7, z, w: 1.6, h: 1.4, d: 2.2, mat: 'darkStone' },
+    { x: x - w / 2 - 1.2, y: 1.55, z, w: 1.7, h: 0.3, d: 2.3, mat: 'snow' },
+  );
+  return house;
+}
+
+// Iglu entrável em cúpula escalonada de neve e gelo (zero sobreposição!)
+export function makeIgloo({
+  x,
+  z,
+  radius = 4.8,
+  wallMat = 'snow',
+  trimMat = 'ice',
+  doorDir = '+z',
+}) {
+  const obstacles = [];
+  const s1 = radius * 2;
+  const t1 = 0.75;
+  const h1 = 2.3;
+  const inner1 = s1 - t1 * 2;
+  const half1 = s1 / 2;
+
+  // Nível 1 (y = 0 .. 2.3): anel com entrada alta (1.95m) para o jogador entrar andando
+  const doorAxis = doorDir === '+z' || doorDir === '-z' ? 'x' : 'z';
+  const doorSign = doorDir === '+z' || doorDir === '+x' ? 1 : -1;
+
+  if (doorAxis === 'x') {
+    if (doorSign > 0) {
+      obstacles.push(
+        { x, y: h1 / 2, z: z - half1 + t1 / 2, w: s1, h: h1, d: t1, mat: wallMat },
+        ...makeDoorWall({ x, yBase: 0, z: z + half1 - t1 / 2, length: s1, height: h1, thickness: t1, axis: 'x', doorWidth: 2.2, doorHeight: 1.95, doorOffset: 0, mat: wallMat }),
+      );
+    } else {
+      obstacles.push(
+        ...makeDoorWall({ x, yBase: 0, z: z - half1 + t1 / 2, length: s1, height: h1, thickness: t1, axis: 'x', doorWidth: 2.2, doorHeight: 1.95, doorOffset: 0, mat: wallMat }),
+        { x, y: h1 / 2, z: z + half1 - t1 / 2, w: s1, h: h1, d: t1, mat: wallMat },
+      );
+    }
+    obstacles.push(
+      { x: x - half1 + t1 / 2, y: h1 / 2, z, w: t1, h: h1, d: inner1, mat: wallMat },
+      { x: x + half1 - t1 / 2, y: h1 / 2, z, w: t1, h: h1, d: inner1, mat: wallMat },
+    );
+  } else {
+    obstacles.push(
+      { x, y: h1 / 2, z: z - half1 + t1 / 2, w: s1, h: h1, d: t1, mat: wallMat },
+      { x, y: h1 / 2, z: z + half1 - t1 / 2, w: s1, h: h1, d: t1, mat: wallMat },
+    );
+    if (doorSign > 0) {
+      obstacles.push(
+        { x: x - half1 + t1 / 2, y: h1 / 2, z, w: t1, h: h1, d: inner1, mat: wallMat },
+        ...makeDoorWall({ x: x + half1 - t1 / 2, yBase: 0, z, length: inner1, height: h1, thickness: t1, axis: 'z', doorWidth: 2.2, doorHeight: 1.95, doorOffset: 0, mat: wallMat }),
+      );
+    } else {
+      obstacles.push(
+        ...makeDoorWall({ x: x - half1 + t1 / 2, yBase: 0, z, length: inner1, height: h1, thickness: t1, axis: 'z', doorWidth: 2.2, doorHeight: 1.95, doorOffset: 0, mat: wallMat }),
+        { x: x + half1 - t1 / 2, y: h1 / 2, z, w: t1, h: h1, d: inner1, mat: wallMat },
+      );
+    }
+  }
+
+  // Túnel de entrada característico do iglu (colado por fora, sem sobreposição)
+  const tunLen = 2.1;
+  const tunH = 1.95;
+  const tunRoofH = 0.35;
+  const tunW = 3.0;
+  const tunWallT = 0.45;
+  if (doorAxis === 'x') {
+    const tz = z + doorSign * (half1 + tunLen / 2);
+    obstacles.push(
+      { x: x - tunW / 2 + tunWallT / 2, y: tunH / 2, z: tz, w: tunWallT, h: tunH, d: tunLen, mat: wallMat },
+      { x: x + tunW / 2 - tunWallT / 2, y: tunH / 2, z: tz, w: tunWallT, h: tunH, d: tunLen, mat: wallMat },
+      { x, y: tunH + tunRoofH / 2, z: tz, w: tunW, h: tunRoofH, d: tunLen, mat: trimMat },
+    );
+  } else {
+    const tx = x + doorSign * (half1 + tunLen / 2);
+    obstacles.push(
+      { x: tx, y: tunH / 2, z: z - tunW / 2 + tunWallT / 2, w: tunLen, h: tunH, d: tunWallT, mat: wallMat },
+      { x: tx, y: tunH / 2, z: z + tunW / 2 - tunWallT / 2, w: tunLen, h: tunH, d: tunWallT, mat: wallMat },
+      { x: tx, y: tunH + tunRoofH / 2, z, w: tunLen, h: tunRoofH, d: tunW, mat: trimMat },
+    );
+  }
+
+  // Níveis 2 e 3: anéis escalonados formando a cúpula oca por dentro
+  const addHollowTier = (yBase, h, s, t, mat) => {
+    const half = s / 2;
+    const inner = s - t * 2;
+    obstacles.push(
+      { x, y: yBase + h / 2, z: z - half + t / 2, w: s, h, d: t, mat },
+      { x, y: yBase + h / 2, z: z + half - t / 2, w: s, h, d: t, mat },
+      { x: x - half + t / 2, y: yBase + h / 2, z, w: t, h, d: inner, mat },
+      { x: x + half - t / 2, y: yBase + h / 2, z, w: t, h, d: inner, mat },
+    );
+  };
+  const s2 = Math.max(4.4, s1 - 1.5);
+  const s3 = Math.max(3.0, s2 - 1.5);
+  const s4 = Math.max(1.8, s3 - 1.2);
+  addHollowTier(h1, 1.05, s2, 0.7, trimMat);
+  addHollowTier(h1 + 1.05, 0.9, s3, 0.65, wallMat);
+
+  // Topo da cúpula (bloco sólido + coroa de gelo)
+  obstacles.push(
+    { x, y: h1 + 1.95 + 0.35, z, w: s4, h: 0.7, d: s4, mat: wallMat },
+    { x, y: h1 + 2.65 + 0.2, z, w: s4 * 0.55, h: 0.4, d: s4 * 0.55, mat: trimMat },
+  );
+
+  return { obstacles, ramps: [] };
 }
 
 // Pilha tática de caixas empilhadas (3 níveis, zero sobreposição!)
@@ -468,10 +734,11 @@ function createPyramidRuinsMap() {
   const swTower = makePureParkourTower({ x: -36, z: 32, height: 20, size: 5.8, mat: 'brick', trimMat: 'concrete', padMat: 'wood' });
   obstacles.push(...neTower.obstacles, ...swTower.obstacles);
 
-  // Casa-Templo de 2 andares com 4 cômodos só com portas no Oeste (x=-36, z=2)
+  // Casa-Templo de 2 andares com 4 cômodos só com portas no Oeste (x=-36, z=2) e Leste (x=36, z=4)
   const templeHouse = makeMultiStoryHouse({ x: -36, z: 2, w: 12.5, d: 11.5, floors: 2, wallMat: 'brick', interiorMat: 'concrete', floorMat: 'wood', roofMat: 'concrete' });
-  obstacles.push(...templeHouse.obstacles);
-  ramps.push(...templeHouse.ramps);
+  const eastTemple = makeMultiStoryHouse({ x: 36, z: 4, w: 11.5, d: 10.5, floors: 2, wallMat: 'brick', interiorMat: 'concrete', floorMat: 'wood', roofMat: 'concrete' });
+  obstacles.push(...templeHouse.obstacles, ...eastTemple.obstacles);
+  ramps.push(...templeHouse.ramps, ...eastTemple.ramps);
 
   // Colunatas de Pilares antigos bem espaçadas (zero sobreposição!)
   obstacles.push(
@@ -484,6 +751,8 @@ function createPyramidRuinsMap() {
     ...makeStackedCrates({ x: 20, z: 18, mat: 'crate', altMat: 'wood', variant: 0 }),
     ...makeStackedCrates({ x: -18, z: 18, mat: 'wood', altMat: 'crate', variant: 1 }),
     ...makeStackedCrates({ x: 18, z: -18, mat: 'crate', altMat: 'wood', variant: 0 }),
+    ...makeStackedCrates({ x: -20, z: -44, mat: 'wood', altMat: 'crate', variant: 0 }),
+    ...makeStackedCrates({ x: 20, z: 44, mat: 'crate', altMat: 'wood', variant: 1 }),
   );
 
   // Ponte de Parkour aérea ligando o topo da Pirâmide Central (14m) à Torre NE (22m)
@@ -516,6 +785,10 @@ function createPyramidRuinsMap() {
       { x: 46, z: 44, scale: 1.15 },
       { x: -46, z: 18, scale: 0.95 },
       { x: 46, z: -14, scale: 1.0 },
+      { x: -46, z: -22, scale: 1.05 },
+      { x: 46, z: 18, scale: 1.1 },
+      { x: -24, z: 46, scale: 1.0 },
+      { x: 24, z: -46, scale: 1.05 },
     ],
     spawns: [
       { x: 0, y: 0, z: 46, yaw: 0 },
@@ -547,10 +820,11 @@ function createPyramidOasisMap() {
   const eastSpire = makePureParkourTower({ x: 38, z: -22, height: 24, size: 5.8, mat: 'concrete', trimMat: 'brick', padMat: 'wood' });
   obstacles.push(...westSpire.obstacles, ...eastSpire.obstacles);
 
-  // Casa de 2 andares só com portas no centro-sul (x=0, z=28)
+  // Casa de 2 andares só com portas no centro-sul (x=0, z=28) + prédio de arenito no Oeste (x=-44, z=-4)
   const oasisHouse = makeMultiStoryHouse({ x: 0, z: 28, w: 13.0, d: 12.0, floors: 2, wallMat: 'brick', interiorMat: 'concrete', floorMat: 'wood', roofMat: 'concrete' });
-  obstacles.push(...oasisHouse.obstacles);
-  ramps.push(...oasisHouse.ramps);
+  const westBuilding = makeMultiStoryHouse({ x: -44, z: -4, w: 10.5, d: 10.0, floors: 3, wallMat: 'brick', interiorMat: 'concrete', floorMat: 'wood', roofMat: 'concrete' });
+  obstacles.push(...oasisHouse.obstacles, ...westBuilding.obstacles);
+  ramps.push(...oasisHouse.ramps, ...westBuilding.ramps);
 
   // Túnel subterrâneo da tumba cruzando o centro (z=8, x=-18..18)
   const tombTunnel = makeUndergroundTunnel({ x: 0, z: 8, axis: 'x', chamberLen: 20, rampLen: 7.5, width: 4.8, depth: 3.8, mat: 'brick', floorMat: 'concrete' });
@@ -570,6 +844,9 @@ function createPyramidOasisMap() {
     ...makeStackedCrates({ x: 13, z: 16, mat: 'wood', altMat: 'crate', variant: 1 }),
     ...makeStackedCrates({ x: -35, z: 6, mat: 'crate', altMat: 'wood', variant: 1 }),
     ...makeStackedCrates({ x: 35, z: 6, mat: 'crate', altMat: 'wood', variant: 0 }),
+    ...makeStackedCrates({ x: 44, z: -4, mat: 'wood', altMat: 'crate', variant: 0 }),
+    ...makeStackedCrates({ x: -24, z: -38, mat: 'crate', altMat: 'wood', variant: 1 }),
+    ...makeStackedCrates({ x: 24, z: -38, mat: 'wood', altMat: 'crate', variant: 0 }),
   );
 
   return {
@@ -592,12 +869,16 @@ function createPyramidOasisMap() {
       { x: 48, z: -44, scale: 1.2 },
       { x: -48, z: 44, scale: 1.15 },
       { x: 48, z: 44, scale: 1.15 },
-      { x: -47, z: 0, scale: 1.1 },
+      { x: -48, z: 24, scale: 1.1 },
       { x: 47, z: 0, scale: 1.1 },
       { x: -18, z: -44, scale: 1.05 },
       { x: 18, z: -44, scale: 1.05 },
       { x: -16, z: 44, scale: 1.0 },
       { x: 16, z: 44, scale: 1.0 },
+      { x: -34, z: -45, scale: 1.1 },
+      { x: 34, z: -45, scale: 1.1 },
+      { x: -48, z: -30, scale: 1.05 },
+      { x: 48, z: 26, scale: 1.1 },
     ],
     spawns: [
       { x: 0, y: 0, z: 48, yaw: 0 },
@@ -623,10 +904,12 @@ function createCanyonFortressMap() {
   const skySpire = makePureParkourTower({ x: 38, z: -36, height: 24, size: 5.8, mat: 'concrete', trimMat: 'rust', padMat: 'wood' });
   obstacles.push(...skySpire.obstacles);
 
-  // Casa-Quartel de 2 andares só com portas no canto SW
+  // Casa-Quartel de 2 andares só com portas no canto SW + Galpão industrial de mineração no NW + Posto no SE
   const barracks = makeMultiStoryHouse({ x: -34, z: 34, w: 13.0, d: 12.0, floors: 2, wallMat: 'concrete', interiorMat: 'brick', floorMat: 'wood', roofMat: 'rust' });
-  obstacles.push(...barracks.obstacles);
-  ramps.push(...barracks.ramps);
+  const minePlant = makeIndustrialBuilding({ x: -35, z: -38, w: 12.5, d: 10.5, height: 6.6, wallMat: 'concrete', trimMat: 'rust', floorMat: 'concrete', roofMat: 'rust' });
+  const seOutpost = makeMultiStoryHouse({ x: 35, z: 37, w: 11.5, d: 10.5, floors: 2, wallMat: 'brick', interiorMat: 'concrete', floorMat: 'wood', roofMat: 'rust' });
+  obstacles.push(...barracks.obstacles, ...minePlant.obstacles, ...seOutpost.obstacles);
+  ramps.push(...barracks.ramps, ...minePlant.ramps, ...seOutpost.ramps);
 
   // Ponte aérea estritamente ENTRE as plataformas das duas torres (x = -22.5 .. +22.5, zero sobreposição!)
   obstacles.push(
@@ -649,6 +932,9 @@ function createCanyonFortressMap() {
     ...makePillarColonnade({ x: 0, z: 13, count: 5, spacing: 4.5, axis: 'x', height: 7.0, mat: 'brick', withBeam: true }),
     ...makeStackedCrates({ x: -13, z: -5, mat: 'crate', altMat: 'wood', variant: 0 }),
     ...makeStackedCrates({ x: 13, z: 5, mat: 'wood', altMat: 'crate', variant: 1 }),
+    ...makeStackedCrates({ x: -42, z: 14, mat: 'crate', altMat: 'rust', variant: 0 }),
+    ...makeStackedCrates({ x: 42, z: -14, mat: 'rust', altMat: 'crate', variant: 1 }),
+    ...makeStackedCrates({ x: 20, z: -42, mat: 'crate', altMat: 'wood', variant: 0 }),
   );
 
   // Espiral de Parkour Central (sobe do chão até a ponte aérea em 18m!)
@@ -690,6 +976,10 @@ function createCanyonFortressMap() {
       { x: 46, z: 18, scale: 1.1 },
       { x: -18, z: -45, scale: 1.0 },
       { x: 18, z: 45, scale: 1.05 },
+      { x: -46, z: 26, scale: 1.1 },
+      { x: 46, z: -24, scale: 1.05 },
+      { x: -20, z: 45, scale: 1.0 },
+      { x: 14, z: -45, scale: 1.05 },
     ],
     spawns: [
       { x: 0, y: 0, z: 45, yaw: 0 },
@@ -738,17 +1028,23 @@ export function enhanceClassicMaps(maps) {
     applyStructure(maps.arena_01, makeUndergroundTunnel({ x: 0, z: 45, axis: 'x', chamberLen: 18, rampLen: 7.2, width: 4.4, depth: 3.6, mat: 'concrete', floorMat: 'rust' }));
     applyStructure(maps.arena_01, makePureParkourTower({ x: 46, z: -20, height: 22, size: 5.4, mat: 'concrete', trimMat: 'rust', padMat: 'wood' }));
     applyStructure(maps.arena_01, makeMultiStoryHouse({ x: -45, z: 22, w: 11.5, d: 11.0, floors: 2, wallMat: 'brick', interiorMat: 'concrete', floorMat: 'wood', roofMat: 'rust' }));
+    applyStructure(maps.arena_01, makeIndustrialBuilding({ x: 28, z: -45, w: 13.0, d: 10.0, height: 6.8, wallMat: 'concrete', trimMat: 'rust', floorMat: 'concrete', roofMat: 'rust' }));
+    applyStructure(maps.arena_01, makeIndustrialSilos({ x: -24, z: -45, mat: 'rust', trimMat: 'concrete', padMat: 'crate' }));
     maps.arena_01.obstacles.push(
       ...makePillarColonnade({ x: 46, z: 6, count: 4, spacing: 4.5, axis: 'z', height: 6.5, mat: 'concrete', withBeam: true }),
       ...makeStackedCrates({ x: -13, z: -20, mat: 'crate', altMat: 'wood', variant: 0 }),
       ...makeStackedCrates({ x: 16, z: 16, mat: 'wood', altMat: 'crate', variant: 1 }),
+      ...makeStackedCrates({ x: -45, z: -10, mat: 'crate', altMat: 'rust', variant: 0 }),
+      ...makeStackedCrates({ x: 42, z: 42, mat: 'rust', altMat: 'crate', variant: 1 }),
     );
     addTrees(maps.arena_01, [
       { x: -50, z: -48, scale: 1.15 }, { x: 50, z: -48, scale: 1.1 },
       { x: -50, z: 48, scale: 1.2 }, { x: 50, z: 48, scale: 1.15 },
       { x: 50, z: -36, scale: 1.05 }, { x: -50, z: -6, scale: 1.05 },
+      { x: -50, z: 36, scale: 1.1 }, { x: 50, z: 24, scale: 1.1 },
+      { x: 14, z: -49, scale: 1.0 }, { x: -14, z: 49, scale: 1.05 },
     ]);
-    maps.arena_01.summary = `${maps.arena_01.size}×${maps.arena_01.size} · Túnel, casa 2 andares, pilares e torre 22m parkour`;
+    maps.arena_01.summary = `${maps.arena_01.size}×${maps.arena_01.size} · Fábrica, silos, túnel, casa 2 andares e torre 22m`;
   }
 
   // forest_camp: size 96 (half = 48), obstáculos originais até ~33 -> faixa 36..46 livre!
@@ -756,62 +1052,156 @@ export function enhanceClassicMaps(maps) {
     applyStructure(maps.forest_camp, makeUndergroundTunnel({ x: 0, z: 39, axis: 'x', chamberLen: 18, rampLen: 7.2, width: 4.4, depth: 3.5, mat: 'wood', floorMat: 'brick' }));
     applyStructure(maps.forest_camp, makePureParkourTower({ x: 39, z: 18, height: 20, size: 5.4, mat: 'wood', trimMat: 'rust', padMat: 'wood' }));
     applyStructure(maps.forest_camp, makeMultiStoryHouse({ x: -39, z: -18, w: 11.5, d: 11.0, floors: 2, wallMat: 'wood', interiorMat: 'wood', floorMat: 'wood', roofMat: 'rust' }));
+    applyStructure(maps.forest_camp, makeMultiStoryHouse({ x: 38, z: -36, w: 10.5, d: 10.0, floors: 2, wallMat: 'wood', interiorMat: 'brick', floorMat: 'wood', roofMat: 'rust' }));
     maps.forest_camp.obstacles.push(
       ...makePillarColonnade({ x: 0, z: -39, count: 5, spacing: 4.4, axis: 'x', height: 6.0, mat: 'wood', withBeam: true }),
       ...makeStackedCrates({ x: 13, z: 26, mat: 'crate', altMat: 'wood', variant: 0 }),
       ...makeStackedCrates({ x: -13, z: -31, mat: 'wood', altMat: 'crate', variant: 1 }),
+      ...makeStackedCrates({ x: -38, z: 36, mat: 'wood', altMat: 'crate', variant: 0 }),
+      ...makeStackedCrates({ x: 38, z: 36, mat: 'crate', altMat: 'wood', variant: 1 }),
     );
     addTrees(maps.forest_camp, [
       { x: -44, z: -40, scale: 1.25 }, { x: -44, z: -30, scale: 1.1 },
       { x: -44, z: 14, scale: 1.2 }, { x: -44, z: 38, scale: 1.25 },
-      { x: 44, z: -40, scale: 1.2 }, { x: 44, z: -24, scale: 1.15 },
-      { x: 44, z: -4, scale: 1.1 }, { x: 44, z: 38, scale: 1.25 },
+      { x: 44, z: -44, scale: 1.2 }, { x: 44, z: -24, scale: 1.15 },
+      { x: 44, z: -4, scale: 1.1 }, { x: 44, z: 42, scale: 1.25 },
       { x: -24, z: 42, scale: 1.15 }, { x: 24, z: 42, scale: 1.15 },
       { x: -22, z: -42, scale: 1.1 }, { x: 22, z: -42, scale: 1.1 },
+      { x: -44, z: 0, scale: 1.15 }, { x: -34, z: -44, scale: 1.2 },
+      { x: -14, z: 44, scale: 1.1 }, { x: 14, z: 44, scale: 1.1 },
+      { x: -38, z: 24, scale: 1.05 }, { x: 38, z: -18, scale: 1.1 },
     ]);
-    maps.forest_camp.summary = `${maps.forest_camp.size}×${maps.forest_camp.size} · Floresta densa, casa 2 andares, túnel e torre 20m`;
+    maps.forest_camp.summary = `${maps.forest_camp.size}×${maps.forest_camp.size} · Floresta densa, chalés 2 andares, túnel e torre 20m`;
   }
 
   // desert_town: size 100 (half = 50), obstáculos originais até ~31 -> faixa 36..47 livre!
   if (maps.desert_town) {
     applyStructure(maps.desert_town, makeMultiStoryHouse({ x: -41, z: 0, w: 11.5, d: 11.0, floors: 2, wallMat: 'brick', interiorMat: 'concrete', floorMat: 'wood', roofMat: 'concrete' }));
+    applyStructure(maps.desert_town, makeMultiStoryHouse({ x: 0, z: -41, w: 12.0, d: 10.5, floors: 3, wallMat: 'brick', interiorMat: 'concrete', floorMat: 'wood', roofMat: 'concrete' }));
+    applyStructure(maps.desert_town, makeMultiStoryHouse({ x: -38, z: 38, w: 11.0, d: 10.0, floors: 2, wallMat: 'concrete', interiorMat: 'brick', floorMat: 'wood', roofMat: 'wood' }));
     applyStructure(maps.desert_town, makePureParkourTower({ x: 41, z: -18, height: 20, size: 5.4, mat: 'brick', trimMat: 'concrete', padMat: 'wood' }));
     maps.desert_town.obstacles.push(
       ...makePillarColonnade({ x: 0, z: 40, count: 5, spacing: 4.6, axis: 'x', height: 6.5, mat: 'brick', withBeam: true }),
       ...makeStackedCrates({ x: 38, z: 14, mat: 'crate', altMat: 'wood', variant: 0 }),
+      ...makeStackedCrates({ x: 38, z: -38, mat: 'wood', altMat: 'crate', variant: 1 }),
+      ...makeStackedCrates({ x: -38, z: -38, mat: 'crate', altMat: 'wood', variant: 0 }),
     );
     addTrees(maps.desert_town, [
-      { x: -46, z: -42, scale: 1.05 }, { x: 46, z: 42, scale: 1.1 },
-      { x: -46, z: 42, scale: 1.0 }, { x: 46, z: -42, scale: 1.05 },
+      { x: -46, z: -44, scale: 1.05 }, { x: 46, z: 42, scale: 1.1 },
+      { x: -46, z: 44, scale: 1.0 }, { x: 46, z: -44, scale: 1.05 },
+      { x: -46, z: -20, scale: 1.05 }, { x: 46, z: 24, scale: 1.0 },
+      { x: -22, z: -45, scale: 1.05 }, { x: 22, z: 45, scale: 1.05 },
     ]);
-    maps.desert_town.summary = `${maps.desert_town.size}×${maps.desert_town.size} · Casas 2 andares, pilares, caixas e torre 20m`;
+    maps.desert_town.summary = `${maps.desert_town.size}×${maps.desert_town.size} · Prédio 3 andares, casas, pilares e torre 20m`;
   }
 
-  // cargo_dock: size 102 (half = 51), obstáculos originais até ~36 -> faixa 40..48 livre!
+  // cargo_dock: size 102 (half = 51), obstáculos originais até ~36 -> faixa 40..48 livre! (sem árvores, muitas caixas e estruturas industriais)
   if (maps.cargo_dock) {
     applyStructure(maps.cargo_dock, makeUndergroundTunnel({ x: 0, z: -41, axis: 'x', chamberLen: 18, rampLen: 7.2, width: 4.6, depth: 3.6, mat: 'concrete', floorMat: 'rust' }));
     applyStructure(maps.cargo_dock, makePureParkourTower({ x: -43, z: 14, height: 22, size: 5.4, mat: 'rust', trimMat: 'concrete', padMat: 'crate' }));
+    applyStructure(maps.cargo_dock, makeIndustrialBuilding({ x: 0, z: 42, w: 13.5, d: 10.5, height: 6.8, wallMat: 'concrete', trimMat: 'rust', floorMat: 'concrete', roofMat: 'rust' }));
+    applyStructure(maps.cargo_dock, makeIndustrialSilos({ x: 41, z: -38, mat: 'rust', trimMat: 'concrete', padMat: 'crate' }));
     maps.cargo_dock.obstacles.push(
       ...makePillarColonnade({ x: 42, z: -6, count: 5, spacing: 4.6, axis: 'z', height: 7.0, mat: 'rust', withBeam: true }),
       ...makeStackedCrates({ x: 16, z: 38, mat: 'crate', altMat: 'rust', variant: 0 }),
       ...makeStackedCrates({ x: -16, z: 38, mat: 'wood', altMat: 'crate', variant: 1 }),
+      ...makeStackedCrates({ x: -42, z: 40, mat: 'crate', altMat: 'wood', variant: 0 }),
+      ...makeStackedCrates({ x: 42, z: 16, mat: 'rust', altMat: 'crate', variant: 1 }),
+      ...makeStackedCrates({ x: -22, z: -41, mat: 'crate', altMat: 'wood', variant: 0 }),
+      ...makeStackedCrates({ x: 22, z: -41, mat: 'wood', altMat: 'crate', variant: 1 }),
     );
-    maps.cargo_dock.summary = `${maps.cargo_dock.size}×${maps.cargo_dock.size} · Contêineres, caixas empilhadas, túnel e torre 22m`;
+    maps.cargo_dock.summary = `${maps.cargo_dock.size}×${maps.cargo_dock.size} · Galpão industrial, silos, contêineres, caixas e torre 22m`;
   }
 
-  // snow_fort: size 98 (half = 49), obstáculos originais até ~34 -> faixa 38..46 livre!
+  // snow_fort: size 98 (half = 49), obstáculos originais até ~34 -> faixa 38..46 livre! Com iglus!
   if (maps.snow_fort) {
     applyStructure(maps.snow_fort, makeUndergroundTunnel({ x: 0, z: 40, axis: 'x', chamberLen: 18, rampLen: 7.2, width: 4.4, depth: 3.5, mat: 'concrete', floorMat: 'brick' }));
     applyStructure(maps.snow_fort, makeMultiStoryHouse({ x: 41, z: 0, w: 11.5, d: 11.0, floors: 2, wallMat: 'concrete', interiorMat: 'wood', floorMat: 'wood', roofMat: 'rust' }));
     applyStructure(maps.snow_fort, makePureParkourTower({ x: -41, z: 0, height: 20, size: 5.4, mat: 'concrete', trimMat: 'rust', padMat: 'wood' }));
+    applyStructure(maps.snow_fort, makeIgloo({ x: 36, z: 36, radius: 5.0, wallMat: 'snow', trimMat: 'ice', doorDir: '-x' }));
+    applyStructure(maps.snow_fort, makeIgloo({ x: -39, z: -39, radius: 4.5, wallMat: 'snow', trimMat: 'ice', doorDir: '+x' }));
+    applyStructure(maps.snow_fort, makeIgloo({ x: 39, z: -39, radius: 4.5, wallMat: 'snow', trimMat: 'ice', doorDir: '-x' }));
     maps.snow_fort.obstacles.push(
       ...makeStackedCrates({ x: 0, z: -38, mat: 'crate', altMat: 'wood', variant: 0 }),
+      ...makeStackedCrates({ x: -20, z: -40, mat: 'wood', altMat: 'crate', variant: 1 }),
+      ...makeStackedCrates({ x: 20, z: -40, mat: 'crate', altMat: 'snow', variant: 0 }),
     );
     addTrees(maps.snow_fort, [
       { x: -44, z: -26, scale: 1.2 }, { x: 44, z: -26, scale: 1.2 },
       { x: -44, z: 26, scale: 1.15 }, { x: 44, z: 26, scale: 1.15 },
       { x: -24, z: -44, scale: 1.1 }, { x: 24, z: -44, scale: 1.1 },
+      { x: -44, z: 14, scale: 1.15 }, { x: 44, z: -14, scale: 1.15 },
+      { x: -24, z: 44, scale: 1.1 }, { x: 24, z: 44, scale: 1.1 },
     ]);
-    maps.snow_fort.summary = `${maps.snow_fort.size}×${maps.snow_fort.size} · Forte, casa 2 andares, túnel ártico e torre 20m`;
+    maps.snow_fort.summary = `${maps.snow_fort.size}×${maps.snow_fort.size} · Iglus, forte, casa 2 andares, túnel ártico e torre 20m`;
+  }
+
+  // ice_rink: size 100 (half = 50), casa de gelo escura com pedra e neve + árvores + caixas!
+  if (maps.ice_rink) {
+    applyStructure(maps.ice_rink, makeIceHouse({ x: -38, z: 38, w: 11.5, d: 10.5, floors: 2 }));
+    applyStructure(maps.ice_rink, makeIceHouse({ x: 38, z: -38, w: 11.0, d: 10.0, floors: 2 }));
+    maps.ice_rink.obstacles.push(
+      ...makeStackedCrates({ x: 38, z: 38, mat: 'darkStone', altMat: 'snow', variant: 0 }),
+      ...makeStackedCrates({ x: -38, z: -38, mat: 'crate', altMat: 'ice', variant: 1 }),
+    );
+    addTrees(maps.ice_rink, [
+      { x: -45, z: -20, scale: 1.15 }, { x: 45, z: 20, scale: 1.15 },
+      { x: -45, z: 16, scale: 1.1 }, { x: 45, z: -16, scale: 1.1 },
+      { x: -22, z: -44, scale: 1.1 }, { x: 22, z: 44, scale: 1.1 },
+    ]);
+    maps.ice_rink.summary = `${maps.ice_rink.size}×${maps.ice_rink.size} · Lago congelado, casas de pedra escura e neve`;
+  }
+}
+
+// Popula os mapas celestes (sem árvores) com prédios, estruturas industriais e pilhas de caixas
+export function enhanceSkyMaps(maps) {
+  if (maps.sky_foundry) {
+    const m = maps.sky_foundry;
+    const structs = [
+      makeIndustrialBuilding({ x: -52, z: -48, w: 14.5, d: 12.0, height: 7.2, wallMat: 'concrete', trimMat: 'rust', floorMat: 'concrete', roofMat: 'rust' }),
+      makeIndustrialBuilding({ x: 52, z: 46, w: 14.5, d: 12.0, height: 7.2, wallMat: 'concrete', trimMat: 'rust', floorMat: 'concrete', roofMat: 'rust' }),
+      makeIndustrialSilos({ x: 52, z: -48, mat: 'rust', trimMat: 'concrete', padMat: 'crate' }),
+      makeIndustrialSilos({ x: -50, z: 46, mat: 'rust', trimMat: 'concrete', padMat: 'crate' }),
+      makeMultiStoryHouse({ x: -54, z: -14, w: 12.0, d: 11.0, floors: 3, wallMat: 'concrete', interiorMat: 'rust', floorMat: 'rust', roofMat: 'rust' }),
+      makeMultiStoryHouse({ x: 54, z: -14, w: 11.5, d: 10.5, floors: 2, wallMat: 'rust', interiorMat: 'concrete', floorMat: 'concrete', roofMat: 'rust' }),
+    ];
+    for (const s of structs) {
+      m.obstacles.push(...s.obstacles);
+      m.ramps.push(...s.ramps);
+    }
+    m.obstacles.push(
+      ...makeStackedCrates({ x: -22, z: -52, mat: 'crate', altMat: 'rust', variant: 0 }),
+      ...makeStackedCrates({ x: 22, z: -52, mat: 'rust', altMat: 'crate', variant: 1 }),
+      ...makeStackedCrates({ x: -24, z: 52, mat: 'crate', altMat: 'wood', variant: 0 }),
+      ...makeStackedCrates({ x: 24, z: 52, mat: 'wood', altMat: 'crate', variant: 1 }),
+      ...makeStackedCrates({ x: 0, z: 26, mat: 'crate', altMat: 'rust', variant: 0 }),
+      ...makeStackedCrates({ x: -34, z: -52, mat: 'crate', altMat: 'rust', variant: 1 }),
+    );
+    m.summary = '144×144 · Fundição industrial, silos, prédios, caixas e torres 24m';
+  }
+
+  if (maps.sky_citadel) {
+    const m = maps.sky_citadel;
+    const structs = [
+      makeMultiStoryHouse({ x: -52, z: -48, w: 13.0, d: 12.0, floors: 3, wallMat: 'brick', interiorMat: 'concrete', floorMat: 'wood', roofMat: 'concrete' }),
+      makeMultiStoryHouse({ x: 52, z: -48, w: 12.0, d: 11.0, floors: 2, wallMat: 'brick', interiorMat: 'concrete', floorMat: 'wood', roofMat: 'concrete' }),
+      makeMultiStoryHouse({ x: -50, z: 46, w: 12.0, d: 11.0, floors: 2, wallMat: 'concrete', interiorMat: 'brick', floorMat: 'wood', roofMat: 'brick' }),
+      makeMultiStoryHouse({ x: 50, z: 46, w: 13.0, d: 12.0, floors: 3, wallMat: 'brick', interiorMat: 'concrete', floorMat: 'wood', roofMat: 'concrete' }),
+    ];
+    for (const s of structs) {
+      m.obstacles.push(...s.obstacles);
+      m.ramps.push(...s.ramps);
+    }
+    m.obstacles.push(
+      ...makePillarColonnade({ x: -54, z: -14, count: 5, spacing: 4.8, axis: 'z', height: 7.5, width: 1.2, mat: 'brick', withBeam: true }),
+      ...makePillarColonnade({ x: 54, z: -14, count: 5, spacing: 4.8, axis: 'z', height: 7.5, width: 1.2, mat: 'brick', withBeam: true }),
+      ...makeStackedCrates({ x: -22, z: -52, mat: 'crate', altMat: 'wood', variant: 0 }),
+      ...makeStackedCrates({ x: 22, z: -52, mat: 'wood', altMat: 'crate', variant: 1 }),
+      ...makeStackedCrates({ x: -24, z: 52, mat: 'crate', altMat: 'wood', variant: 0 }),
+      ...makeStackedCrates({ x: 24, z: 52, mat: 'wood', altMat: 'crate', variant: 1 }),
+      ...makeStackedCrates({ x: 0, z: 26, mat: 'crate', altMat: 'wood', variant: 0 }),
+      ...makeStackedCrates({ x: 34, z: -52, mat: 'wood', altMat: 'crate', variant: 1 }),
+    );
+    m.summary = '144×144 · Prédios da cidadela, colunatas, caixas e torres 24m';
   }
 }

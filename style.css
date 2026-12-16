@@ -2319,6 +2319,10 @@ input[type="range"] {
   50% { transform: scale(1.08); }
 }
 
+#match-end-overlay {
+  z-index: 45;
+}
+
 .panel-match-end {
   max-width: 660px;
   text-align: center;

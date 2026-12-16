@@ -4,7 +4,7 @@
 import { ODD_WEAPONS } from './odd_weapons.js';
 import { PRACTICE_COURSES, PRACTICE_VOID, practiceCourseObstacles } from './practice_challenges.js';
 import { SKY_MAPS } from './sky_maps.js';
-import { EXTRA_MAPS, enhanceClassicMaps } from './map_structures.js';
+import { EXTRA_MAPS, enhanceClassicMaps, enhanceSkyMaps } from './map_structures.js';
 
 export const SIMULATION = {
   FIXED_DT: 1 / 60,
@@ -644,16 +644,16 @@ export const WEAPONS = {
     slot: 13,
     name: 'Serra Elétrica',
     shortName: 'SERRA',
-    summary: 'Corte contínuo · 14/tick · Bateria descarrega (Troque com [R])',
+    summary: 'Corte contínuo · 20/tick · Bateria 1.5x maior (Troque com [R])',
     melee: true,
     usesBattery: true,
     moveSpeedMult: 1.02,
-    rpm: 540, // 9 cortes/s (126 DPS de perto)
-    damage: 14,
+    rpm: 540, // 9 cortes/s (180 DPS de perto)
+    damage: 20,
     lethalMeleeHeadshot: false,
     range: 2.55,
     swingType: 'chainsaw',
-    magSize: 45, // ~5s de corte contínuo antes da bateria acabar
+    magSize: 68, // ~7.5s de corte contínuo (1.5x mais bateria)
     reloadTime: 2.2, // tempo de troca de bateria
     automatic: true,
     recoilKick: 0.025,
@@ -665,7 +665,7 @@ export const WEAPONS = {
       name: 'Sobrecarga',
       type: 'dash_strike',
       cooldown: 5.5,
-      damage: 48,
+      damage: 65,
       range: 3.1,
       dashSpeed: 13.5,
       batteryCost: 10,
@@ -837,17 +837,17 @@ export const WEAPONS = {
       cooldown: 5.5,
       damage: 80,
       headshotDamage: 110,
-      range: 5.0,
-      dashSpeed: 14.5,
+      range: 6.0,
+      dashSpeed: 42,
       color: 0x34d399,
     },
   },
   spring_staff: {
     id: 'spring_staff', slot: 28, name: 'Bastão de Mola', shortName: 'MOLA',
-    summary: '32 dano · Botão direito: arremessa um alvo para cima',
+    summary: '32 dano · Botão direito: arremessa longe ou impulsiona do chão',
     melee: true, moveSpeedMult: 1.1, rpm: 105, damage: 32, range: 3.05, swingType: 'thrust',
     magSize: 1, reloadTime: 0, automatic: false, cameraKick: 0.024,
-    skill: { name: 'Elevador', type: 'spring_launch', cooldown: 5.5, range: 3.75, damage: 22, lift: 12, color: 0xfde047 },
+    skill: { name: 'Elevador', type: 'spring_launch', cooldown: 5.5, range: 4.0, damage: 22, lift: 14.5, push: 22, selfLift: 13.5, color: 0xfde047 },
   },
   // ---- 6 Novas Armas Famosas & Diferenciadas ----
   flamethrower: {
@@ -1962,6 +1962,7 @@ for (const id of PLAYABLE_MAP_IDS.filter((id) => !SKY_MAPS[id] && !MAPS[id]?.noA
 }
 
 enhanceClassicMaps(MAPS);
+enhanceSkyMaps(MAPS);
 
 // Galerias abertas: a rota do chão passa por baixo, duas rampas chegam ao piso
 // intermediário e uma rampa menor leva ao mirante, com saída pelas laterais.

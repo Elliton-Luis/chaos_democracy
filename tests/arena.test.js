@@ -13,6 +13,7 @@ import { PracticeBot } from '../src/practice_bot.js';
 import { PRACTICE_COURSES, PracticeChallenges, practiceCourseObstacles } from '../src/practice_challenges.js';
 import { batchStaticMeshes, DenseInstances } from '../src/render_optimization.js';
 import { World } from '../src/world.js';
+import { makeIceHouse, makeIgloo, makeIndustrialBuilding, makeIndustrialSilos, makeMultiStoryHouse } from '../src/map_structures.js';
 import { applyHurricaneWind } from '../src/hurricane.js';
 import { createRoomInviteUrl, createShotMessage, createStateMessage, generateRoomCode, parseRoomCode, roomCodeFromSearch } from '../src/network/protocol.js';
 import { ImmortalHunter, HUNTER_ID } from '../src/hunter.js';
@@ -590,9 +591,8 @@ test('rampa bloqueia entrada pela lateral e não deixa atravessar ao subir pulan
   }
 });
 
-test('novos mapas de pirâmides e fortaleza não têm obstáculos sobrepostos (sem Z-fighting)', () => {
-  for (const id of ['pyramid_ruins', 'pyramid_oasis', 'canyon_fortress']) {
-    const obs = MAPS[id].obstacles;
+test('novos mapas de pirâmides, fortaleza e novas estruturas não têm obstáculos sobrepostos (sem Z-fighting)', () => {
+  const countOverlaps = (obs) => {
     let overlaps = 0;
     for (let i = 0; i < obs.length; i++) {
       const a = obs[i];
@@ -604,8 +604,109 @@ test('novos mapas de pirâmides e fortaleza não têm obstáculos sobrepostos (s
         if (ox > 0.05 && oy > 0.05 && oz > 0.05) overlaps++;
       }
     }
+    return overlaps;
+  };
+  for (const id of ['pyramid_ruins', 'pyramid_oasis', 'canyon_fortress']) {
+    const overlaps = countOverlaps(MAPS[id].obstacles);
     assert.equal(overlaps, 0, `${id} tem ${overlaps} sobreposições`);
   }
+  const samples = [
+    ['industrial', makeIndustrialBuilding({ x: 0, z: 0 }).obstacles],
+    ['silos', makeIndustrialSilos({ x: 0, z: 0 }).obstacles],
+    ['ice_house', makeIceHouse({ x: 0, z: 0 }).obstacles],
+    ['igloo', makeIgloo({ x: 0, z: 0 }).obstacles],
+    ['building_3f', makeMultiStoryHouse({ x: 0, z: 0, floors: 3 }).obstacles],
+  ];
+  for (const [name, obs] of samples) {
+    assert.equal(countOverlaps(obs), 0, `${name} tem sobreposição`);
+  }
+});
+
+test('mapas de gelo e neve têm casas de pedra escura/neve e iglus sem sobreposição, e mapas sem árvores têm caixas', () => {
+  assert.ok(MAPS.ice_rink.obstacles.some((o) => o.mat === 'darkStone'));
+  assert.ok(MAPS.ice_rink.obstacles.some((o) => o.mat === 'snow'));
+  assert.ok(MAPS.snow_fort.obstacles.some((o) => o.mat === 'snow'));
+  assert.ok(MAPS.snow_fort.obstacles.some((o) => o.mat === 'ice'));
+  for (const id of ['cargo_dock', 'sky_foundry', 'sky_citadel']) {
+    assert.equal((MAPS[id].trees || []).length, 0, `${id} não deve ter árvores`);
+    const crates = MAPS[id].obstacles.filter((o) => o.mat === 'crate');
+    assert.ok(crates.length >= 20, `${id} deveria ter bastante caixas (tem ${crates.length})`);
+  }
+});
+
+test('lança, mola, desentupidor e revanche pós-partida funcionam conforme esperado', () => {
+  assert.ok(WEAPONS.spear.skill.dashSpeed >= 40);
+  assert.ok(WEAPONS.spring_staff.skill.push >= 20);
+  assert.ok(WEAPONS.spring_staff.skill.selfLift > 10 && WEAPONS.spring_staff.skill.selfLift < 18);
+  const plunger = ODD_WEAPONS.find((w) => w.id === 'plunger');
+  assert.equal(plunger.skill.range, 56);
+  assert.ok(plunger.skill.pullSpeed >= 35);
+
+  // Desentupidor puxa em direção ao alvo e solta imediatamente ao bater na parede
+  const wall = [{ minX: 4, maxX: 6, minY: 0, maxY: 6, minZ: -2, maxZ: 2 }];
+  const body = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, grounded: false, grapple: { x: 5, y: 2, z: 0, speed: 38, ttl: 1.4 } };
+  for (let i = 0; i < 20 && body.grapple; i++) {
+    stepPlayerPhysics(body, { moveX: 0, moveZ: 0 }, wall, 1 / 60, PLAYER);
+  }
+  assert.equal(body.grapple, null);
+  assert.ok(body.x > 2.5);
+
+  // Revanche após fim de partida preserva identidade local para votar no próximo mapa
+  const game = Object.create(Game.prototype);
+  let votedMap = null;
+  Object.assign(game, {
+    isHost: true,
+    inMatch: true,
+    _matchEnded: true,
+    _roomMode: 'democracy',
+    _isTestMode: false,
+    _lobbyPhase: null,
+    _lobbyPlayers: new Map(),
+    _mapVotes: new Map(),
+    _ruleRound: { reset: () => {} },
+    _ruleRequestCooldowns: new Map(),
+    _applyChaosEffects: () => {},
+    input: { setRuleVoteOpen: () => {} },
+    ui: {
+      hideMatchEnd: () => {},
+      hideLobby: () => {},
+      setMapVoteVisible: () => {},
+      setRuleVoteState: () => {},
+      updateMapVote: () => {},
+    },
+    net: { broadcastEvent: () => {}, connections: new Map() },
+    localPlayer: { id: 'host-1', name: 'Host', skinId: 'casual', appearance: null, weaponId: 'ak47', spawnIndex: 0 },
+    players: new Map([['host-1', { id: 'host-1', name: 'Host', skinId: 'casual', appearance: null, weaponId: 'ak47' }]]),
+    _clearPlayers() { this.players.clear(); this.localPlayer = null; },
+    _hostRecordMapVote(id, mapId) { votedMap = [id, mapId]; },
+  });
+  game._hostRematchToMapVote();
+  game._castMapVote('ice_rink');
+  assert.deepEqual(votedMap, ['host-1', 'ice_rink']);
+});
+
+test('momentum cresce ao correr e pular, mantém em curvas até 90° e cai acima de 90°', () => {
+  const body = { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, grounded: true };
+  for (let i = 0; i < 60; i++) {
+    stepPlayerPhysics(body, { moveX: 0, moveZ: 1, sprint: true, jump: i === 10 }, [], 1 / 60, PLAYER);
+  }
+  const afterRunAndJump = body.momentum;
+  assert.ok(afterRunAndJump > 0.15, `momentum esperado > 0.15, obtido ${afterRunAndJump}`);
+
+  // Virar até ~80° (< 90°) continua ganhando momentum
+  body.yaw = (80 * Math.PI) / 180;
+  for (let i = 0; i < 20; i++) {
+    stepPlayerPhysics(body, { moveX: 0, moveZ: 1, sprint: true }, [], 1 / 60, PLAYER);
+  }
+  assert.ok(body.momentum > afterRunAndJump, 'curva <= 90° deve continuar ganhando momentum');
+
+  // Virar mais de 90° (150°) perde momentum por inércia
+  const peak = body.momentum;
+  body.yaw += (150 * Math.PI) / 180;
+  for (let i = 0; i < 15; i++) {
+    stepPlayerPhysics(body, { moveX: 0, moveZ: 1, sprint: true }, [], 1 / 60, PLAYER);
+  }
+  assert.ok(body.momentum < peak, 'curva > 90° deve perder momentum por inércia');
 });
 
 test('estado de mira da sniper é sincronizado para exibir o brilho de luneta', () => {

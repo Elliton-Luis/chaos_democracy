@@ -1265,36 +1265,25 @@ export class Player {
       }
       this.remoteWeaponPivot.rotation.x = this.umbrellaOpen ? this.pitch * 0.15 : this.pitch + swingPitch;
 
-      // Reflexo de luz da luneta da Sniper para identificar snipers à distância
+      // Reflexo de luz da luneta da Sniper (intenso e visível apenas quando o sniper está mirando)
       const glint = this.remoteWeaponMesh?.userData.sniperGlint;
       if (glint) {
-        if (!this.alive || this.chaosInvisible || this.weaponId !== 'sniper') {
+        if (!this.alive || this.chaosInvisible || this.weaponId !== 'sniper' || !this.isAiming) {
           glint.visible = false;
         } else {
           let dist = 18;
-          let facingViewer = 1;
           if (viewerPos) {
             const dx = viewerPos.x - this.x;
             const dy = viewerPos.y - (this.y + 1.45);
             const dz = viewerPos.z - this.z;
             dist = Math.hypot(dx, dy, dz) || 1;
-            const fx = -Math.sin(this.yaw) * Math.cos(this.pitch);
-            const fy = Math.sin(this.pitch);
-            const fz = -Math.cos(this.yaw) * Math.cos(this.pitch);
-            facingViewer = (fx * dx + fy * dy + fz * dz) / dist;
           }
-          const scoped = Boolean(this.isAiming);
-          const show = scoped || facingViewer > 0.1 || this.isDummy;
-          glint.visible = show;
-          if (show) {
-            const pulse = 1 + Math.sin(performance.now() * 0.014) * 0.12;
-            const baseScale = scoped
-              ? Math.min(2.35, Math.max(0.75, dist * 0.028))
-              : Math.min(1.3, Math.max(0.42, dist * 0.016));
-            const s = baseScale * pulse;
-            glint.scale.set(s, s, 1);
-            glint.material.opacity = scoped ? 0.98 : Math.min(0.8, 0.45 + Math.max(0, facingViewer) * 0.35);
-          }
+          glint.visible = true;
+          const pulse = 1 + Math.sin(performance.now() * 0.014) * 0.14;
+          const baseScale = Math.min(4.8, Math.max(1.35, dist * 0.058));
+          const s = baseScale * pulse;
+          glint.scale.set(s, s, 1);
+          glint.material.opacity = 1;
         }
       }
     }

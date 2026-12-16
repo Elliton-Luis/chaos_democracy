@@ -212,6 +212,12 @@ export class World {
       crate: makeMat(this.textures.metalCrate, 0x485c45, true),
       rust: makeMat(this.textures.rustMetal, 0x7c432b, true),
       brick: makeMat(this.textures.stoneBrick, 0x7c6c5e, true),
+      darkStone: new THREE.MeshLambertMaterial({
+        color: this.textures.stoneBrick ? 0x525b68 : 0x3b424c,
+        map: this.textures.stoneBrick || null,
+        flatShading: true,
+        vertexColors: true,
+      }),
       wood: makeMat(this.textures.woodPlank, 0x825530, true),
       bark: new THREE.MeshLambertMaterial({ color: 0x4a2f1a, flatShading: true }),
       foliage: new THREE.MeshLambertMaterial({ color: 0x264d23, flatShading: true }),

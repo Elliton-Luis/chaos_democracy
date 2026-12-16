@@ -761,6 +761,7 @@ export class Game {
     this._mapVoteTimer = 0;
     this._mapVotes.clear();
     this.ui.hideLobby();
+    this.ui.hideMatchEnd();
     this.ui.setMapVoteVisible(false, true);
 
     this._loadMap(mapId);
@@ -768,17 +769,17 @@ export class Game {
     const list = Array.isArray(playersList) && playersList.length > 0
       ? playersList
       : [...this._lobbyPlayers.values()];
-    const localId = this._localPendingInfo?.localId;
+    const localId = this._localPendingInfo?.localId || this.localPlayer?.id || this.net.localId;
     const me = list.find((p) => p.id === localId);
 
     this._enterMatch({
-      localId: me?.id || this._localPendingInfo.localId,
-      playerName: me?.name || this._localPendingInfo.playerName,
-      skinId: me?.skinId || this._localPendingInfo.skinId,
-      appearance: me?.appearance || this._localPendingInfo.appearance,
-      weaponId: me?.weaponId || this._localPendingInfo.weaponId,
+      localId: me?.id || localId,
+      playerName: me?.name || this._localPendingInfo?.playerName || 'Jogador',
+      skinId: me?.skinId || this._localPendingInfo?.skinId || 'casual',
+      appearance: me?.appearance || this._localPendingInfo?.appearance || null,
+      weaponId: me?.weaponId || this._localPendingInfo?.weaponId || MATCH.DEFAULT_WEAPON,
       roomCode: this._roomCode,
-      spawnIndex: me?.spawnIndex ?? this._localPendingInfo.spawnIndex ?? 0,
+      spawnIndex: me?.spawnIndex ?? this._localPendingInfo?.spawnIndex ?? 0,
     });
 
     for (const pData of list) {
@@ -1260,6 +1261,17 @@ export class Game {
     this.inMatch = false;
     this._resetRuleRound();
     this.ui.hideMatchEnd();
+
+    if (this.localPlayer && !this._localPendingInfo) {
+      this._localPendingInfo = {
+        localId: this.localPlayer.id,
+        playerName: this.localPlayer.name,
+        skinId: this.localPlayer.skinId,
+        appearance: this.localPlayer.appearance,
+        weaponId: this.localPlayer.weaponId,
+        spawnIndex: this.localPlayer.spawnIndex ?? 0,
+      };
+    }
 
     this._lobbyPlayers.clear();
     let slot = 0;
@@ -1819,6 +1831,18 @@ export class Game {
         if (this.isHost) return;
         this._matchEnded = false;
         this.inMatch = false;
+        this._resetRuleRound();
+        if (this.localPlayer && !this._localPendingInfo) {
+          this._localPendingInfo = {
+            localId: this.localPlayer.id,
+            playerName: this.localPlayer.name,
+            skinId: this.localPlayer.skinId,
+            appearance: this.localPlayer.appearance,
+            weaponId: this.localPlayer.weaponId,
+            spawnIndex: this.localPlayer.spawnIndex ?? 0,
+          };
+        }
+        this._clearPlayers();
         this._lobbyPhase = 'voting';
         this.ui.hideLobby();
         this.ui.hideMatchEnd();
@@ -2720,6 +2744,10 @@ export class Game {
       const target = this.players.get(msg.playerId);
       if (target?.alive && (target === this.localPlayer || target.isDummy)) {
         target.vy = Math.max(target.vy, WEAPONS.spring_staff.skill.lift);
+        if (msg.vx || msg.vz) {
+          target.vx = (target.vx || 0) + (msg.vx || 0);
+          target.vz = (target.vz || 0) + (msg.vz || 0);
+        }
         target.grounded = false;
       }
       this.world.addImpactSparks(msg.to, { x: 0, y: 1, z: 0 }, WEAPONS.spring_staff.skill.color, 12);
@@ -4046,9 +4074,17 @@ export class Game {
     if (isSkill && skill.type === 'grapple') {
       const [anchor] = new THREE.Raycaster(origin, _shotDir, 1.8, skill.range).intersectObjects(this.world.getSolidMeshes(), false);
       if (anchor) {
-        local.vx = _shotDir.x * 16;
-        local.vz = _shotDir.z * 16;
-        local.vy = Math.max(1.6, _shotDir.y * 13 + 2);
+        const pullSpeed = skill.pullSpeed ?? 38;
+        local.grapple = {
+          x: anchor.point.x,
+          y: anchor.point.y,
+          z: anchor.point.z,
+          speed: pullSpeed,
+          ttl: 1.4,
+        };
+        local.vx = _shotDir.x * pullSpeed;
+        local.vz = _shotDir.z * pullSpeed;
+        local.vy = Math.max(2.5, _shotDir.y * pullSpeed);
         local.grounded = false;
       }
     }
@@ -4062,8 +4098,8 @@ export class Game {
       local.umbrellaOpen = true;
       local.vy = Math.max(local.vy, skill.liftSpeed);
       local.grounded = false;
-    } else if (isSkill && local.grounded && (skill.liftSpeed || skill.type === 'pierce_lunge')) {
-      local.vy = skill.liftSpeed ?? 3.2;
+    } else if (isSkill && (local.grounded || skill.type === 'pierce_lunge') && (skill.liftSpeed || skill.type === 'pierce_lunge')) {
+      local.vy = Math.max(local.vy, skill.liftSpeed ?? 3.4);
       local.grounded = false;
     }
 
@@ -4140,6 +4176,12 @@ export class Game {
         this.world.addMeleeMark(wallImpact.point, wallImpact.normal, markType);
         this.world.addImpactSparks(wallImpact.point, wallImpact.normal, 0xfde047, markType === 'dent' ? 8 : 4);
         this.audio.playMeleeHit(isHeavy || isSkill);
+        if (isSkill && skill.type === 'spring_launch' && (wNorm.y > 0.45 || _shotDir.y < -0.35)) {
+          local.vy = Math.max(local.vy, skill.selfLift ?? 13.5);
+          local.vx += -Math.sin(local.yaw) * 6.5;
+          local.vz += -Math.cos(local.yaw) * 6.5;
+          local.grounded = false;
+        }
       }
     }
 
@@ -4281,7 +4323,17 @@ export class Game {
         target = candidate;
       }
       if (target && this._hostProcessHit(attackerId, target.id, skill.damage, false, false, cfg.id) && target.alive) {
-        this._hostWeaponEffect({ kind: 'spring', playerId: target.id, to: this._weaponEffectCenter(target) });
+        const dx = target.x - attacker.x;
+        const dz = target.z - attacker.z;
+        const hDist = Math.hypot(dx, dz) || 1;
+        const push = skill.push ?? 22;
+        this._hostWeaponEffect({
+          kind: 'spring',
+          playerId: target.id,
+          vx: (dx / hDist) * push,
+          vz: (dz / hDist) * push,
+          to: this._weaponEffectCenter(target),
+        });
       }
       return;
     }

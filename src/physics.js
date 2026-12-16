@@ -81,7 +81,45 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
     : input.sprint
     ? (cfg.SPRINT_MULTIPLIER ?? 1.42)
     : 1;
-  const maxSpeed = cfg.MOVE_SPEED * weaponMult * stanceMult;
+
+  // Momentum ao correr e pular: até 90° de curva continua ganhando; acima de 90° perde por inércia
+  let momentum = state.momentum ?? 0;
+  const maxMomentum = 0.48;
+  if (wishLen > 0 && !input.crouch) {
+    if (state._momDirX === undefined) {
+      state._momDirX = wishX;
+      state._momDirZ = wishZ;
+    }
+    const dot = wishX * state._momDirX + wishZ * state._momDirZ;
+    if (dot >= -0.01) {
+      // Curva <= 90°: continua ganhando momentum ao correr (especialmente com sprint) e mantém direção
+      const gainRate = input.sprint ? 0.22 : 0.08;
+      momentum = Math.min(maxMomentum, momentum + gainRate * dt);
+      const turnBlend = Math.min(1, 10 * dt);
+      const nx = state._momDirX + (wishX - state._momDirX) * turnBlend;
+      const nz = state._momDirZ + (wishZ - state._momDirZ) * turnBlend;
+      const nLen = Math.hypot(nx, nz) || 1;
+      state._momDirX = nx / nLen;
+      state._momDirZ = nz / nLen;
+    } else {
+      // Curva > 90°: perde momentum por inércia proporcionalmente ao ângulo contrário
+      momentum = Math.max(0, momentum - (0.65 + (-dot) * 1.4) * dt);
+      if (momentum <= 0.01) {
+        momentum = 0;
+        state._momDirX = wishX;
+        state._momDirZ = wishZ;
+      }
+    }
+  } else {
+    momentum = Math.max(0, momentum - (input.crouch ? 1.5 : 0.9) * dt);
+    if (momentum === 0) {
+      state._momDirX = undefined;
+      state._momDirZ = undefined;
+    }
+  }
+  state.momentum = momentum;
+
+  const maxSpeed = cfg.MOVE_SPEED * weaponMult * stanceMult * (1 + momentum);
   const targetVx = wishX * maxSpeed;
   const targetVz = wishZ * maxSpeed;
 
@@ -101,10 +139,16 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
   state._chaosJumpHeld = jumpHeld;
   if (state.grounded) state._chaosAirJumpUsed = false;
 
-  // Pulo com ganho de velocidade (mini-bunnyhop fluido!)
+  // Pulo com ganho de velocidade (mini-bunnyhop fluido!) e ganho de momentum
   if (input.jump && state.grounded) {
     state.vy = cfg.JUMP_SPEED;
     state.grounded = false;
+    if (wishLen > 0 && !input.crouch) {
+      const jumpDot = state._momDirX !== undefined ? (wishX * state._momDirX + wishZ * state._momDirZ) : 1;
+      if (jumpDot >= -0.01) {
+        state.momentum = Math.min(maxMomentum, (state.momentum ?? 0) + 0.08);
+      }
+    }
     const boost = cfg.JUMP_SPEED_BOOST ?? 1.18;
     const curSpd = Math.hypot(state.vx, state.vz);
     if (wishLen > 0) {
@@ -122,11 +166,33 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
     state.vy = cfg.JUMP_SPEED * 0.9;
   }
 
+  // Puxão ativo da Ventosa (desentupidor): puxa forte até o alvo e solta na hora ao bater!
+  let grappling = false;
+  if (state.grapple) {
+    const gx = state.grapple.x - state.x;
+    const gy = state.grapple.y - (state.y + height * 0.5);
+    const gz = state.grapple.z - state.z;
+    const gDist = Math.hypot(gx, gy, gz);
+    state.grapple.ttl -= dt;
+    if (gDist <= 1.25 || state.grapple.ttl <= 0) {
+      state.grapple = null;
+    } else {
+      grappling = true;
+      const scale = state.grapple.speed / gDist;
+      state.vx = gx * scale;
+      state.vy = gy * scale;
+      state.vz = gz * scale;
+      state.grounded = false;
+    }
+  }
+
   // Gravidade
-  const dive = !state.grounded && input.crouch && cfg.diveGravity && state.vy <= 0 ? cfg.diveGravity : 1;
-  state.vy -= cfg.GRAVITY * dt * (surfaceOpts?.gravityMult ?? 1) * dive;
-  surfaceOpts?.applyWind?.(state, dt);
-  if (state.umbrellaOpen) state.vy = Math.max(state.vy, -2.3);
+  if (!grappling) {
+    const dive = !state.grounded && input.crouch && cfg.diveGravity && state.vy <= 0 ? cfg.diveGravity : 1;
+    state.vy -= cfg.GRAVITY * dt * (surfaceOpts?.gravityMult ?? 1) * dive;
+    surfaceOpts?.applyWind?.(state, dt);
+    if (state.umbrellaOpen) state.vy = Math.max(state.vy, -2.3);
+  }
 
   // Integração horizontal + colisão cilindro vs AABB e rampas sólidas (com step-up automático em degraus <= 0.42m)
   const prevX = state.x;
@@ -134,7 +200,15 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
   state.x += state.vx * dt;
   state.z += state.vz * dt;
   const touchingWall = resolveHorizontalCollisions(state, radius, height, colliders, surfaceOpts?.stickyWalls, ramps, prevX, prevZ);
-  if (touchingWall && !state.grounded) state.vy = Math.max(state.vy, -0.4);
+  if (grappling && touchingWall) {
+    state.grapple = null;
+    grappling = false;
+    state.vx *= 0.25;
+    state.vz *= 0.25;
+    state.vy = Math.min(state.vy, 1.5);
+  } else if (touchingWall && !state.grounded) {
+    state.vy = Math.max(state.vy, -0.4);
+  }
 
   // Integração vertical + colisão chão, topo de blocos e rampas inclinadas
   const wasGrounded = state.grounded;
@@ -143,6 +217,11 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
   state.y += state.vy * dt;
   const arenaHalfSize = surfaceOpts?.arenaHalfSize ?? Infinity;
   resolveVerticalCollisions(state, prevY, radius, height, colliders, ramps, arenaHalfSize, surfaceOpts?.groundHoles, prevX, prevZ);
+  if (grappling && (state.grounded || Math.abs(state.vy) < 0.05)) {
+    state.grapple = null;
+    state.vx *= 0.25;
+    state.vz *= 0.25;
+  }
   if (state.grounded && state.umbrellaOpen) state.umbrellaOpen = false;
   if (!wasGrounded && state.grounded && state.foamBounce) {
     state.foamBounce = false;

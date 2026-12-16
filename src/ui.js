@@ -1525,6 +1525,11 @@ export class UI {
     this.el.deathOverlay?.classList.add('hidden');
     this.el.arsenalOverlay?.classList.add('hidden');
     this.el.ruleVoteOverlay?.classList.add('hidden');
+    this.el.mapVoteOverlay?.classList.add('hidden');
+    this.el.rulesCatalogOverlay?.classList.add('hidden');
+    this.el.weaponSelectOverlay?.classList.add('hidden');
+    this.el.settingsOverlay?.classList.add('hidden');
+    this.el.scoreboardOverlay?.classList.add('hidden');
     this.el.matchEndOverlay.classList.remove('hidden');
 
     const list = Array.isArray(rankings) ? rankings : [];
