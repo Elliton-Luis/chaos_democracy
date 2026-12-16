@@ -542,13 +542,24 @@ export class Player {
     if (outfit.armorPlates) {
       const darkJoint = flatMat(0x0f172a);
       const plateMat = flatMat(0xf8fafc);
-      const abJoint = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.27), darkJoint);
+      const abJoint = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.16, 12), darkJoint);
+      abJoint.scale.set(1.05, 1, 0.68);
       abJoint.position.set(0, 0.92, 0);
-      const chestPlate = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.28, 0.3), plateMat);
-      chestPlate.position.set(0, 1.24, -0.01);
-      const backPack = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.32, 0.1), plateMat);
-      backPack.position.set(0, 1.18, 0.16);
-      this.meshGroup.add(abJoint, chestPlate, backPack);
+      const chestPlate = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 10), plateMat);
+      chestPlate.scale.set(1.02, 0.78, 0.68);
+      chestPlate.position.set(0, 1.24, -0.02);
+      const backPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.32, 12), plateMat);
+      backPlate.scale.set(1.0, 1.0, 0.55);
+      backPlate.position.set(0, 1.18, 0.14);
+      const pauldronL = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 8), plateMat);
+      pauldronL.scale.set(1.0, 0.85, 1.05);
+      pauldronL.position.set(-0.31, 1.34, 0);
+      const pauldronR = pauldronL.clone();
+      pauldronR.position.x = 0.31;
+      const beltBox = new THREE.Mesh(new THREE.CylinderGeometry(0.245, 0.245, 0.08, 14), plateMat);
+      beltBox.scale.set(1.04, 1, 0.66);
+      beltBox.position.set(0, 0.84, 0);
+      this.meshGroup.add(abJoint, chestPlate, backPlate, pauldronL, pauldronR, beltBox);
     }
     if (outfit.hazmatHood) {
       const hoodCollar = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.1, 0.3), flatMat(0xeab308));
@@ -588,15 +599,36 @@ export class Player {
       }
     } else if (vestId === 'trench_coat') {
       const coatMat = flatMat(0x292524);
-      const backTail = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.46, 0.06), coatMat);
-      backTail.position.set(0, 0.68, 0.14);
-      const leftTail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.48, 0.34), coatMat);
-      leftTail.position.set(-0.24, 0.68, 0);
-      const rightTail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.48, 0.34), coatMat);
-      rightTail.position.set(0.24, 0.68, 0);
-      const highCollar = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.14, 0.32), coatMat);
-      highCollar.position.set(0, 1.47, 0.025);
-      this.meshGroup.add(backTail, leftTail, rightTail, highCollar);
+      const lapelMat = flatMat(0x3f3834);
+      const buckleMat = flatMat(0xa16207);
+      // Painel traseiro longo (cobre costas até os joelhos)
+      const coatBack = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.92, 0.06), coatMat);
+      coatBack.position.set(0, 0.92, 0.165);
+      // Laterais longas envolvendo o corpo
+      const coatSideL = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.88, 0.28), coatMat);
+      coatSideL.position.set(-0.248, 0.91, 0.015);
+      const coatSideR = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.88, 0.28), coatMat);
+      coatSideR.position.set(0.248, 0.91, 0.015);
+      // Abas frontais abertas (deixam a camisa visível no meio)
+      const coatFrontL = new THREE.Mesh(new THREE.BoxGeometry(0.155, 0.88, 0.05), coatMat);
+      coatFrontL.position.set(-0.155, 0.90, -0.155);
+      const coatFrontR = new THREE.Mesh(new THREE.BoxGeometry(0.155, 0.88, 0.05), coatMat);
+      coatFrontR.position.set(0.155, 0.90, -0.155);
+      // Lapelas em V no peito + gola baixa apenas atrás da nuca (sem "almofada")
+      const lapelL = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.24, 0.03), lapelMat);
+      lapelL.position.set(-0.125, 1.26, -0.185);
+      lapelL.rotation.z = 0.16;
+      const lapelR = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.24, 0.03), lapelMat);
+      lapelR.position.set(0.125, 1.26, -0.185);
+      lapelR.rotation.z = -0.16;
+      const collarBack = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.075, 0.045), lapelMat);
+      collarBack.position.set(0, 1.415, 0.165);
+      // Cinto do sobretudo na cintura
+      const coatBelt = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.055, 0.34), lapelMat);
+      coatBelt.position.set(0, 0.94, 0.01);
+      const coatBuckle = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.07, 0.03), buckleMat);
+      coatBuckle.position.set(0, 0.94, -0.175);
+      this.meshGroup.add(coatBack, coatSideL, coatSideR, coatFrontL, coatFrontR, lapelL, lapelR, collarBack, coatBelt, coatBuckle);
     }
 
     // ---- Braço esquerdo (balança ao andar) ----
@@ -645,8 +677,8 @@ export class Player {
 
     // ---- Acessórios de Cabeça & Máscaras ----
     const headId = app.headgear || 'none';
-    const hideHair = headId === 'ski_mask' || headId === 'skull_mask' || headId === 'gas_mask' || headId === 'chicken_head' || headId === 'army_helmet' || headId === 'stormtrooper_helmet';
-    const hideTopHair = hideHair || headId === 'cap' || headId === 'police_hat' || headId === 'top_hat' || headId === 'heisenberg_hat';
+    const hideHair = headId === 'ski_mask' || headId === 'skull_mask' || headId === 'gas_mask' || headId === 'chicken_head' || headId === 'army_helmet' || headId === 'stormtrooper_helmet' || headId === 'heisenberg_hat';
+    const hideTopHair = hideHair || headId === 'cap' || headId === 'police_hat' || headId === 'top_hat';
 
     if (!hideTopHair) {
       const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 0.32), hairMat);
@@ -740,20 +772,44 @@ export class Player {
     } else if (headId === 'stormtrooper_helmet') {
       const whiteArmor = flatMat(0xf8fafc);
       const blackTrim = flatMat(0x0f172a, false);
-      const shell = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.35, 0.35), whiteArmor);
-      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.04, 0.04), blackTrim);
-      brow.position.set(0, 0.09, -0.17);
-      const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 0.03), blackTrim);
-      eyeL.position.set(-0.075, 0.03, -0.176);
+      // Domo arredondado + saia inferior do capacete
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.215, 16, 12), whiteArmor);
+      dome.scale.set(1.0, 1.02, 1.04);
+      dome.position.set(0, 0.04, 0.005);
+      const lowerShell = new THREE.Mesh(new THREE.CylinderGeometry(0.195, 0.215, 0.17, 16), whiteArmor);
+      lowerShell.position.set(0, -0.075, 0.005);
+      // Faixa preta curva da testa
+      const brow = new THREE.Mesh(new THREE.CylinderGeometry(0.212, 0.212, 0.032, 16, 1, false, -Math.PI * 0.42, Math.PI * 0.84), blackTrim);
+      brow.rotation.y = Math.PI;
+      brow.position.set(0, 0.075, -0.005);
+      // Lentes arredondadas dos olhos
+      const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), blackTrim);
+      eyeL.scale.set(1.15, 0.65, 0.55);
+      eyeL.position.set(-0.072, 0.02, -0.188);
+      eyeL.rotation.z = 0.16;
       const eyeR = eyeL.clone();
-      eyeR.position.x = 0.075;
-      const grille = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.04), blackTrim);
-      grille.position.set(0, -0.09, -0.178);
-      const cheekL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.14, 0.18), whiteArmor);
-      cheekL.position.set(-0.18, -0.06, -0.02);
-      const cheekR = cheekL.clone();
-      cheekR.position.x = 0.18;
-      headGroup.add(shell, brow, eyeL, eyeR, grille, cheekL, cheekR);
+      eyeR.position.x = 0.072;
+      eyeR.rotation.z = -0.16;
+      // Tubos laterais da bochecha e respirador frontal
+      const cheekTubeL = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.15, 10), whiteArmor);
+      cheekTubeL.rotation.x = Math.PI / 2;
+      cheekTubeL.position.set(-0.155, -0.08, -0.09);
+      const cheekTubeR = cheekTubeL.clone();
+      cheekTubeR.position.x = 0.155;
+      const earL = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.03, 12), whiteArmor);
+      earL.rotation.z = Math.PI / 2;
+      earL.position.set(-0.205, -0.02, 0.01);
+      const earR = earL.clone();
+      earR.position.x = 0.205;
+      const grille = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.05, 10), blackTrim);
+      grille.rotation.x = Math.PI / 2;
+      grille.position.set(0, -0.085, -0.185);
+      const micL = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.03, 8), blackTrim);
+      micL.rotation.x = Math.PI / 2;
+      micL.position.set(-0.13, -0.11, -0.165);
+      const micR = micL.clone();
+      micR.position.x = 0.13;
+      headGroup.add(dome, lowerShell, brow, eyeL, eyeR, cheekTubeL, cheekTubeR, earL, earR, grille, micL, micR);
     } else if (headId === 'jason_mask') {
       const maskWhite = flatMat(0xe7e5e4);
       const redMark = flatMat(0xdc2626);
@@ -788,12 +844,13 @@ export class Player {
     const faceId = app.face || 'none';
     const fullFaceCovered = headId === 'gas_mask' || headId === 'chicken_head' || headId === 'stormtrooper_helmet';
     if (!fullFaceCovered && faceId !== 'none') {
-      const hasSunglasses = faceId === 'sunglasses' || faceId === 'beard_sunglasses';
+      const hasSunglasses = faceId === 'sunglasses' || faceId === 'beard_sunglasses' || faceId === 'goatee_glasses';
       const hasAviator = faceId === 'aviator';
       const hasEyepatch = faceId === 'eyepatch' || faceId === 'beard_eyepatch';
       const hasShortBeard = faceId === 'beard_short';
       const hasFullBeard = faceId === 'beard_full' || faceId === 'beard_sunglasses' || faceId === 'beard_eyepatch';
       const hasMustache = faceId === 'mustache';
+      const hasGoatee = faceId === 'goatee_glasses';
 
       if (hasSunglasses || hasAviator) {
         const frameMat = flatMat(hasAviator ? 0xeab308 : 0x09090b);
@@ -842,6 +899,17 @@ export class Player {
         const stache = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 0.04), beardMat);
         stache.position.set(0, -0.05, -0.165);
         headGroup.add(jaw, lowerBeard, stache);
+      }
+      if (hasGoatee) {
+        const stache = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.032, 0.036), beardMat);
+        stache.position.set(0, -0.05, -0.16);
+        const chinGoatee = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.095, 0.045), beardMat);
+        chinGoatee.position.set(0, -0.125, -0.152);
+        const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.07, 0.024), beardMat);
+        sideL.position.set(-0.055, -0.088, -0.15);
+        const sideR = sideL.clone();
+        sideR.position.x = 0.055;
+        headGroup.add(stache, chinGoatee, sideL, sideR);
       }
     }
 

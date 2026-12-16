@@ -238,12 +238,19 @@ export const COSMETICS = {
     mustache: { id: 'mustache', name: 'Bigode Clássico', desc: 'Bigode marcante retrô' },
     beard_sunglasses: { id: 'beard_sunglasses', name: 'Barba + Óculos', desc: 'Combo barba cheia e óculos' },
     beard_eyepatch: { id: 'beard_eyepatch', name: 'Barba + Tapa-Olho', desc: 'Combo veterano com tapa-olho' },
+    goatee_glasses: { id: 'goatee_glasses', name: 'Cavanhaque + Óculos', desc: 'Estilo Heisenberg: cavanhaque e óculos' },
   },
   skinTones: {
     claro: { id: 'claro', name: 'Claro', color: 0xe6bc98, hex: '#e6bc98' },
     medio: { id: 'medio', name: 'Médio', color: 0xd9a982, hex: '#d9a982' },
     bronze: { id: 'bronze', name: 'Bronzeado', color: 0xc68b59, hex: '#c68b59' },
     escuro: { id: 'escuro', name: 'Escuro', color: 0x7c4f2b, hex: '#7c4f2b' },
+    muito_escuro: { id: 'muito_escuro', name: 'Muito Escuro', color: 0x4a2c17, hex: '#4a2c17' },
+    ebano: { id: 'ebano', name: 'Ébano', color: 0x2d1a0e, hex: '#2d1a0e' },
+    amarelo_claro: { id: 'amarelo_claro', name: 'Amarelo Claro', color: 0xf5d77f, hex: '#f5d77f' },
+    amarelo: { id: 'amarelo', name: 'Amarelo', color: 0xf2c94c, hex: '#f2c94c' },
+    vermelho: { id: 'vermelho', name: 'Vermelho', color: 0xd64545, hex: '#d64545' },
+    carmesim: { id: 'carmesim', name: 'Carmesim', color: 0xa82828, hex: '#a82828' },
   },
 };
 

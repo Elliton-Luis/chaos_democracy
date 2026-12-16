@@ -1568,6 +1568,27 @@ export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b'
       ctx.fillStyle = '#29361a';
       ctx.fillRect(18, 16, 7, 7);
       ctx.fillRect(30, 24, 8, 7);
+    } else if (itemId === 'stormtrooper') {
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(18, 32, 20, 4);
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.arc(11, 16, 6, 0, Math.PI * 2);
+      ctx.arc(45, 16, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(18, 13, 20, 14);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(17, 31, 22, 4);
+    } else if (itemId === 'jason') {
+      ctx.fillStyle = '#1c1917';
+      ctx.fillRect(24, 12, 8, 22);
+      ctx.fillStyle = '#291c10';
+      ctx.fillRect(16, 32, 24, 4);
+    } else if (itemId === 'breaking_bad') {
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(15, 9, 26, 6);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(27, 13, 2, 22);
     }
   } else if (category === 'headgear') {
     // Cabeça base + acessório
@@ -1624,6 +1645,47 @@ export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b'
       ctx.fillRect(17, 4, 22, 15);
       ctx.fillStyle = '#dc2626';
       ctx.fillRect(17, 15, 22, 3);
+    } else if (itemId === 'stormtrooper_helmet') {
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.arc(28, 26, 15, Math.PI, 0);
+      ctx.fill();
+      ctx.fillRect(13, 25, 30, 18);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(14, 21, 28, 3);
+      ctx.fillRect(17, 26, 9, 5);
+      ctx.fillRect(30, 26, 9, 5);
+      ctx.fillRect(24, 34, 8, 4);
+      ctx.fillRect(15, 37, 4, 4);
+      ctx.fillRect(37, 37, 4, 4);
+    } else if (itemId === 'jason_mask') {
+      ctx.fillStyle = '#e7e5e4';
+      ctx.beginPath();
+      ctx.arc(28, 29, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(19, 25, 6, 5);
+      ctx.fillRect(31, 25, 6, 5);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(25, 17, 6, 5);
+      ctx.fillRect(18, 33, 5, 3);
+      ctx.fillRect(33, 33, 5, 3);
+      ctx.fillStyle = '#57534e';
+      ctx.fillRect(25, 35, 6, 4);
+    } else if (itemId === 'heisenberg_hat') {
+      // Cabeça careca + chapéu preto + óculos + cavanhaque
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(10, 17, 36, 4);
+      ctx.fillRect(17, 7, 22, 11);
+      ctx.fillStyle = '#44403c';
+      ctx.fillRect(17, 15, 22, 2);
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(17, 25, 9, 6);
+      ctx.fillRect(30, 25, 9, 6);
+      ctx.fillRect(26, 26, 4, 2);
+      ctx.fillStyle = '#2b1d12';
+      ctx.fillRect(22, 34, 12, 3);
+      ctx.fillRect(24, 36, 8, 6);
     }
   } else if (category === 'vest') {
     if (itemId === 'none') {
@@ -1636,9 +1698,14 @@ export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b'
       ctx.stroke();
     } else if (itemId === 'trench_coat') {
       ctx.fillStyle = '#292524';
-      ctx.fillRect(14, 10, 28, 38);
+      ctx.fillRect(13, 12, 11, 36);
+      ctx.fillRect(32, 12, 11, 36);
       ctx.fillStyle = '#44403c';
-      ctx.fillRect(25, 12, 6, 36);
+      ctx.fillRect(18, 12, 5, 12);
+      ctx.fillRect(33, 12, 5, 12);
+      ctx.fillRect(13, 27, 30, 4);
+      ctx.fillStyle = '#a16207';
+      ctx.fillRect(25, 26, 6, 6);
     } else {
       ctx.fillStyle =
         itemId === 'police_vest' ? '#1e3a8a' :
@@ -1665,7 +1732,7 @@ export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b'
     ctx.fillRect(19, 22, 4, 4);
     ctx.fillRect(33, 22, 4, 4);
 
-    if (itemId === 'sunglasses' || itemId === 'aviator' || itemId === 'beard_sunglasses') {
+    if (itemId === 'sunglasses' || itemId === 'aviator' || itemId === 'beard_sunglasses' || itemId === 'goatee_glasses') {
       ctx.fillStyle = itemId === 'aviator' ? '#eab308' : '#09090b';
       ctx.fillRect(13, 20, 30, 3);
       ctx.fillStyle = '#0f172a';
@@ -1698,6 +1765,11 @@ export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b'
       ctx.fillStyle = '#2b1d12';
       ctx.fillRect(14, 31, 28, 13);
       ctx.fillRect(18, 42, 20, 7);
+    }
+    if (itemId === 'goatee_glasses') {
+      ctx.fillStyle = '#2b1d12';
+      ctx.fillRect(21, 31, 14, 3);
+      ctx.fillRect(22, 34, 12, 9);
     }
   } else {
     // skinTone
