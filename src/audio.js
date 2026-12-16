@@ -5,6 +5,7 @@
 const SFX_FILES = {
   smg: './audio/smg.mp3',
   shotgun: './audio/shotgun.mp3',
+  shotgun_body: './audio/shotgun_body.mp3',
   rifle: './audio/rifle.mp3',
   ak47: './audio/ak47.mp3',
   pistol: './audio/pistol.mp3',
@@ -197,6 +198,11 @@ export class AudioEngine {
     if (profile === 'throwing_knives') {
       this.playMeleeSwing(false);
       return;
+    }
+    if (profile === 'shotgun') {
+      const crack = this._playSample('shotgun', vol, jitter);
+      const body = this._playSample('shotgun_body', vol * 0.78, jitter * 0.86);
+      if (crack || body) return;
     }
     if (this._playSample(profile, vol, jitter)) {
       return;
