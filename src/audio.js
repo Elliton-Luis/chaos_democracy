@@ -19,6 +19,18 @@ const SFX_FILES = {
   chainsaw: './audio/chainsaw.mp3',
   bounce: './audio/bounce.mp3',
   flame: './audio/flame.mp3',
+  rocket_launch: './audio/rocket_launch.mp3',
+  grenade_launcher: './audio/grenade_launcher.mp3',
+  crossbow: './audio/crossbow.mp3',
+  railgun: './audio/railgun.mp3',
+  wind: './audio/wind.mp3',
+  flashbang: './audio/flashbang.mp3',
+  throw: './audio/throw.mp3',
+  empty: './audio/empty.mp3',
+  damage: './audio/damage.mp3',
+  death: './audio/death.mp3',
+  respawn: './audio/respawn.mp3',
+  melee_skill: './audio/melee_skill.mp3',
 };
 
 export class AudioEngine {
@@ -282,6 +294,7 @@ export class AudioEngine {
 
   playMeleeSkill() {
     if (!this.sfxEnabled) return;
+    if (this._playSample('melee_skill', 0.55, 1.05)) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -304,6 +317,7 @@ export class AudioEngine {
 
   playThrow() {
     if (!this.sfxEnabled) return;
+    if (this._playSample('throw', 0.45, 1.1)) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -337,6 +351,7 @@ export class AudioEngine {
 
   playFlashbang(intensity = 1) {
     if (!this.sfxEnabled) return;
+    if (this._playSample('flashbang', 0.65 * Math.max(0.25, intensity), 1.0)) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -399,6 +414,7 @@ export class AudioEngine {
   }
 
   _playGrenadeLauncher(isLocal) {
+    if (this._playSample('grenade_launcher', isLocal ? 0.6 : 0.28, 0.96 + Math.random() * 0.08)) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -419,6 +435,7 @@ export class AudioEngine {
   }
 
   _playCrossbow(isLocal) {
+    if (this._playSample('crossbow', isLocal ? 0.55 : 0.24, 0.96 + Math.random() * 0.08)) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -438,6 +455,7 @@ export class AudioEngine {
   }
 
   _playRailgun(isLocal) {
+    if (this._playSample('railgun', isLocal ? 0.6 : 0.28, 0.98 + Math.random() * 0.04)) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -481,6 +499,7 @@ export class AudioEngine {
   }
 
   _playRocketLaunch(isLocal) {
+    if (this._playSample('rocket_launch', isLocal ? 0.65 : 0.3, 0.96 + Math.random() * 0.08)) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -519,6 +538,7 @@ export class AudioEngine {
 
   playWindBurst(isNear = true, impact = false) {
     if (!this.sfxEnabled) return;
+    if (this._playSample('wind', isNear ? 0.55 : 0.24, impact ? 0.85 : 1.05)) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -676,6 +696,8 @@ export class AudioEngine {
   }
 
   playDamage() {
+    if (!this.sfxEnabled) return;
+    if (this._playSample('damage', 0.48, 0.95 + Math.random() * 0.1)) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -697,12 +719,15 @@ export class AudioEngine {
 
   playEmptyClick() {
     if (!this.sfxEnabled) return;
+    if (this._playSample('empty', 0.42, 1.0)) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     this._click(ctx, ctx.currentTime, 1200, 0.06);
   }
 
   playDeath() {
+    if (!this.sfxEnabled) return;
+    if (this._playSample('death', 0.55, 0.95)) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -723,6 +748,8 @@ export class AudioEngine {
   }
 
   playRespawn() {
+    if (!this.sfxEnabled) return;
+    if (this._playSample('respawn', 0.4, 1.0)) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
