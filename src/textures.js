@@ -1568,17 +1568,6 @@ export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b'
       ctx.fillStyle = '#29361a';
       ctx.fillRect(18, 16, 7, 7);
       ctx.fillRect(30, 24, 8, 7);
-    } else if (itemId === 'stormtrooper') {
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(18, 32, 20, 4);
-      ctx.fillStyle = '#f8fafc';
-      ctx.beginPath();
-      ctx.arc(11, 16, 6, 0, Math.PI * 2);
-      ctx.arc(45, 16, 6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillRect(18, 13, 20, 14);
-      ctx.fillStyle = '#1e293b';
-      ctx.fillRect(17, 31, 22, 4);
     } else if (itemId === 'jason') {
       ctx.fillStyle = '#1c1917';
       ctx.fillRect(24, 12, 8, 22);
@@ -1656,19 +1645,6 @@ export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b'
       ctx.fillRect(17, 4, 22, 15);
       ctx.fillStyle = '#dc2626';
       ctx.fillRect(17, 15, 22, 3);
-    } else if (itemId === 'stormtrooper_helmet') {
-      ctx.fillStyle = '#f8fafc';
-      ctx.beginPath();
-      ctx.arc(28, 26, 15, Math.PI, 0);
-      ctx.fill();
-      ctx.fillRect(13, 25, 30, 18);
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(14, 21, 28, 3);
-      ctx.fillRect(17, 26, 9, 5);
-      ctx.fillRect(30, 26, 9, 5);
-      ctx.fillRect(24, 34, 8, 4);
-      ctx.fillRect(15, 37, 4, 4);
-      ctx.fillRect(37, 37, 4, 4);
     } else if (itemId === 'jason_mask') {
       ctx.fillStyle = '#e7e5e4';
       ctx.beginPath();

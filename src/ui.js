@@ -1965,15 +1965,13 @@ export class UI {
       const skinHex =
         headId === 'ski_mask' || headId === 'skull_mask' || headId === 'gas_mask'
           ? '#111827'
-          : headId === 'stormtrooper_helmet'
-            ? '#f8fafc'
-            : headId === 'jason_mask'
-              ? '#e7e5e4'
-              : headId === 't800_head'
-                ? '#94a3b8'
-                : headId === 'chicken_head' || outfit.isChicken
-                  ? '#facc15'
-                  : tone.hex;
+          : headId === 'jason_mask'
+            ? '#e7e5e4'
+            : headId === 't800_head'
+              ? '#94a3b8'
+              : headId === 'chicken_head' || outfit.isChicken
+                ? '#facc15'
+                : tone.hex;
       const topHex =
         headId === 'chicken_head' || headId === 'jason_mask' || headId === 't800_head'
           ? '#dc2626'
@@ -1981,11 +1979,9 @@ export class UI {
             ? '#172554'
             : headId === 'army_helmet'
               ? '#3f5327'
-              : headId === 'stormtrooper_helmet'
-                ? '#0f172a'
-                : headId === 'top_hat' || headId === 'cap' || headId === 'heisenberg_hat'
-                  ? '#09090b'
-                  : toHex(outfit.hairColor ?? 0x2b2118);
+              : headId === 'top_hat' || headId === 'cap' || headId === 'heisenberg_hat'
+                ? '#09090b'
+                : toHex(outfit.hairColor ?? 0x2b2118);
       const accentHex = outfit.previewColor || '#64748b';
 
       const head = document.createElement('div');

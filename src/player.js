@@ -539,27 +539,13 @@ export class Player {
       tail.position.set(0, 0.9, 0.18);
       this.meshGroup.add(tail);
     }
-    if (outfit.armorPlates) {
-      const darkJoint = flatMat(0x0f172a);
-      const plateMat = flatMat(0xf8fafc);
-      const abJoint = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.16, 12), darkJoint);
-      abJoint.scale.set(1.05, 1, 0.68);
-      abJoint.position.set(0, 0.92, 0);
-      const chestPlate = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 10), plateMat);
-      chestPlate.scale.set(1.02, 0.78, 0.68);
-      chestPlate.position.set(0, 1.24, -0.02);
-      const backPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.32, 12), plateMat);
-      backPlate.scale.set(1.0, 1.0, 0.55);
-      backPlate.position.set(0, 1.18, 0.14);
-      const pauldronL = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 8), plateMat);
-      pauldronL.scale.set(1.0, 0.85, 1.05);
-      pauldronL.position.set(-0.31, 1.34, 0);
-      const pauldronR = pauldronL.clone();
-      pauldronR.position.x = 0.31;
-      const beltBox = new THREE.Mesh(new THREE.CylinderGeometry(0.245, 0.245, 0.08, 14), plateMat);
-      beltBox.scale.set(1.04, 1, 0.66);
-      beltBox.position.set(0, 0.84, 0);
-      this.meshGroup.add(abJoint, chestPlate, backPlate, pauldronL, pauldronR, beltBox);
+    if (outfit.isJason) {
+      const jacketMat = flatMat(outfit.torsoColor);
+      const jacketBody = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.53, 0.3), jacketMat);
+      jacketBody.position.set(0, 1.145, 0);
+      const shoulderBar = new THREE.Mesh(new THREE.BoxGeometry(0.57, 0.075, 0.312), jacketMat);
+      shoulderBar.position.set(0, 1.38, 0);
+      this.meshGroup.add(jacketBody, shoulderBar);
     }
     if (outfit.hazmatHood) {
       const hoodCollar = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.1, 0.3), flatMat(0xeab308));
@@ -653,10 +639,11 @@ export class Player {
     }
 
     // ---- Braço esquerdo (balança ao andar) ----
+    const sleeveW = outfit.isJason ? 0.17 : 0.14;
     this.leftArmPivot = new THREE.Group();
-    this.leftArmPivot.position.set(-0.31, 1.33, 0);
+    this.leftArmPivot.position.set(outfit.isJason ? -0.355 : -0.31, 1.33, 0);
 
-    const leftSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.46, 0.16), sleeveMat);
+    const leftSleeve = new THREE.Mesh(new THREE.BoxGeometry(sleeveW, 0.46, outfit.isJason ? 0.185 : 0.16), sleeveMat);
     leftSleeve.position.y = -0.22;
     leftSleeve.castShadow = true;
 
@@ -667,9 +654,9 @@ export class Player {
 
     // ---- Braço direito + Arma em 3ª pessoa (acompanha pitch) ----
     this.remoteWeaponPivot = new THREE.Group();
-    this.remoteWeaponPivot.position.set(0.3, 1.33, 0);
+    this.remoteWeaponPivot.position.set(outfit.isJason ? 0.355 : 0.3, 1.33, 0);
 
-    const rightSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.44, 0.15), sleeveMat);
+    const rightSleeve = new THREE.Mesh(new THREE.BoxGeometry(sleeveW, 0.44, outfit.isJason ? 0.175 : 0.15), sleeveMat);
     rightSleeve.rotation.x = Math.PI / 2 - 0.15;
     rightSleeve.position.set(0, -0.04, -0.2);
     rightSleeve.castShadow = true;
@@ -698,7 +685,7 @@ export class Player {
 
     // ---- Acessórios de Cabeça & Máscaras ----
     const headId = app.headgear || 'none';
-    const hideHair = headId === 'ski_mask' || headId === 'skull_mask' || headId === 'gas_mask' || headId === 'chicken_head' || headId === 'army_helmet' || headId === 'stormtrooper_helmet' || headId === 'heisenberg_hat';
+    const hideHair = headId === 'ski_mask' || headId === 'skull_mask' || headId === 'gas_mask' || headId === 'chicken_head' || headId === 'army_helmet' || headId === 'heisenberg_hat';
     const hideTopHair = hideHair || headId === 'cap' || headId === 'police_hat' || headId === 'top_hat';
 
     if (!hideTopHair) {
@@ -790,47 +777,6 @@ export class Player {
       const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.05, 0.29), flatMat(0xdc2626));
       ribbon.position.set(0, 0.2, 0);
       headGroup.add(brim, cyl, ribbon);
-    } else if (headId === 'stormtrooper_helmet') {
-      const whiteArmor = flatMat(0xf8fafc);
-      const blackTrim = flatMat(0x0f172a, false);
-      // Domo arredondado + saia inferior do capacete
-      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.215, 16, 12), whiteArmor);
-      dome.scale.set(1.0, 1.02, 1.04);
-      dome.position.set(0, 0.04, 0.005);
-      const lowerShell = new THREE.Mesh(new THREE.CylinderGeometry(0.195, 0.215, 0.17, 16), whiteArmor);
-      lowerShell.position.set(0, -0.075, 0.005);
-      // Faixa preta curva da testa
-      const brow = new THREE.Mesh(new THREE.CylinderGeometry(0.212, 0.212, 0.032, 16, 1, false, -Math.PI * 0.42, Math.PI * 0.84), blackTrim);
-      brow.rotation.y = Math.PI;
-      brow.position.set(0, 0.075, -0.005);
-      // Lentes arredondadas dos olhos
-      const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), blackTrim);
-      eyeL.scale.set(1.15, 0.65, 0.55);
-      eyeL.position.set(-0.072, 0.02, -0.188);
-      eyeL.rotation.z = 0.16;
-      const eyeR = eyeL.clone();
-      eyeR.position.x = 0.072;
-      eyeR.rotation.z = -0.16;
-      // Tubos laterais da bochecha e respirador frontal
-      const cheekTubeL = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.15, 10), whiteArmor);
-      cheekTubeL.rotation.x = Math.PI / 2;
-      cheekTubeL.position.set(-0.155, -0.08, -0.09);
-      const cheekTubeR = cheekTubeL.clone();
-      cheekTubeR.position.x = 0.155;
-      const earL = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.03, 12), whiteArmor);
-      earL.rotation.z = Math.PI / 2;
-      earL.position.set(-0.205, -0.02, 0.01);
-      const earR = earL.clone();
-      earR.position.x = 0.205;
-      const grille = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.05, 10), blackTrim);
-      grille.rotation.x = Math.PI / 2;
-      grille.position.set(0, -0.085, -0.185);
-      const micL = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.03, 8), blackTrim);
-      micL.rotation.x = Math.PI / 2;
-      micL.position.set(-0.13, -0.11, -0.165);
-      const micR = micL.clone();
-      micR.position.x = 0.13;
-      headGroup.add(dome, lowerShell, brow, eyeL, eyeR, cheekTubeL, cheekTubeR, earL, earR, grille, micL, micR);
     } else if (headId === 'jason_mask') {
       const maskWhite = flatMat(0xe7e5e4);
       const redMark = flatMat(0xdc2626);
@@ -879,7 +825,7 @@ export class Player {
 
     // ---- Acessórios de Rosto: Barbas, Bigode, Tapa-Olho e Óculos Escuros ----
     const faceId = app.face || 'none';
-    const fullFaceCovered = headId === 'gas_mask' || headId === 'chicken_head' || headId === 'stormtrooper_helmet';
+    const fullFaceCovered = headId === 'gas_mask' || headId === 'chicken_head';
     if (!fullFaceCovered && faceId !== 'none') {
       const hasSunglasses = faceId === 'sunglasses' || faceId === 'beard_sunglasses' || faceId === 'goatee_glasses';
       const hasAviator = faceId === 'aviator';
