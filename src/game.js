@@ -4074,7 +4074,7 @@ export class Game {
     if (isSkill && skill.type === 'grapple') {
       const [anchor] = new THREE.Raycaster(origin, _shotDir, 1.8, skill.range).intersectObjects(this.world.getSolidMeshes(), false);
       if (anchor) {
-        const pullSpeed = skill.pullSpeed ?? 38;
+        const pullSpeed = skill.pullSpeed ?? 27;
         local.grapple = {
           x: anchor.point.x,
           y: anchor.point.y,

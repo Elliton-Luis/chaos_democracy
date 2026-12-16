@@ -56,7 +56,7 @@ function createConcreteWallCanvas() {
   const ctx = c.getContext('2d');
   const rand = mulberry32(101);
 
-  ctx.fillStyle = '#928878';
+  ctx.fillStyle = '#a29e96';
   ctx.fillRect(0, 0, s, s);
 
   const rows = 4;
@@ -65,11 +65,11 @@ function createConcreteWallCanvas() {
     const y = r * rowH;
     const offset = (r % 2) * 32;
     for (let x = -32; x < s; x += 64) {
-      const shade = 138 + Math.floor(rand() * 22);
-      ctx.fillStyle = `rgb(${shade}, ${shade - 8}, ${shade - 20})`;
+      const shade = 152 + Math.floor(rand() * 18);
+      ctx.fillStyle = `rgb(${shade}, ${shade - 4}, ${shade - 10})`;
       ctx.fillRect(x + offset + 2, y + 2, 60, rowH - 3);
     }
-    ctx.fillStyle = '#4e483e';
+    ctx.fillStyle = '#625e57';
     ctx.fillRect(0, y, s, 2);
   }
 
@@ -95,7 +95,7 @@ function createFloorCanvas() {
   const ctx = c.getContext('2d');
   const rand = mulberry32(202);
 
-  ctx.fillStyle = '#31373d';
+  ctx.fillStyle = '#2b323b';
   ctx.fillRect(0, 0, s, s);
 
   const half = s / 2;
@@ -129,30 +129,30 @@ function createMetalCrateCanvas() {
   const ctx = c.getContext('2d');
   const rand = mulberry32(303);
 
-  ctx.fillStyle = '#485c45';
+  ctx.fillStyle = '#366158';
   ctx.fillRect(0, 0, s, s);
 
-  ctx.fillStyle = '#2d3a2c';
+  ctx.fillStyle = '#23413b';
   ctx.fillRect(0, 0, s, 10);
   ctx.fillRect(0, s - 10, s, 10);
   ctx.fillRect(0, 0, 10, s);
   ctx.fillRect(s - 10, 0, 10, s);
 
-  ctx.fillStyle = '#556b51';
+  ctx.fillStyle = '#477a6f';
   ctx.fillRect(14, 14, s - 28, s - 28);
 
   // Ripas horizontais de container
-  ctx.fillStyle = '#3b4d39';
+  ctx.fillStyle = '#2e524a';
   for (let y = 26; y < s - 22; y += 18) {
     ctx.fillRect(14, y, s - 28, 6);
   }
 
-  // Faixa amarela de carga militar
-  ctx.fillStyle = '#ca8a04';
+  // Faixa âmbar complementar de carga tática
+  ctx.fillStyle = '#eab308';
   ctx.fillRect(16, 56, 36, 10);
 
   // Rebites claros
-  ctx.fillStyle = '#9ca89a';
+  ctx.fillStyle = '#b4cdc7';
   for (const rx of [16, 38, 90, 112]) {
     for (const ry of [4, s - 7]) {
       ctx.fillRect(rx, ry, 3, 3);
@@ -174,13 +174,13 @@ function createRustMetalCanvas() {
   const ctx = c.getContext('2d');
   const rand = mulberry32(404);
 
-  ctx.fillStyle = '#7c432b';
+  ctx.fillStyle = '#a44a28';
   ctx.fillRect(0, 0, s, s);
 
   for (let x = 0; x < s; x += 32) {
-    ctx.fillStyle = x % 64 === 0 ? 'rgba(138, 72, 42, 0.55)' : 'rgba(104, 52, 32, 0.55)';
+    ctx.fillStyle = x % 64 === 0 ? 'rgba(184, 84, 44, 0.55)' : 'rgba(142, 60, 30, 0.55)';
     ctx.fillRect(x + 2, 0, 28, s);
-    ctx.fillStyle = '#381c11';
+    ctx.fillStyle = '#4c1f0f';
     ctx.fillRect(x, 0, 2, s);
   }
 
@@ -382,7 +382,7 @@ function createDesertSandCanvas() {
   const ctx = c.getContext('2d');
   const rand = mulberry32(901);
 
-  ctx.fillStyle = '#c8a673';
+  ctx.fillStyle = '#d4b17b';
   ctx.fillRect(0, 0, s, s);
 
   // Ondas suaves de areia
@@ -432,7 +432,7 @@ function createSnowGroundCanvas() {
   const ctx = c.getContext('2d');
   const rand = mulberry32(905);
 
-  ctx.fillStyle = '#d5e1eb';
+  ctx.fillStyle = '#e2ecf5';
   ctx.fillRect(0, 0, s, s);
 
   for (let i = 0; i < 55; i++) {
@@ -472,7 +472,7 @@ function createIceFloorCanvas() {
   const ctx = c.getContext('2d');
   const rand = mulberry32(911);
 
-  ctx.fillStyle = '#9fd3f0';
+  ctx.fillStyle = '#84cef0';
   ctx.fillRect(0, 0, s, s);
 
   // Faixas brilhantes de reflexo no gelo
@@ -501,6 +501,52 @@ function createIceFloorCanvas() {
   return c;
 }
 
+// Textura 128x128: Casca de árvore granulenta retrô
+function createTreeBarkCanvas() {
+  const s = 128;
+  const c = createCanvas(s, s);
+  const ctx = c.getContext('2d');
+  const rand = mulberry32(913);
+
+  ctx.fillStyle = '#4a2f1a';
+  ctx.fillRect(0, 0, s, s);
+
+  for (let x = 0; x < s; x += 8) {
+    const shade = Math.floor(rand() * 24) - 12;
+    ctx.fillStyle = `rgb(${74 + shade}, ${47 + Math.floor(shade * 0.7)}, ${26 + Math.floor(shade * 0.5)})`;
+    ctx.fillRect(x, 0, 6, s);
+    ctx.fillStyle = 'rgba(26, 15, 7, 0.45)';
+    ctx.fillRect(x + 6, 0, 2, s);
+  }
+  for (let i = 0; i < 24; i++) {
+    ctx.fillStyle = `rgba(30, 18, 9, ${0.2 + rand() * 0.25})`;
+    ctx.fillRect(Math.floor(rand() * s), Math.floor(rand() * s), 3, 10 + Math.floor(rand() * 18));
+  }
+
+  addGrain(ctx, s, s, 914, 18);
+  return c;
+}
+
+// Textura 128x128: Folhagem de pinheiro granulenta retrô
+function createTreeFoliageCanvas() {
+  const s = 128;
+  const c = createCanvas(s, s);
+  const ctx = c.getContext('2d');
+  const rand = mulberry32(915);
+
+  ctx.fillStyle = '#264d23';
+  ctx.fillRect(0, 0, s, s);
+
+  for (let i = 0; i < 90; i++) {
+    const shade = Math.floor(rand() * 28) - 14;
+    ctx.fillStyle = `rgb(${38 + shade}, ${77 + shade}, ${35 + Math.floor(shade * 0.7)})`;
+    ctx.fillRect(Math.floor(rand() * s), Math.floor(rand() * s), 4 + Math.floor(rand() * 8), 4 + Math.floor(rand() * 8));
+  }
+
+  addGrain(ctx, s, s, 916, 18);
+  return c;
+}
+
 export function createArenaTextureSet() {
   if (typeof document === 'undefined') {
     return {
@@ -518,6 +564,8 @@ export function createArenaTextureSet() {
       snowGround: null,
       snowWall: null,
       iceFloor: null,
+      treeBark: null,
+      treeFoliage: null,
     };
   }
 
@@ -536,6 +584,8 @@ export function createArenaTextureSet() {
     snowGround: configureRetroTexture(createSnowGroundCanvas(), 16, 16),
     snowWall: configureRetroTexture(createSnowWallCanvas(), 1, 1),
     iceFloor: configureRetroTexture(createIceFloorCanvas(), 16, 16),
+    treeBark: configureRetroTexture(createTreeBarkCanvas(), 2, 2),
+    treeFoliage: configureRetroTexture(createTreeFoliageCanvas(), 2, 2),
   };
 }
 

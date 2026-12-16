@@ -639,12 +639,12 @@ test('lança, mola, desentupidor e revanche pós-partida funcionam conforme espe
   assert.ok(WEAPONS.spring_staff.skill.push >= 20);
   assert.ok(WEAPONS.spring_staff.skill.selfLift > 10 && WEAPONS.spring_staff.skill.selfLift < 18);
   const plunger = ODD_WEAPONS.find((w) => w.id === 'plunger');
-  assert.equal(plunger.skill.range, 56);
-  assert.ok(plunger.skill.pullSpeed >= 35);
+  assert.equal(plunger.skill.range, 39);
+  assert.equal(plunger.skill.pullSpeed, 27);
 
   // Desentupidor puxa em direção ao alvo e solta imediatamente ao bater na parede
   const wall = [{ minX: 4, maxX: 6, minY: 0, maxY: 6, minZ: -2, maxZ: 2 }];
-  const body = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, grounded: false, grapple: { x: 5, y: 2, z: 0, speed: 38, ttl: 1.4 } };
+  const body = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, grounded: false, grapple: { x: 5, y: 2, z: 0, speed: 27, ttl: 1.4 } };
   for (let i = 0; i < 20 && body.grapple; i++) {
     stepPlayerPhysics(body, { moveX: 0, moveZ: 0 }, wall, 1 / 60, PLAYER);
   }
@@ -691,7 +691,7 @@ test('momentum cresce ao correr e pular, mantém em curvas até 90° e cai acima
     stepPlayerPhysics(body, { moveX: 0, moveZ: 1, sprint: true, jump: i === 10 }, [], 1 / 60, PLAYER);
   }
   const afterRunAndJump = body.momentum;
-  assert.ok(afterRunAndJump > 0.15, `momentum esperado > 0.15, obtido ${afterRunAndJump}`);
+  assert.ok(afterRunAndJump > 0.08, `momentum esperado > 0.08, obtido ${afterRunAndJump}`);
 
   // Virar até ~80° (< 90°) continua ganhando momentum
   body.yaw = (80 * Math.PI) / 180;
@@ -707,6 +707,15 @@ test('momentum cresce ao correr e pular, mantém em curvas até 90° e cai acima
     stepPlayerPhysics(body, { moveX: 0, moveZ: 1, sprint: true }, [], 1 / 60, PLAYER);
   }
   assert.ok(body.momentum < peak, 'curva > 90° deve perder momentum por inércia');
+
+  // Altura de pulo reduzida em 15% sem momentum, voltando a 100% no momentum máximo
+  const idleJump = { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, grounded: true, momentum: 0 };
+  stepPlayerPhysics(idleJump, { moveX: 0, moveZ: 0, jump: true }, [], 1 / 60, PLAYER);
+  const fullJump = { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, grounded: true, momentum: 0.24 };
+  stepPlayerPhysics(fullJump, { moveX: 0, moveZ: 1, sprint: true, jump: true }, [], 1 / 60, PLAYER);
+  assert.ok(idleJump.vy < fullJump.vy);
+  assert.ok(Math.abs(idleJump.vy - (PLAYER.JUMP_SPEED * Math.sqrt(0.85) - PLAYER.GRAVITY / 60)) < 0.02);
+  assert.ok(Math.abs(fullJump.vy - (PLAYER.JUMP_SPEED - PLAYER.GRAVITY / 60)) < 0.02);
 });
 
 test('estado de mira da sniper é sincronizado para exibir o brilho de luneta', () => {

@@ -84,7 +84,7 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
 
   // Momentum ao correr e pular: até 90° de curva continua ganhando; acima de 90° perde por inércia
   let momentum = state.momentum ?? 0;
-  const maxMomentum = 0.48;
+  const maxMomentum = 0.24;
   if (wishLen > 0 && !input.crouch) {
     if (state._momDirX === undefined) {
       state._momDirX = wishX;
@@ -93,7 +93,7 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
     const dot = wishX * state._momDirX + wishZ * state._momDirZ;
     if (dot >= -0.01) {
       // Curva <= 90°: continua ganhando momentum ao correr (especialmente com sprint) e mantém direção
-      const gainRate = input.sprint ? 0.22 : 0.08;
+      const gainRate = input.sprint ? 0.14 : 0.05;
       momentum = Math.min(maxMomentum, momentum + gainRate * dt);
       const turnBlend = Math.min(1, 10 * dt);
       const nx = state._momDirX + (wishX - state._momDirX) * turnBlend;
@@ -139,31 +139,32 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
   state._chaosJumpHeld = jumpHeld;
   if (state.grounded) state._chaosAirJumpUsed = false;
 
-  // Pulo com ganho de velocidade (mini-bunnyhop fluido!) e ganho de momentum
+  // Pulo com altura base 15% menor, recuperando 100% ao atingir o momentum máximo
+  const jumpScale = Math.sqrt(0.85) + (1 - Math.sqrt(0.85)) * Math.min(1, (state.momentum ?? 0) / maxMomentum);
   if (input.jump && state.grounded) {
-    state.vy = cfg.JUMP_SPEED;
+    state.vy = cfg.JUMP_SPEED * jumpScale;
     state.grounded = false;
     if (wishLen > 0 && !input.crouch) {
       const jumpDot = state._momDirX !== undefined ? (wishX * state._momDirX + wishZ * state._momDirZ) : 1;
       if (jumpDot >= -0.01) {
-        state.momentum = Math.min(maxMomentum, (state.momentum ?? 0) + 0.08);
+        state.momentum = Math.min(maxMomentum, (state.momentum ?? 0) + 0.04);
       }
     }
-    const boost = cfg.JUMP_SPEED_BOOST ?? 1.18;
+    const boost = cfg.JUMP_SPEED_BOOST ?? 1.10;
     const curSpd = Math.hypot(state.vx, state.vz);
     if (wishLen > 0) {
-      const boosted = cfg.sprintJumpLaunch && input.sprint ? maxSpeed * 2
-        : Math.min(maxSpeed * 1.42, Math.max(curSpd * boost, maxSpeed * boost));
+      const boosted = cfg.sprintJumpLaunch && input.sprint ? maxSpeed * 1.65
+        : Math.min(maxSpeed * 1.18, Math.max(curSpd * boost, maxSpeed * boost));
       state.vx = wishX * boosted;
       state.vz = wishZ * boosted;
     } else if (curSpd > 0.5) {
-      const boosted = Math.min(maxSpeed * 1.42, curSpd * boost);
+      const boosted = Math.min(maxSpeed * 1.18, curSpd * boost);
       state.vx = (state.vx / curSpd) * boosted;
       state.vz = (state.vz / curSpd) * boosted;
     }
   } else if (cfg.doubleJump && !state.grounded && !state._chaosAirJumpUsed && jumpPressed) {
     state._chaosAirJumpUsed = true;
-    state.vy = cfg.JUMP_SPEED * 0.9;
+    state.vy = cfg.JUMP_SPEED * jumpScale * 0.9;
   }
 
   // Puxão ativo da Ventosa (desentupidor): puxa forte até o alvo e solta na hora ao bater!
@@ -199,8 +200,11 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
   const prevZ = state.z;
   state.x += state.vx * dt;
   state.z += state.vz * dt;
+  const preColX = state.x;
+  const preColZ = state.z;
   const touchingWall = resolveHorizontalCollisions(state, radius, height, colliders, surfaceOpts?.stickyWalls, ramps, prevX, prevZ);
-  if (grappling && touchingWall) {
+  const hitWall = touchingWall || Math.abs(state.x - preColX) > 1e-4 || Math.abs(state.z - preColZ) > 1e-4;
+  if (grappling && hitWall) {
     state.grapple = null;
     grappling = false;
     state.vx *= 0.25;

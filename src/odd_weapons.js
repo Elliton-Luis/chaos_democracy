@@ -48,7 +48,7 @@ export const ODD_WEAPONS = [
     { name: 'Defesa de Ferro', type: 'parry', cooldown: 5, color: 0xfbbf24 }),
   melee('plunger', 39, 'Desentupidor Voador', 'VENTOSA', 'Aponte para uma superfície e puxe-se com força · Solta ao bater',
     { damage: 27, rpm: 115, range: 2.25, swingType: 'thrust' },
-    { name: 'Ventosa Voadora', type: 'grapple', range: 56, pullSpeed: 38, cooldown: 5, color: 0xfb7185 }),
+    { name: 'Ventosa Voadora', type: 'grapple', range: 39, pullSpeed: 27, cooldown: 5, color: 0xfb7185 }),
   melee('pizza_cutter', 40, 'Cortador de Pizza', 'PIZZA', 'O corte da habilidade deixa um ferimento que causa dano em três pulsos',
     { damage: 22, rpm: 145, range: 2.05, meleeMark: 'slash', moveSpeedMult: 1.1 },
     { name: 'Fatia Caprichada', type: 'reap_spin', radius: 2.2, damage: 18, hitEffect: 'slice', cooldown: 6, color: 0xfdba74 }),

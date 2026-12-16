@@ -118,6 +118,29 @@ export class World {
   }
 
   // Pre-baked lighting suave via vertex colors (AO de contato no chão + bounce direcional, 0 custo em runtime)
+  _tileBoxUVs(geo, w, h, d, matKey) {
+    const uv = geo.attributes.uv;
+    if (!uv) return geo;
+    const isCrate = matKey === 'crate';
+    const tile = isCrate ? 2.2 : 2.6;
+    const scaleFace = (faceIdx, fw, fh) => {
+      const sx = isCrate ? Math.max(1, Math.round(fw / tile)) : Math.max(0.35, fw / tile);
+      const sy = isCrate ? Math.max(1, Math.round(fh / tile)) : Math.max(0.35, fh / tile);
+      const base = faceIdx * 4;
+      for (let k = 0; k < 4; k++) {
+        uv.setXY(base + k, uv.getX(base + k) * sx, uv.getY(base + k) * sy);
+      }
+    };
+    scaleFace(0, d, h);
+    scaleFace(1, d, h);
+    scaleFace(2, w, d);
+    scaleFace(3, w, d);
+    scaleFace(4, w, h);
+    scaleFace(5, w, h);
+    uv.needsUpdate = true;
+    return geo;
+  }
+
   _bakeVertexLighting(geo, worldCenterY = 0, height = 2) {
     const pos = geo.attributes.position;
     const norm = geo.attributes.normal;
@@ -213,14 +236,14 @@ export class World {
       rust: makeMat(this.textures.rustMetal, 0x7c432b, true),
       brick: makeMat(this.textures.stoneBrick, 0x7c6c5e, true),
       darkStone: new THREE.MeshLambertMaterial({
-        color: this.textures.stoneBrick ? 0x525b68 : 0x3b424c,
+        color: this.textures.stoneBrick ? 0x465260 : 0x3b424c,
         map: this.textures.stoneBrick || null,
         flatShading: true,
         vertexColors: true,
       }),
       wood: makeMat(this.textures.woodPlank, 0x825530, true),
-      bark: new THREE.MeshLambertMaterial({ color: 0x4a2f1a, flatShading: true }),
-      foliage: new THREE.MeshLambertMaterial({ color: 0x264d23, flatShading: true }),
+      bark: makeMat(this.textures.treeBark, 0x4a2f1a, false),
+      foliage: makeMat(this.textures.treeFoliage, 0x264d23, false),
     };
 
     const floorMat = this.materials[this.mapData.floorMat] || this.materials.floor;
@@ -264,7 +287,8 @@ export class World {
 
     for (const obs of obstacles) {
       const mat = this.materials[obs.mat] || this.materials.crate;
-      const geo = this._bakeVertexLighting(new THREE.BoxGeometry(obs.w, obs.h, obs.d), obs.y, obs.h);
+      const box = this._tileBoxUVs(new THREE.BoxGeometry(obs.w, obs.h, obs.d), obs.w, obs.h, obs.d, obs.mat);
+      const geo = this._bakeVertexLighting(box, obs.y, obs.h);
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(obs.x, obs.y, obs.z);
       this._freezeStatic(mesh);
