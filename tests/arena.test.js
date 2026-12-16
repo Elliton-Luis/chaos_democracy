@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { MAPS, PLAYABLE_MAP_IDS, PLAYER, WEAPONS, WEAPON_CATEGORIES, WEAPON_LIST } from '../src/config.js';
+import { COSMETICS, MAPS, PLAYABLE_MAP_IDS, PLAYER, WEAPONS, WEAPON_CATEGORIES, WEAPON_LIST } from '../src/config.js';
+import { Player } from '../src/player.js';
 import { addFlagTower, FlagRound, normalizeMatchObjective, rankMatchPlayers } from '../src/flag_mode.js';
 import { ODD_WEAPONS } from '../src/odd_weapons.js';
 import { ODD_WEAPON_ART } from '../src/odd_weapon_art.js';
@@ -638,6 +639,49 @@ test('novos mapas de pirâmides, fortaleza e novas estruturas não têm obstácu
   for (const id of PLAYABLE_MAP_IDS) {
     assert.equal(findRampProximityOverlaps(MAPS[id], 0.08).length, 0, `${id} tem obstáculo encostando na rampa`);
     assert.equal(findBlockedRampFronts(MAPS[id], 1.8).length, 0, `${id} tem rampa com frente bloqueada`);
+  }
+});
+
+test('nenhuma skin, capacete, colete ou rosto do jogador tem faces coplanares (sem Z-fighting)', () => {
+  const countCoplanar = (appearance) => {
+    const p = new Player({ id: 'ztest', isLocal: false, appearance });
+    p.meshGroup.updateMatrixWorld(true);
+    const boxes = [];
+    p.meshGroup.traverse((o) => {
+      if (!o.isMesh || !o.visible || !o.material?.visible) return;
+      if (o === p.hitMesh || o === p.headHitMesh || p.armHitMeshes?.includes(o) || o.parent === p.shieldGroup) return;
+      if (o.geometry?.type !== 'BoxGeometry') return;
+      boxes.push(new THREE.Box3().setFromObject(o));
+    });
+    const eps = 0.004;
+    let hits = 0;
+    for (let i = 0; i < boxes.length; i++) {
+      for (let j = i + 1; j < boxes.length; j++) {
+        const a = boxes[i], b = boxes[j];
+        const ox = Math.min(a.max.x, b.max.x) - Math.max(a.min.x, b.min.x);
+        const oy = Math.min(a.max.y, b.max.y) - Math.max(a.min.y, b.min.y);
+        const oz = Math.min(a.max.z, b.max.z) - Math.max(a.min.z, b.min.z);
+        if (ox <= 0 || oy <= 0 || oz <= 0) continue;
+        const cx = (Math.abs(a.min.x - b.min.x) < eps || Math.abs(a.max.x - b.max.x) < eps) && oy > 0.01 && oz > 0.01;
+        const cy = (Math.abs(a.min.y - b.min.y) < eps || Math.abs(a.max.y - b.max.y) < eps) && ox > 0.01 && oz > 0.01;
+        const cz = (Math.abs(a.min.z - b.min.z) < eps || Math.abs(a.max.z - b.max.z) < eps) && ox > 0.01 && oy > 0.01;
+        if (cx || cy || cz) hits++;
+      }
+    }
+    return hits;
+  };
+
+  for (const outfit of Object.keys(COSMETICS.outfits)) {
+    assert.equal(countCoplanar({ outfit, headgear: 'none', vest: 'none', face: 'none', skinTone: 'medio' }), 0, `outfit:${outfit}`);
+  }
+  for (const headgear of Object.keys(COSMETICS.headgears)) {
+    assert.equal(countCoplanar({ outfit: 'comum_urbano', headgear, vest: 'none', face: 'none', skinTone: 'medio' }), 0, `headgear:${headgear}`);
+  }
+  for (const vest of Object.keys(COSMETICS.vests)) {
+    assert.equal(countCoplanar({ outfit: 'comum_urbano', headgear: 'none', vest, face: 'none', skinTone: 'medio' }), 0, `vest:${vest}`);
+  }
+  for (const face of Object.keys(COSMETICS.faces)) {
+    assert.equal(countCoplanar({ outfit: 'comum_urbano', headgear: 'none', vest: 'none', face, skinTone: 'medio' }), 0, `face:${face}`);
   }
 });
 
