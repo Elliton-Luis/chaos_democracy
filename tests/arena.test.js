@@ -13,7 +13,7 @@ import { PracticeBot } from '../src/practice_bot.js';
 import { PRACTICE_COURSES, PracticeChallenges, practiceCourseObstacles } from '../src/practice_challenges.js';
 import { batchStaticMeshes, DenseInstances } from '../src/render_optimization.js';
 import { World } from '../src/world.js';
-import { makeIceHouse, makeIgloo, makeIndustrialBuilding, makeIndustrialSilos, makeMultiStoryHouse } from '../src/map_structures.js';
+import { findBlockedRampFronts, findRampProximityOverlaps, makeIceHouse, makeIgloo, makeIndustrialBuilding, makeIndustrialSilos, makeMultiStoryHouse } from '../src/map_structures.js';
 import { applyHurricaneWind } from '../src/hurricane.js';
 import { createRoomInviteUrl, createShotMessage, createStateMessage, generateRoomCode, parseRoomCode, roomCodeFromSearch } from '../src/network/protocol.js';
 import { ImmortalHunter, HUNTER_ID } from '../src/hunter.js';
@@ -619,6 +619,10 @@ test('novos mapas de pirâmides, fortaleza e novas estruturas não têm obstácu
   ];
   for (const [name, obs] of samples) {
     assert.equal(countOverlaps(obs), 0, `${name} tem sobreposição`);
+  }
+  for (const id of PLAYABLE_MAP_IDS) {
+    assert.equal(findRampProximityOverlaps(MAPS[id], 0.08).length, 0, `${id} tem obstáculo encostando na rampa`);
+    assert.equal(findBlockedRampFronts(MAPS[id], 1.8).length, 0, `${id} tem rampa com frente bloqueada`);
   }
 });
 

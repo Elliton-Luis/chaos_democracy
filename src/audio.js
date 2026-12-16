@@ -3,12 +3,22 @@
 // - Música CC0 via HTMLAudioElement em streaming (preload="none", zero impacto no FPS)
 
 const SFX_FILES = {
-  smg: './audio/smg.wav',
-  shotgun: './audio/shotgun.wav',
-  rifle: './audio/rifle.wav',
-  ak47: './audio/ak47.wav',
-  reload: './audio/reload.wav',
-  switch: './audio/switch.wav',
+  smg: './audio/smg.mp3',
+  shotgun: './audio/shotgun.mp3',
+  rifle: './audio/rifle.mp3',
+  ak47: './audio/ak47.mp3',
+  pistol: './audio/pistol.mp3',
+  sniper: './audio/sniper.mp3',
+  silenced: './audio/silenced.mp3',
+  reload: './audio/reload.mp3',
+  switch: './audio/switch.mp3',
+  explosion: './audio/explosion.mp3',
+  melee_hit: './audio/melee_hit.mp3',
+  melee_swing: './audio/melee_swing.mp3',
+  hitmarker: './audio/hitmarker.mp3',
+  chainsaw: './audio/chainsaw.mp3',
+  bounce: './audio/bounce.mp3',
+  flame: './audio/flame.mp3',
 };
 
 export class AudioEngine {
@@ -168,6 +178,7 @@ export class AudioEngine {
       return;
     }
     if (profile === 'silenced') {
+      if (this._playSample('silenced', vol * 0.85, jitter)) return;
       this._playSilencedShot(isLocal);
       return;
     }
@@ -222,6 +233,7 @@ export class AudioEngine {
 
   playMeleeSwing(heavy = false) {
     if (!this.sfxEnabled) return;
+    if (this._playSample('melee_swing', heavy ? 0.55 : 0.4, heavy ? 0.82 : 1.05)) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -247,6 +259,7 @@ export class AudioEngine {
 
   playMeleeHit(heavy = false) {
     if (!this.sfxEnabled) return;
+    if (this._playSample('melee_hit', heavy ? 0.65 : 0.48, heavy ? 0.85 : 1.05)) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -316,6 +329,7 @@ export class AudioEngine {
 
   playBounce() {
     if (!this.sfxEnabled) return;
+    if (this._playSample('bounce', 0.45, 0.96 + Math.random() * 0.08)) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     this._click(ctx, ctx.currentTime, 380, 0.08 * this.masterVolume);
@@ -359,6 +373,7 @@ export class AudioEngine {
   }
 
   _playFlameBurst(isLocal) {
+    if (this._playSample('flame', isLocal ? 0.48 : 0.22, 0.94 + Math.random() * 0.12)) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -563,6 +578,7 @@ export class AudioEngine {
 
   playExplosion(isNear = true) {
     if (!this.sfxEnabled) return;
+    if (this._playSample('explosion', isNear ? 0.78 : 0.36, 0.92 + Math.random() * 0.12)) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -623,6 +639,7 @@ export class AudioEngine {
 
   playHitmarker(isHead = false) {
     if (!this.sfxEnabled) return;
+    if (this._playSample('hitmarker', isHead ? 0.55 : 0.38, isHead ? 1.35 : 1.0)) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -727,6 +744,7 @@ export class AudioEngine {
 
   playChainsaw(isSkill = false) {
     if (!this.sfxEnabled) return;
+    if (this._playSample('chainsaw', isSkill ? 0.62 : 0.45, isSkill ? 1.2 : 0.96 + Math.random() * 0.08)) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;

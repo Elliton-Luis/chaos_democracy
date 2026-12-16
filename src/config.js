@@ -4,7 +4,7 @@
 import { ODD_WEAPONS } from './odd_weapons.js';
 import { PRACTICE_COURSES, PRACTICE_VOID, practiceCourseObstacles } from './practice_challenges.js';
 import { SKY_MAPS } from './sky_maps.js';
-import { EXTRA_MAPS, enhanceClassicMaps, enhanceSkyMaps } from './map_structures.js';
+import { EXTRA_MAPS, enhanceClassicMaps, enhanceSkyMaps, ensureRampFrontClearance } from './map_structures.js';
 
 export const SIMULATION = {
   FIXED_DT: 1 / 60,
@@ -1450,10 +1450,10 @@ export const MAPS = {
       ...makeStairs({ x: -20.0, z: -26, yLow: 5.2, yHigh: 6.0, width: 3.2, length: 1.8, steps: 3, dir: '-x', mat: 'wood' }),
 
       // Caixas metálicas (verde-oliva), caixotes de madeira e estruturas preenchendo o mapa
-      { x: -10, y: 1.0, z: -8, w: 2.8, h: 2.0, d: 2.4, mat: 'crate' },
+      { x: -7.5, y: 1.0, z: -8, w: 2.8, h: 2.0, d: 2.4, mat: 'crate' },
       { x: 10, y: 1.0, z: -8, w: 2.8, h: 2.0, d: 2.4, mat: 'crate' },
       { x: -10, y: 1.0, z: 8, w: 2.8, h: 2.0, d: 2.4, mat: 'crate' },
-      { x: 10, y: 1.0, z: 8, w: 2.8, h: 2.0, d: 2.4, mat: 'crate' },
+      { x: 7.5, y: 1.0, z: 8, w: 2.8, h: 2.0, d: 2.4, mat: 'crate' },
 
       // Pilhas de caixotes de madeira nos corredores e pátio
       { x: -7, y: 0.75, z: -18, w: 2.0, h: 1.5, d: 2.0, mat: 'wood' },
@@ -1508,7 +1508,7 @@ export const MAPS = {
       // Rampa livre ligando o Platô Leste (y=3.0) direto ao Aqueduto Superior (y=5.2)!
       { minX: 22.5, maxX: 27.5, minZ: -23.7, maxZ: -11, yLow: 3.0, yHigh: 5.2, dir: '-z', mat: 'brick' },
       // Rampa central ligando o chão Norte (y=0) direto ao Aqueduto (y=5.2) para acesso rápido!
-      { minX: -2.2, maxX: 2.2, minZ: -23.7, maxZ: -14.5, yLow: 0, yHigh: 5.2, dir: '-z', mat: 'wood' },
+      { minX: -2.2, maxX: 2.2, minZ: -23.7, maxZ: -16.5, yLow: 0, yHigh: 5.2, dir: '-z', mat: 'wood' },
     ],
     // Pontos de nascimento separados e protegidos
     spawns: [
@@ -1967,10 +1967,10 @@ enhanceSkyMaps(MAPS);
 // Galerias abertas: a rota do chão passa por baixo, duas rampas chegam ao piso
 // intermediário e uma rampa menor leva ao mirante, com saída pelas laterais.
 const elevatedRoutes = {
-  arena_01: { x1: -10, x2: 11, z: 24, north: 3, south: -4, mat: 'rust', cover: 'concrete' },
+  arena_01: { x1: -10, x2: 11, z: 24, north: 3, south: -6, mat: 'rust', cover: 'concrete' },
   forest_camp: { x1: -16, x2: 16, z: -24, north: 9, south: -3.8, mat: 'wood', cover: 'wood' },
-  desert_town: { x1: -11, x2: 11, z: 9, north: -9, south: 9, mat: 'brick', cover: 'brick' },
-  cargo_dock: { x1: -12, x2: 12, z: -18.5, north: -4, south: 8, mat: 'rust', cover: 'crate' },
+  desert_town: { x1: -11, x2: 11, z: 9, north: -10.5, south: 9, mat: 'brick', cover: 'brick' },
+  cargo_dock: { x1: -12, x2: 12, z: -18.5, north: -2.0, south: 8, mat: 'rust', cover: 'crate' },
   snow_fort: { x1: -11, x2: 11, z: -21, north: 3, south: 9, mat: 'concrete', cover: 'rust' },
   ice_rink: { x1: -15, x2: 15, z: 24, north: 8, south: -6, mat: 'wood', cover: 'concrete' },
 };
@@ -2004,6 +2004,10 @@ for (const [mapId, route] of Object.entries(elevatedRoutes)) {
     { minX: south - 1.35, maxX: south + 1.35, minZ: z + halfWidth, maxZ: z + halfWidth + 6.8, yLow: 0, yHigh: level, dir: '-z', mat },
     { minX: tower - 7.6, maxX: tower - 2, minZ: z - 1.1, maxZ: z + 1.1, yLow: level, yHigh: top, dir: '+x', mat },
   );
+}
+
+for (const id of PLAYABLE_MAP_IDS) {
+  ensureRampFrontClearance(MAPS[id], 1.8);
 }
 
 export const MATCH = {

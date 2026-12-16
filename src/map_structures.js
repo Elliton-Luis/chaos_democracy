@@ -32,14 +32,14 @@ export function makeUndergroundTunnel({
     obstacles.push({ x, y: -depth - 0.3, z, w: width + wallT * 2, h: 0.6, d: totalLen + 0.8, mat: floorMat });
     // Teto da câmara central (estritamente entre as paredes laterais e abaixo de y = 0)
     obstacles.push({ x, y: ceilCy, z, w: width, h: ceilH, d: chamberLen, mat });
-    // Paredes laterais do túnel (estritamente acima do piso e abaixo de y = 0)
-    obstacles.push({ x: x - halfW - wallT / 2, y: wallCy, z, w: wallT, h: wallH, d: totalLen, mat });
-    obstacles.push({ x: x + halfW + wallT / 2, y: wallCy, z, w: wallT, h: wallH, d: totalLen, mat });
+    // Paredes laterais do túnel (estritamente acima do piso e abaixo de y = 0, com folga lateral de 0.09m p/ rampa)
+    obstacles.push({ x: x - halfW - 0.09 - wallT / 2, y: wallCy, z, w: wallT, h: wallH, d: totalLen, mat });
+    obstacles.push({ x: x + halfW + 0.09 + wallT / 2, y: wallCy, z, w: wallT, h: wallH, d: totalLen, mat });
     // Muretas baixas na superfície sinalizando as entradas
     for (const sign of [-1, 1]) {
       const rz = z + sign * (halfC + rampLen / 2);
-      obstacles.push({ x: x - halfW - 0.32, y: 0.32, z: rz, w: 0.52, h: 0.64, d: rampLen, mat: 'rust' });
-      obstacles.push({ x: x + halfW + 0.32, y: 0.32, z: rz, w: 0.52, h: 0.64, d: rampLen, mat: 'rust' });
+      obstacles.push({ x: x - halfW - 0.38, y: 0.32, z: rz, w: 0.52, h: 0.64, d: rampLen, mat: 'rust' });
+      obstacles.push({ x: x + halfW + 0.38, y: 0.32, z: rz, w: 0.52, h: 0.64, d: rampLen, mat: 'rust' });
     }
     // Cobertura tática dentro do túnel
     obstacles.push({ x: x - 0.8, y: -depth + 0.6, z: z - 2.8, w: 1.4, h: 1.2, d: 1.4, mat: coverMat });
@@ -56,12 +56,12 @@ export function makeUndergroundTunnel({
   } else {
     obstacles.push({ x, y: -depth - 0.3, z, w: totalLen + 0.8, h: 0.6, d: width + wallT * 2, mat: floorMat });
     obstacles.push({ x, y: ceilCy, z, w: chamberLen, h: ceilH, d: width, mat });
-    obstacles.push({ x, y: wallCy, z: z - halfW - wallT / 2, w: totalLen, h: wallH, d: wallT, mat });
-    obstacles.push({ x, y: wallCy, z: z + halfW + wallT / 2, w: totalLen, h: wallH, d: wallT, mat });
+    obstacles.push({ x, y: wallCy, z: z - halfW - 0.09 - wallT / 2, w: totalLen, h: wallH, d: wallT, mat });
+    obstacles.push({ x, y: wallCy, z: z + halfW + 0.09 + wallT / 2, w: totalLen, h: wallH, d: wallT, mat });
     for (const sign of [-1, 1]) {
       const rx = x + sign * (halfC + rampLen / 2);
-      obstacles.push({ x: rx, y: 0.32, z: z - halfW - 0.32, w: rampLen, h: 0.64, d: 0.52, mat: 'rust' });
-      obstacles.push({ x: rx, y: 0.32, z: z + halfW + 0.32, w: rampLen, h: 0.64, d: 0.52, mat: 'rust' });
+      obstacles.push({ x: rx, y: 0.32, z: z - halfW - 0.38, w: rampLen, h: 0.64, d: 0.52, mat: 'rust' });
+      obstacles.push({ x: rx, y: 0.32, z: z + halfW + 0.38, w: rampLen, h: 0.64, d: 0.52, mat: 'rust' });
     }
     obstacles.push({ x: x - 2.8, y: -depth + 0.6, z: z - 0.8, w: 1.4, h: 1.2, d: 1.4, mat: coverMat });
     obstacles.push({ x: x + 2.8, y: -depth + 0.6, z: z + 0.8, w: 1.4, h: 1.2, d: 1.4, mat: coverMat });
@@ -308,9 +308,9 @@ export function makeIndustrialSilos({
     { x, y: 4.6, z, w: bridgeW, h: 0.4, d: 2.6, mat: trimMat },
     { x, y: 5.3, z: z - 1.1, w: bridgeW - 0.4, h: 1.0, d: 0.3, mat },
     { x, y: 5.3, z: z + 1.1, w: bridgeW - 0.4, h: 1.0, d: 0.3, mat },
-    // Tubulação industrial baixa conectando ao chão
-    { x, y: 0.55, z: z + 3.2, w: 6.4, h: 1.1, d: 1.1, mat },
-    { x: x - dx, y: 0.65, z: z - 3.6, w: 1.6, h: 1.3, d: 1.6, mat: padMat },
+    // Tubulação industrial baixa atrás dos silos (longe da rampa sul)
+    { x, y: 0.55, z: z - 3.2, w: 6.4, h: 1.1, d: 1.1, mat },
+    { x: x - dx, y: 0.65, z: z - 4.8, w: 1.6, h: 1.3, d: 1.6, mat: padMat },
   );
 
   // Rampa de acesso à passarela pelo Sul
@@ -1204,4 +1204,76 @@ export function enhanceSkyMaps(maps) {
     );
     m.summary = '144×144 · Prédios da cidadela, colunatas, caixas e torres 24m';
   }
+}
+
+// Verifica se há obstáculos a até `margin` (~5px = 0.08m) da superfície transitável de uma rampa, exceto na traseira (conexão superior)
+export function findRampProximityOverlaps(map, margin = 0.08) {
+  const hits = [];
+  const rearInset = 0.18;
+  const slopeAt = (r, px, pz) => {
+    let t = 0;
+    if (r.dir === '+z') t = (pz - r.minZ) / Math.max(0.001, r.maxZ - r.minZ);
+    else if (r.dir === '-z') t = (r.maxZ - pz) / Math.max(0.001, r.maxZ - r.minZ);
+    else if (r.dir === '+x') t = (px - r.minX) / Math.max(0.001, r.maxX - r.minX);
+    else t = (r.maxX - px) / Math.max(0.001, r.maxX - r.minX);
+    t = Math.max(0, Math.min(1, t));
+    return r.yLow + (r.yHigh - r.yLow) * t;
+  };
+  for (const r of map?.ramps || []) {
+    const minX = r.dir === '-x' ? r.minX + rearInset : r.minX - margin;
+    const maxX = r.dir === '+x' ? r.maxX - rearInset : r.maxX + margin;
+    const minZ = r.dir === '-z' ? r.minZ + rearInset : r.minZ - margin;
+    const maxZ = r.dir === '+z' ? r.maxZ - rearInset : r.maxZ + margin;
+    for (const o of map?.obstacles || []) {
+      if (o.noCollision) continue;
+      const ox = Math.min(maxX, o.x + o.w / 2) - Math.max(minX, o.x - o.w / 2);
+      const oz = Math.min(maxZ, o.z + o.d / 2) - Math.max(minZ, o.z - o.d / 2);
+      if (ox <= 0 || oz <= 0) continue;
+      const cx = Math.max(r.minX, Math.min(r.maxX, o.x));
+      const cz = Math.max(r.minZ, Math.min(r.maxZ, o.z));
+      const sy = slopeAt(r, cx, cz);
+      const oy = Math.min(sy + 1.8, o.y + o.h / 2) - Math.max(sy + 0.05, o.y - o.h / 2);
+      if (oy > 0) {
+        hits.push({ ramp: r, obstacle: o });
+      }
+    }
+  }
+  return hits;
+}
+
+function getRampFrontZone(r, clearance = 2.0) {
+  const minY = r.yLow + 0.05;
+  const maxY = r.yLow + 2.2;
+  if (r.dir === '+z') return { minX: r.minX, maxX: r.maxX, minZ: r.minZ - clearance, maxZ: r.minZ, minY, maxY };
+  if (r.dir === '-z') return { minX: r.minX, maxX: r.maxX, minZ: r.maxZ, maxZ: r.maxZ + clearance, minY, maxY };
+  if (r.dir === '+x') return { minX: r.minX - clearance, maxX: r.minX, minZ: r.minZ, maxZ: r.maxZ, minY, maxY };
+  return { minX: r.maxX, maxX: r.maxX + clearance, minZ: r.minZ, maxZ: r.maxZ, minY, maxY };
+}
+
+// Verifica se há obstáculos bloqueando a frente (entrada) de alguma rampa
+export function findBlockedRampFronts(map, clearance = 2.0) {
+  const blocked = [];
+  for (const r of map?.ramps || []) {
+    const z = getRampFrontZone(r, clearance);
+    for (const o of map?.obstacles || []) {
+      if (o.noCollision) continue;
+      const ox = Math.min(z.maxX, o.x + o.w / 2) - Math.max(z.minX, o.x - o.w / 2);
+      const oy = Math.min(z.maxY, o.y + o.h / 2) - Math.max(z.minY, o.y - o.h / 2);
+      const oz = Math.min(z.maxZ, o.z + o.d / 2) - Math.max(z.minZ, o.z - o.d / 2);
+      if (ox > 0.02 && oy > 0.02 && oz > 0.02) {
+        blocked.push({ ramp: r, obstacle: o });
+      }
+    }
+  }
+  return blocked;
+}
+
+// Garante que na frente de toda rampa sempre exista um espaço vazio livre de obstáculos
+export function ensureRampFrontClearance(map, clearance = 2.0) {
+  if (!map?.ramps?.length || !map?.obstacles?.length) return 0;
+  const blocked = new Set(findBlockedRampFronts(map, clearance).map((b) => b.obstacle));
+  if (blocked.size === 0) return 0;
+  const before = map.obstacles.length;
+  map.obstacles = map.obstacles.filter((o) => !blocked.has(o));
+  return before - map.obstacles.length;
 }

@@ -118,14 +118,13 @@ export class World {
   }
 
   // Pre-baked lighting suave via vertex colors (AO de contato no chão + bounce direcional, 0 custo em runtime)
-  _tileBoxUVs(geo, w, h, d, matKey) {
+  _tileBoxUVs(geo, w, h, d) {
     const uv = geo.attributes.uv;
     if (!uv) return geo;
-    const isCrate = matKey === 'crate';
-    const tile = isCrate ? 2.2 : 2.6;
+    const tile = 2.6;
     const scaleFace = (faceIdx, fw, fh) => {
-      const sx = isCrate ? Math.max(1, Math.round(fw / tile)) : Math.max(0.35, fw / tile);
-      const sy = isCrate ? Math.max(1, Math.round(fh / tile)) : Math.max(0.35, fh / tile);
+      const sx = fw / tile;
+      const sy = fh / tile;
       const base = faceIdx * 4;
       for (let k = 0; k < 4; k++) {
         uv.setXY(base + k, uv.getX(base + k) * sx, uv.getY(base + k) * sy);
@@ -188,11 +187,10 @@ export class World {
     const half = size / 2;
     const staticSources = [];
 
-    // Texturas procedurais retrô 128x128 reutilizadas em toda a arena
+    // Texturas procedurais retrô 128x128 com densidade de pixels uniforme (2.6m por tile)
     this.textures = createArenaTextureSet();
     if (this.textures.floor) {
-      const tileCount = Math.max(12, Math.round(size / 2.8));
-      this.textures.floor.repeat.set(tileCount, tileCount);
+      this.textures.floor.repeat.set(1, 1);
     }
 
     const makeMat = (tex, fallbackColor, baked = false) =>
@@ -214,15 +212,14 @@ export class World {
     const wallTexLong = perimSrc ? perimSrc.clone() : null;
     if (wallTexLong) {
       wallTexLong.needsUpdate = true;
-      wallTexLong.repeat.set(Math.max(14, Math.round(size / 3.2)), 1);
+      wallTexLong.repeat.set(1, 1);
     }
     this._extraTextures = wallTexLong ? [wallTexLong] : [];
 
-    const floorTiles = Math.max(12, Math.round(size / 3.2));
-    if (this.textures.forestGrass) this.textures.forestGrass.repeat.set(floorTiles, floorTiles);
-    if (this.textures.desertSand) this.textures.desertSand.repeat.set(floorTiles, floorTiles);
-    if (this.textures.snowGround) this.textures.snowGround.repeat.set(floorTiles, floorTiles);
-    if (this.textures.iceFloor) this.textures.iceFloor.repeat.set(floorTiles, floorTiles);
+    if (this.textures.forestGrass) this.textures.forestGrass.repeat.set(1, 1);
+    if (this.textures.desertSand) this.textures.desertSand.repeat.set(1, 1);
+    if (this.textures.snowGround) this.textures.snowGround.repeat.set(1, 1);
+    if (this.textures.iceFloor) this.textures.iceFloor.repeat.set(1, 1);
 
     this.materials = {
       floor: makeMat(this.textures.floor, 0x31373d, false),
@@ -258,8 +255,8 @@ export class World {
       const w = xs[i] - xs[i - 1], d = zs[j] - zs[j - 1];
       const geo = new THREE.PlaneGeometry(w, d);
       const uv = geo.attributes.uv;
-      for (let k = 0; k < uv.count; k++) uv.setXY(k, (xs[i - 1] + half + uv.getX(k) * w) / size,
-        (half - zs[j] + uv.getY(k) * d) / size);
+      for (let k = 0; k < uv.count; k++) uv.setXY(k, (xs[i - 1] + half + uv.getX(k) * w) / 2.6,
+        (half - zs[j] + uv.getY(k) * d) / 2.6);
       const floor = new THREE.Mesh(geo, floorMat);
       floor.position.set(x, 0, z);
       floor.rotation.x = -Math.PI / 2;
@@ -277,7 +274,8 @@ export class World {
     ];
 
     for (const w of wallSpecs) {
-      const geo = this._bakeVertexLighting(new THREE.BoxGeometry(w.w, w.h, w.d), w.y, w.h);
+      const box = this._tileBoxUVs(new THREE.BoxGeometry(w.w, w.h, w.d), w.w, w.h, w.d);
+      const geo = this._bakeVertexLighting(box, w.y, w.h);
       const mesh = new THREE.Mesh(geo, this.materials.perimeter);
       mesh.position.set(w.x, w.y, w.z);
       this._freezeStatic(mesh);
@@ -287,7 +285,7 @@ export class World {
 
     for (const obs of obstacles) {
       const mat = this.materials[obs.mat] || this.materials.crate;
-      const box = this._tileBoxUVs(new THREE.BoxGeometry(obs.w, obs.h, obs.d), obs.w, obs.h, obs.d, obs.mat);
+      const box = this._tileBoxUVs(new THREE.BoxGeometry(obs.w, obs.h, obs.d), obs.w, obs.h, obs.d);
       const geo = this._bakeVertexLighting(box, obs.y, obs.h);
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(obs.x, obs.y, obs.z);
@@ -401,8 +399,8 @@ export class World {
     const tile = 2.6;
     const dist3 = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
     const addQuad = (a, b, c, d) => {
-      const uLen = Math.max(0.25, Math.max(dist3(a, b), dist3(d, c)) / tile);
-      const vLen = Math.max(0.25, Math.max(dist3(a, d), dist3(b, c)) / tile);
+      const uLen = Math.max(dist3(a, b), dist3(d, c)) / tile;
+      const vLen = Math.max(dist3(a, d), dist3(b, c)) / tile;
       positions.push(
         a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2],
         a[0], a[1], a[2], c[0], c[1], c[2], d[0], d[1], d[2],
@@ -413,8 +411,8 @@ export class World {
       );
     };
     const addTri = (a, b, c) => {
-      const uLen = Math.max(0.25, dist3(a, b) / tile);
-      const vLen = Math.max(0.25, dist3(b, c) / tile);
+      const uLen = dist3(a, b) / tile;
+      const vLen = dist3(b, c) / tile;
       positions.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
       uvs.push(0, 0, uLen, 0, uLen, vLen);
     };
