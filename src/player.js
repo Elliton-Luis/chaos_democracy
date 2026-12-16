@@ -255,6 +255,31 @@ function buildWeaponMesh(weaponId) {
     mesh.position.set(0, 0.19, -0.16);
     group.userData.knife = mesh;
   }
+  if (weaponId === 'crossbow') {
+    // Arco horizontal 3D da besta (atira reto na horizontal)
+    const bowMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+    const tipMat = new THREE.MeshLambertMaterial({ color: 0x475569 });
+    const strMat = new THREE.MeshBasicMaterial({ color: 0xcbd5e1 });
+    const mount = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.052, 0.06), bowMat);
+    mount.position.set(0, 0.012, -0.21);
+    const limbL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.032, 0.042), bowMat);
+    limbL.position.set(-0.125, 0.012, -0.185);
+    limbL.rotation.y = 0.28;
+    const limbR = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.032, 0.042), bowMat);
+    limbR.position.set(0.125, 0.012, -0.185);
+    limbR.rotation.y = -0.28;
+    const tipL = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.038, 0.044), tipMat);
+    tipL.position.set(-0.235, 0.012, -0.15);
+    const tipR = tipL.clone();
+    tipR.position.x = 0.235;
+    const strL = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.008, 0.008), strMat);
+    strL.position.set(-0.115, 0.012, -0.09);
+    strL.rotation.y = -0.45;
+    const strR = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.008, 0.008), strMat);
+    strR.position.set(0.115, 0.012, -0.09);
+    strR.rotation.y = 0.45;
+    group.add(mount, limbL, limbR, tipL, tipR, strL, strR);
+  }
   if (weaponId === 'spring_umbrella') {
     const canopy = new THREE.Mesh(umbrellaCanopyGeo, umbrellaCanopyMat);
     canopy.position.set(0, 0.65, -0.11);

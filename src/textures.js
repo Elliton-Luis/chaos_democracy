@@ -1168,8 +1168,12 @@ export function createExtrudedWeaponGeometry(weaponId) {
   const ctx = canvas.getContext('2d');
   const data = ctx.getImageData(0, 0, w, h).data;
 
+  const isCrossbow = weaponId === 'crossbow';
   const isOpaque = (x, y) => {
     if (x < 0 || x >= w || y < 0 || y >= h) return false;
+    if (isCrossbow && ((x >= 44 && (y < 14 || y > 19)) || (x >= 34 && x <= 46 && (y === 11 || y === 23)))) {
+      return false;
+    }
     return data[(y * w + x) * 4 + 3] > 128;
   };
 
@@ -1186,12 +1190,28 @@ export function createExtrudedWeaponGeometry(weaponId) {
   const pixelSize = 0.0122 * scaleMult;
   const halfDepth =
     weaponId === 'bazooka' || weaponId === 'rpg' || weaponId === 'wind_launcher' || weaponId === 'sledgehammer' || weaponId === 'minigun'
-      ? 0.048
+      ? 0.052
       : weaponId === 'knife' || weaponId === 'katana'
-      ? 0.016
+      ? 0.018
       : weaponId === 'pistol9mm' || weaponId === 'revolver' || weaponId === 'deagle'
-      ? 0.022
-      : 0.028;
+      ? 0.024
+      : 0.032;
+
+  // Mapa de relevo 3D low-poly por pixel: bordas chanfradas, centro elevado e detalhes em alto relevo
+  const depthMap = new Float32Array(w * h);
+  const isInterior = (x, y) => isOpaque(x, y) && isOpaque(x - 1, y) && isOpaque(x + 1, y) && isOpaque(x, y - 1) && isOpaque(x, y + 1);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (!isOpaque(x, y)) continue;
+      const idx = (y * w + x) * 4;
+      const lum = (0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2]) / 255;
+      const interior = isInterior(x, y);
+      const deepInterior = interior && isInterior(x - 1, y) && isInterior(x + 1, y) && isInterior(x, y - 1) && isInterior(x, y + 1);
+      let mult = deepInterior ? 1.18 : interior ? 0.98 : 0.72;
+      mult = Math.max(0.64, Math.min(1.34, mult + (lum - 0.35) * 0.28));
+      depthMap[y * w + x] = halfDepth * mult;
+    }
+  }
 
   const positions = [];
   const normals = [];
@@ -1229,26 +1249,51 @@ export function createExtrudedWeaponGeometry(weaponId) {
       const z1 = -(x + 1 - cx) * pixelSize;
       const y0 = -(y - cy) * pixelSize;
       const y1 = -(y + 1 - cy) * pixelSize;
-      const xL = -halfDepth;
-      const xR = halfDepth;
+      const d = depthMap[y * w + x];
+      const xL = -d;
+      const xR = d;
 
       // Face direita (+X)
       pushQuad([xR, y0, z0], [xR, y1, z0], [xR, y1, z1], [xR, y0, z1], [1, 0, 0], r, g, b);
       // Face esquerda (-X)
       pushQuad([xL, y0, z1], [xL, y1, z1], [xL, y1, z0], [xL, y0, z0], [-1, 0, 0], r * 0.9, g * 0.9, b * 0.9);
 
-      // Bordas extrudadas (somente onde faz fronteira com transparente)
-      if (!isOpaque(x, y - 1)) {
-        pushQuad([xL, y0, z0], [xR, y0, z0], [xR, y0, z1], [xL, y0, z1], [0, 1, 0], Math.min(1, r * 1.12), Math.min(1, g * 1.12), Math.min(1, b * 1.12));
+      // Bordas extrudadas e degraus de relevo entre pixels vizinhos
+      const dTop = isOpaque(x, y - 1) ? depthMap[(y - 1) * w + x] : 0;
+      if (d > dTop) {
+        if (dTop === 0) {
+          pushQuad([xL, y0, z0], [xR, y0, z0], [xR, y0, z1], [xL, y0, z1], [0, 1, 0], Math.min(1, r * 1.12), Math.min(1, g * 1.12), Math.min(1, b * 1.12));
+        } else {
+          pushQuad([dTop, y0, z0], [xR, y0, z0], [xR, y0, z1], [dTop, y0, z1], [0, 1, 0], Math.min(1, r * 1.1), Math.min(1, g * 1.1), Math.min(1, b * 1.1));
+          pushQuad([xL, y0, z0], [-dTop, y0, z0], [-dTop, y0, z1], [xL, y0, z1], [0, 1, 0], Math.min(1, r * 1.1), Math.min(1, g * 1.1), Math.min(1, b * 1.1));
+        }
       }
-      if (!isOpaque(x, y + 1)) {
-        pushQuad([xL, y1, z1], [xR, y1, z1], [xR, y1, z0], [xL, y1, z0], [0, -1, 0], r * 0.72, g * 0.72, b * 0.72);
+      const dBot = isOpaque(x, y + 1) ? depthMap[(y + 1) * w + x] : 0;
+      if (d > dBot) {
+        if (dBot === 0) {
+          pushQuad([xL, y1, z1], [xR, y1, z1], [xR, y1, z0], [xL, y1, z0], [0, -1, 0], r * 0.72, g * 0.72, b * 0.72);
+        } else {
+          pushQuad([dBot, y1, z1], [xR, y1, z1], [xR, y1, z0], [dBot, y1, z0], [0, -1, 0], r * 0.74, g * 0.74, b * 0.74);
+          pushQuad([xL, y1, z1], [-dBot, y1, z1], [-dBot, y1, z0], [xL, y1, z0], [0, -1, 0], r * 0.74, g * 0.74, b * 0.74);
+        }
       }
-      if (!isOpaque(x - 1, y)) {
-        pushQuad([xL, y0, z0], [xL, y1, z0], [xR, y1, z0], [xR, y0, z0], [0, 0, 1], r * 0.85, g * 0.85, b * 0.85);
+      const dBack = isOpaque(x - 1, y) ? depthMap[y * w + (x - 1)] : 0;
+      if (d > dBack) {
+        if (dBack === 0) {
+          pushQuad([xL, y0, z0], [xL, y1, z0], [xR, y1, z0], [xR, y0, z0], [0, 0, 1], r * 0.85, g * 0.85, b * 0.85);
+        } else {
+          pushQuad([dBack, y0, z0], [dBack, y1, z0], [xR, y1, z0], [xR, y0, z0], [0, 0, 1], r * 0.85, g * 0.85, b * 0.85);
+          pushQuad([xL, y0, z0], [xL, y1, z0], [-dBack, y1, z0], [-dBack, y0, z0], [0, 0, 1], r * 0.85, g * 0.85, b * 0.85);
+        }
       }
-      if (!isOpaque(x + 1, y)) {
-        pushQuad([xR, y0, z1], [xR, y1, z1], [xL, y1, z1], [xL, y0, z1], [0, 0, -1], r * 0.85, g * 0.85, b * 0.85);
+      const dFront = isOpaque(x + 1, y) ? depthMap[y * w + (x + 1)] : 0;
+      if (d > dFront) {
+        if (dFront === 0) {
+          pushQuad([xR, y0, z1], [xR, y1, z1], [xL, y1, z1], [xL, y0, z1], [0, 0, -1], r * 0.85, g * 0.85, b * 0.85);
+        } else {
+          pushQuad([xR, y0, z1], [xR, y1, z1], [dFront, y1, z1], [dFront, y0, z1], [0, 0, -1], r * 0.85, g * 0.85, b * 0.85);
+          pushQuad([-dFront, y0, z1], [-dFront, y1, z1], [xL, y1, z1], [xL, y0, z1], [0, 0, -1], r * 0.85, g * 0.85, b * 0.85);
+        }
       }
     }
   }
