@@ -2525,6 +2525,7 @@ export class Game {
     Object.assign(target, landing, { vx: 0, vy: 0, vz: 0, grounded: false });
     this.interpolator.clearPlayer(playerId);
     target.syncVisuals();
+    this.audio.playTeleport(target.isLocal);
     this.world.addWindBurst(from, 1.5, color);
     this.world.addWindBurst(landing, 1.5, color);
     if (target === this.localPlayer) this._syncCamera(true);
@@ -3404,7 +3405,7 @@ export class Game {
             local.z = sp.bz;
             local.vy = 1.5;
             this._secretPortalCooldown = 2.0;
-            this.audio.playWeaponSwitch();
+            this.audio.playTeleport(true);
             break;
           } else if (dB <= rad && Math.abs(local.y - (sp.by || 0)) < 1.1) {
             local.x = sp.ax;
@@ -3412,7 +3413,7 @@ export class Game {
             local.z = sp.az;
             local.vy = 1.5;
             this._secretPortalCooldown = 2.0;
-            this.audio.playWeaponSwitch();
+            this.audio.playTeleport(true);
             break;
           }
         }

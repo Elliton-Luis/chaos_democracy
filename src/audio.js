@@ -32,6 +32,7 @@ const SFX_FILES = {
   death: './audio/death.mp3',
   respawn: './audio/respawn.mp3',
   melee_skill: './audio/melee_skill.mp3',
+  teleport: './audio/teleport.wav',
 };
 
 export class AudioEngine {
@@ -773,6 +774,25 @@ export class AudioEngine {
     gain.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + 0.22);
+  }
+
+  playTeleport(isLocal = true) {
+    if (!this.sfxEnabled) return;
+    if (this._playSample('teleport', isLocal ? 0.48 : 0.24, 0.98 + Math.random() * 0.05)) return;
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(380, now);
+    osc.frequency.exponentialRampToValueAtTime(1480, now + 0.28);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime((isLocal ? 0.16 : 0.08) * this.masterVolume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.34);
   }
 
   playChainsaw(isSkill = false) {
