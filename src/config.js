@@ -205,6 +205,20 @@ export const COSMETICS = {
       beltColor: 0x334155,
       hazmatHood: true,
     },
+    t800: {
+      id: 't800',
+      name: 'Exterminador T-800',
+      desc: 'Jaqueta de couro preta e endoesqueleto',
+      previewColor: '#18181b',
+      torsoColor: 0x18181b,
+      shirtColor: 0x27272a,
+      sleeveColor: 0x18181b,
+      pantsColor: 0x09090b,
+      shoeColor: 0x09090b,
+      hairColor: 0x271c15,
+      beltColor: 0x71717a,
+      isT800: true,
+    },
   },
   headgears: {
     none: { id: 'none', name: 'Sem Acessório', desc: 'Cabelo padrão' },
@@ -219,6 +233,7 @@ export const COSMETICS = {
     stormtrooper_helmet: { id: 'stormtrooper_helmet', name: 'Capacete Stormtrooper', desc: 'Capacete branco imperial' },
     jason_mask: { id: 'jason_mask', name: 'Máscara do Jason', desc: 'Máscara de hóquei marcada' },
     heisenberg_hat: { id: 'heisenberg_hat', name: 'Chapéu Heisenberg', desc: 'Chapéu preto clássico' },
+    t800_head: { id: 't800_head', name: 'Crânio T-800', desc: 'Metade humano, metade endoesqueleto' },
   },
   vests: {
     none: { id: 'none', name: 'Sem Colete/Casaco', desc: 'Apenas a roupa base' },

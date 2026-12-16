@@ -1589,6 +1589,17 @@ export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b'
       ctx.fillRect(15, 9, 26, 6);
       ctx.fillStyle = '#1e293b';
       ctx.fillRect(27, 13, 2, 22);
+    } else if (itemId === 't800') {
+      ctx.fillStyle = '#27272a';
+      ctx.fillRect(20, 12, 16, 12);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(30, 14, 2, 19);
+      ctx.fillStyle = '#94a3b8';
+      ctx.beginPath();
+      ctx.arc(23, 24, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#71717a';
+      ctx.fillRect(17, 32, 22, 4);
     }
   } else if (category === 'headgear') {
     // Cabeça base + acessório
@@ -1686,6 +1697,18 @@ export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b'
       ctx.fillStyle = '#2b1d12';
       ctx.fillRect(22, 34, 12, 3);
       ctx.fillRect(24, 36, 8, 6);
+    } else if (itemId === 't800_head') {
+      // Metade direita cromada + olho vermelho cibernético
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(28, 17, 13, 26);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(30, 25, 7, 7);
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(33.5, 28.5, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(29, 35, 9, 4);
     }
   } else if (category === 'vest') {
     if (itemId === 'none') {

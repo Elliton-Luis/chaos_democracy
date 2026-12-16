@@ -1969,11 +1969,13 @@ export class UI {
             ? '#f8fafc'
             : headId === 'jason_mask'
               ? '#e7e5e4'
-              : headId === 'chicken_head' || outfit.isChicken
-                ? '#facc15'
-                : tone.hex;
+              : headId === 't800_head'
+                ? '#94a3b8'
+                : headId === 'chicken_head' || outfit.isChicken
+                  ? '#facc15'
+                  : tone.hex;
       const topHex =
-        headId === 'chicken_head' || headId === 'jason_mask'
+        headId === 'chicken_head' || headId === 'jason_mask' || headId === 't800_head'
           ? '#dc2626'
           : headId === 'police_hat'
             ? '#172554'

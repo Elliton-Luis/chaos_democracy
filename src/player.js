@@ -568,6 +568,27 @@ export class Player {
       zipStrip.position.set(0, 1.12, -0.162);
       this.meshGroup.add(hoodCollar, zipStrip);
     }
+    if (outfit.isT800) {
+      const chromeMat = flatMat(0x94a3b8);
+      const darkMetal = flatMat(0x334155);
+      const leatherLapel = flatMat(0x27272a);
+      const lapelL = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.24, 0.024), leatherLapel);
+      lapelL.position.set(-0.11, 1.24, -0.146);
+      lapelL.rotation.z = 0.22;
+      const lapelR = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.24, 0.024), leatherLapel);
+      lapelR.position.set(0.11, 1.24, -0.146);
+      lapelR.rotation.z = -0.22;
+      const zipLine = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.44, 0.018), chromeMat);
+      zipLine.position.set(0.03, 1.09, -0.161);
+      zipLine.rotation.z = -0.08;
+      // Dano de batalha expondo endoesqueleto metálico no peito
+      const endoCore = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.035, 12), chromeMat);
+      endoCore.rotation.x = Math.PI / 2;
+      endoCore.position.set(0.11, 1.13, -0.145);
+      const endoRib = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.024, 0.02), darkMetal);
+      endoRib.position.set(0.11, 1.05, -0.145);
+      this.meshGroup.add(lapelL, lapelR, zipLine, endoCore, endoRib);
+    }
 
     // ---- Coletes / Casacos Extras ----
     const vestId = app.vest || 'none';
@@ -838,6 +859,22 @@ export class Player {
       const band = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.03, 0.3), flatMat(0x292524));
       band.position.set(0, 0.175, 0);
       headGroup.add(brim, crown, band);
+    } else if (headId === 't800_head') {
+      const chromeMat = flatMat(0x94a3b8);
+      const darkSocket = flatMat(0x0f172a, false);
+      const redGlowMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+      const chromeHalf = new THREE.Mesh(new THREE.BoxGeometry(0.165, 0.342, 0.326), chromeMat);
+      chromeHalf.position.set(0.088, 0.004, -0.004);
+      const eyeSocket = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.03, 12), darkSocket);
+      eyeSocket.rotation.x = Math.PI / 2;
+      eyeSocket.position.set(0.075, 0.025, -0.162);
+      const redEye = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 8), redGlowMat);
+      redEye.position.set(0.075, 0.025, -0.172);
+      const metalTeeth = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 0.025), chromeMat);
+      metalTeeth.position.set(0.065, -0.095, -0.174);
+      const cheekPiston = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.11, 8), chromeMat);
+      cheekPiston.position.set(0.145, -0.05, -0.145);
+      headGroup.add(chromeHalf, eyeSocket, redEye, metalTeeth, cheekPiston);
     }
 
     // ---- Acessórios de Rosto: Barbas, Bigode, Tapa-Olho e Óculos Escuros ----
