@@ -14,7 +14,7 @@ const SFX_FILES = {
   reload: './audio/reload.mp3',
   switch: './audio/switch.mp3',
   explosion: './audio/explosion.mp3',
-  melee_hit: './audio/melee_hit.mp3',
+  melee_hit: './audio/melee_hit.wav',
   melee_swing: './audio/melee_swing.mp3',
   hitmarker: './audio/hitmarker.mp3',
   chainsaw: './audio/chainsaw.mp3',
@@ -278,7 +278,7 @@ export class AudioEngine {
 
   playMeleeHit(heavy = false) {
     if (!this.sfxEnabled) return;
-    if (this._playSample('melee_hit', heavy ? 0.65 : 0.48, heavy ? 0.85 : 1.05)) return;
+    if (this._playSample('melee_hit', heavy ? 0.5 : 0.36, heavy ? 0.85 : 1.0)) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
