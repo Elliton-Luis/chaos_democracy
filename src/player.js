@@ -6,8 +6,49 @@ import { COSMETICS, DEFAULT_APPEARANCE, MATCH, PLAYER, SKINS } from './config.js
 import { createExtrudedWeaponGeometry } from './textures.js';
 import { createReloadVisual, reloadPose, updateReloadVisual } from './reload_visual.js';
 
-function flatMat(color) {
-  return new THREE.MeshLambertMaterial({ color, flatShading: true });
+let cachedPlayerGrainTex = null;
+function getPlayerGrainTexture() {
+  if (cachedPlayerGrainTex || typeof document === 'undefined') return cachedPlayerGrainTex;
+  const s = 64;
+  const c = document.createElement('canvas');
+  c.width = s;
+  c.height = s;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#e8e8e8';
+  ctx.fillRect(0, 0, s, s);
+  let seed = 7331;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  // Trama de tecido / armadura granulenta retrô
+  for (let y = 0; y < s; y += 2) {
+    ctx.fillStyle = y % 4 === 0 ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)';
+    ctx.fillRect(0, y, s, 1);
+  }
+  const img = ctx.getImageData(0, 0, s, s);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const n = (rand() - 0.5) * 34;
+    d[i] = Math.max(0, Math.min(255, d[i] + n));
+    d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + n));
+    d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + n));
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  cachedPlayerGrainTex = tex;
+  return tex;
+}
+
+function flatMat(color, textured = true) {
+  const map = textured ? getPlayerGrainTexture() : null;
+  return new THREE.MeshLambertMaterial({ color, map, flatShading: true });
 }
 
 function createNameTagSprite(text) {
@@ -498,6 +539,24 @@ export class Player {
       tail.position.set(0, 0.9, 0.18);
       this.meshGroup.add(tail);
     }
+    if (outfit.armorPlates) {
+      const darkJoint = flatMat(0x0f172a);
+      const plateMat = flatMat(0xf8fafc);
+      const abJoint = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.27), darkJoint);
+      abJoint.position.set(0, 0.92, 0);
+      const chestPlate = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.28, 0.3), plateMat);
+      chestPlate.position.set(0, 1.24, -0.01);
+      const backPack = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.32, 0.1), plateMat);
+      backPack.position.set(0, 1.18, 0.16);
+      this.meshGroup.add(abJoint, chestPlate, backPack);
+    }
+    if (outfit.hazmatHood) {
+      const hoodCollar = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.1, 0.3), flatMat(0xeab308));
+      hoodCollar.position.set(0, 1.4, 0.02);
+      const zipStrip = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.54, 0.03), flatMat(0x1e293b));
+      zipStrip.position.set(0, 1.09, -0.14);
+      this.meshGroup.add(hoodCollar, zipStrip);
+    }
 
     // ---- Coletes / Casacos Extras ----
     const vestId = app.vest || 'none';
@@ -586,7 +645,7 @@ export class Player {
 
     // ---- Acessórios de Cabeça & Máscaras ----
     const headId = app.headgear || 'none';
-    const hideHair = headId === 'ski_mask' || headId === 'skull_mask' || headId === 'gas_mask' || headId === 'chicken_head' || headId === 'army_helmet';
+    const hideHair = headId === 'ski_mask' || headId === 'skull_mask' || headId === 'gas_mask' || headId === 'chicken_head' || headId === 'army_helmet' || headId === 'stormtrooper_helmet';
 
     if (!hideHair) {
       const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 0.32), hairMat);
@@ -674,11 +733,56 @@ export class Player {
       const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.05, 0.29), flatMat(0xdc2626));
       ribbon.position.set(0, 0.2, 0);
       headGroup.add(brim, cyl, ribbon);
+    } else if (headId === 'stormtrooper_helmet') {
+      const whiteArmor = flatMat(0xf8fafc);
+      const blackTrim = flatMat(0x0f172a, false);
+      const shell = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.35, 0.35), whiteArmor);
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.04, 0.04), blackTrim);
+      brow.position.set(0, 0.09, -0.17);
+      const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 0.03), blackTrim);
+      eyeL.position.set(-0.075, 0.03, -0.176);
+      const eyeR = eyeL.clone();
+      eyeR.position.x = 0.075;
+      const grille = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.04), blackTrim);
+      grille.position.set(0, -0.09, -0.178);
+      const cheekL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.14, 0.18), whiteArmor);
+      cheekL.position.set(-0.18, -0.06, -0.02);
+      const cheekR = cheekL.clone();
+      cheekR.position.x = 0.18;
+      headGroup.add(shell, brow, eyeL, eyeR, grille, cheekL, cheekR);
+    } else if (headId === 'jason_mask') {
+      const maskWhite = flatMat(0xe7e5e4);
+      const redMark = flatMat(0xdc2626);
+      const darkHole = flatMat(0x09090b, false);
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.33, 0.05), maskWhite);
+      plate.position.set(0, 0, -0.155);
+      const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.055, 0.025), darkHole);
+      eyeL.position.set(-0.065, 0.03, -0.175);
+      const eyeR = eyeL.clone();
+      eyeR.position.x = 0.065;
+      const topRed = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.025), redMark);
+      topRed.position.set(0, 0.11, -0.175);
+      const cheekRedL = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.03, 0.025), redMark);
+      cheekRedL.position.set(-0.08, -0.05, -0.175);
+      const cheekRedR = cheekRedL.clone();
+      cheekRedR.position.x = 0.08;
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 0.32), darkHole);
+      strap.position.set(0, 0.03, 0);
+      headGroup.add(plate, eyeL, eyeR, topRed, cheekRedL, cheekRedR, strap);
+    } else if (headId === 'heisenberg_hat') {
+      const hatMat = flatMat(0x111827);
+      const brim = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.035, 0.42), hatMat);
+      brim.position.set(0, 0.15, 0);
+      const crown = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.13, 0.29), hatMat);
+      crown.position.set(0, 0.22, 0);
+      const band = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.03, 0.3), flatMat(0x292524));
+      band.position.set(0, 0.175, 0);
+      headGroup.add(brim, crown, band);
     }
 
     // ---- Acessórios de Rosto: Barbas, Bigode, Tapa-Olho e Óculos Escuros ----
     const faceId = app.face || 'none';
-    const fullFaceCovered = headId === 'gas_mask' || headId === 'chicken_head';
+    const fullFaceCovered = headId === 'gas_mask' || headId === 'chicken_head' || headId === 'stormtrooper_helmet';
     if (!fullFaceCovered && faceId !== 'none') {
       const hasSunglasses = faceId === 'sunglasses' || faceId === 'beard_sunglasses';
       const hasAviator = faceId === 'aviator';
