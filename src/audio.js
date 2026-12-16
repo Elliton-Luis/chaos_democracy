@@ -278,6 +278,9 @@ export class AudioEngine {
 
   playMeleeHit(heavy = false) {
     if (!this.sfxEnabled) return;
+    const nowMs = performance.now();
+    if (nowMs - (this._lastMeleeHitAt || 0) < 800) return;
+    this._lastMeleeHitAt = nowMs;
     if (this._playSample('melee_hit', heavy ? 0.5 : 0.36, heavy ? 0.85 : 1.0)) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
@@ -666,6 +669,9 @@ export class AudioEngine {
 
   playHitmarker(isHead = false) {
     if (!this.sfxEnabled) return;
+    const nowMs = performance.now();
+    if (nowMs - (this._lastHitmarkerAt || 0) < 800) return;
+    this._lastHitmarkerAt = nowMs;
     if (this._playSample('hitmarker', isHead ? 0.55 : 0.38, isHead ? 1.35 : 1.0)) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
