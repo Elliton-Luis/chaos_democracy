@@ -2960,7 +2960,7 @@ export class Game {
     if (msg.victimId === this.localPlayer?.id) {
       this.ui.updateHealth(victim.health, PLAYER.MAX_HEALTH);
       this.ui.showDamageFlash();
-      this.audio.playDamage();
+      this._addScreenShake(0.05);
       // Regra Soco no Espaço: cada tiro arremessa a vítima longe!
       if (this._chaosEffects.hitKnockback > 0 && attacker && attacker.id !== victim.id) {
         const dx = victim.x - attacker.x;
