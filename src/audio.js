@@ -119,7 +119,7 @@ export class AudioEngine {
     src.playbackRate.value = playbackRate;
 
     const gain = ctx.createGain();
-    gain.gain.value = volume * this.masterVolume;
+    gain.gain.value = volume * 0.9 * this.masterVolume;
 
     src.connect(gain);
     gain.connect(ctx.destination);
