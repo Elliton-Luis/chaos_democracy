@@ -1569,8 +1569,12 @@ export function createCosmeticIconDataURL(category, itemId, colorHex = '#64748b'
       ctx.fillRect(18, 16, 7, 7);
       ctx.fillRect(30, 24, 8, 7);
     } else if (itemId === 'jason') {
-      ctx.fillStyle = '#1c1917';
-      ctx.fillRect(24, 12, 8, 22);
+      ctx.fillStyle = '#5c3a21';
+      ctx.fillRect(23, 12, 10, 22);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(32, 17, 7, 2);
+      ctx.fillRect(31, 21, 8, 2);
+      ctx.fillRect(17, 25, 6, 2);
       ctx.fillStyle = '#291c10';
       ctx.fillRect(16, 32, 24, 4);
     } else if (itemId === 'breaking_bad') {

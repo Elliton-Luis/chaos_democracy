@@ -170,7 +170,7 @@ export const COSMETICS = {
       desc: 'Jaqueta surrada de Crystal Lake',
       previewColor: '#2f3b2c',
       torsoColor: 0x2f3b2c,
-      shirtColor: 0x1c1917,
+      shirtColor: 0x5c3a21,
       sleeveColor: 0x283226,
       pantsColor: 0x1f2421,
       shoeColor: 0x111827,

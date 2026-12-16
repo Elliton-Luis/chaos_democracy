@@ -541,11 +541,45 @@ export class Player {
     }
     if (outfit.isJason) {
       const jacketMat = flatMat(outfit.torsoColor);
-      const jacketBody = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.53, 0.3), jacketMat);
-      jacketBody.position.set(0, 1.145, 0);
-      const shoulderBar = new THREE.Mesh(new THREE.BoxGeometry(0.57, 0.075, 0.312), jacketMat);
-      shoulderBar.position.set(0, 1.38, 0);
-      this.meshGroup.add(jacketBody, shoulderBar);
+      const wearMat = flatMat(0x3f4a3c);
+      const slashMat = flatMat(0x0f172a);
+      // Costas e laterais largas + abas frontais abertas deixando a camisa marrom visível
+      const jacketBack = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.53, 0.16), jacketMat);
+      jacketBack.position.set(0, 1.145, 0.072);
+      const jacketFrontL = new THREE.Mesh(new THREE.BoxGeometry(0.175, 0.53, 0.142), jacketMat);
+      jacketFrontL.position.set(-0.1725, 1.145, -0.079);
+      const jacketFrontR = new THREE.Mesh(new THREE.BoxGeometry(0.175, 0.53, 0.142), jacketMat);
+      jacketFrontR.position.set(0.1725, 1.145, -0.079);
+      // Ombros retos sem fechar a gola frontal
+      const shoulderL = new THREE.Mesh(new THREE.BoxGeometry(0.185, 0.075, 0.314), jacketMat);
+      shoulderL.position.set(-0.1925, 1.38, 0);
+      const shoulderR = new THREE.Mesh(new THREE.BoxGeometry(0.185, 0.075, 0.314), jacketMat);
+      shoulderR.position.set(0.1925, 1.38, 0);
+      const shoulderBack = new THREE.Mesh(new THREE.BoxGeometry(0.184, 0.075, 0.132), jacketMat);
+      shoulderBack.position.set(0, 1.382, 0.095);
+      // Marcas de luta, cortes diagonais e desgaste no casaco e camisa
+      const slash1 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.022, 0.022), slashMat);
+      slash1.position.set(0.165, 1.24, -0.155);
+      slash1.rotation.z = -0.35;
+      const slash2 = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.02, 0.022), slashMat);
+      slash2.position.set(0.17, 1.17, -0.155);
+      slash2.rotation.z = -0.32;
+      const slash3 = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.022, 0.022), slashMat);
+      slash3.position.set(-0.17, 1.03, -0.155);
+      slash3.rotation.z = 0.28;
+      const shirtSlash = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.02, 0.02), slashMat);
+      shirtSlash.position.set(-0.01, 1.15, -0.149);
+      shirtSlash.rotation.z = -0.4;
+      const wearPatchL = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.12, 0.02), wearMat);
+      wearPatchL.position.set(-0.175, 1.26, -0.152);
+      const wearPatchBack = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.03, 0.022), slashMat);
+      wearPatchBack.position.set(-0.06, 1.21, 0.156);
+      wearPatchBack.rotation.z = 0.38;
+      this.meshGroup.add(
+        jacketBack, jacketFrontL, jacketFrontR,
+        shoulderL, shoulderR, shoulderBack,
+        slash1, slash2, slash3, shirtSlash, wearPatchL, wearPatchBack
+      );
     }
     if (outfit.hazmatHood) {
       const hoodCollar = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.1, 0.3), flatMat(0xeab308));
