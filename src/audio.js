@@ -192,8 +192,12 @@ export class AudioEngine {
       return;
     }
     if (profile === 'silenced') {
-      if (this._playSample('silenced', vol * 0.34, jitter * 1.45)) return;
+      this._playSample('silenced', vol * 0.52, jitter * 1.65);
       this._playSilencedShot(isLocal);
+      return;
+    }
+    if (profile === 'ak47') {
+      this._playAk47(isLocal, vol, jitter);
       return;
     }
     if (profile === 'throwing_knives') {
@@ -484,18 +488,57 @@ export class AudioEngine {
     osc.stop(now + 0.29);
   }
 
-  _playSilencedShot(isLocal) {
+  _playAk47(isLocal, vol, jitter) {
+    this._playSample('ak47', vol * 1.15, jitter * 0.94);
+    this._playSample('rifle', vol * 0.52, jitter * 0.84);
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
-    const vol = (isLocal ? 0.26 : 0.1) * this.masterVolume;
+    const punchVol = (isLocal ? 0.34 : 0.14) * this.masterVolume;
+
+    // Impacto grave de 7.62mm + estalo metálico imponente
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(145, now);
+    osc.frequency.exponentialRampToValueAtTime(46, now + 0.11);
+    const oscGain = ctx.createGain();
+    oscGain.gain.setValueAtTime(punchVol, now);
+    oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    osc.connect(oscGain);
+    oscGain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.13);
 
     const noise = ctx.createBufferSource();
     noise.buffer = this.noiseBuffer;
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(1850, now);
-    filter.Q.setValueAtTime(1.6, now);
+    filter.frequency.setValueAtTime(1350, now);
+    filter.Q.setValueAtTime(0.9, now);
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(punchVol * 0.85, now);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    noise.connect(filter);
+    filter.connect(nGain);
+    nGain.connect(ctx.destination);
+    noise.start(now);
+    noise.stop(now + 0.1);
+  }
+
+  _playSilencedShot(isLocal) {
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const vol = (isLocal ? 0.36 : 0.14) * this.masterVolume;
+
+    // Sopro agudo característico de silenciador + clique metálico seco
+    const noise = ctx.createBufferSource();
+    noise.buffer = this.noiseBuffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(3200, now);
+    filter.frequency.exponentialRampToValueAtTime(2100, now + 0.055);
+    filter.Q.setValueAtTime(1.8, now);
 
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(vol, now);
@@ -506,6 +549,18 @@ export class AudioEngine {
     gain.connect(ctx.destination);
     noise.start(now);
     noise.stop(now + 0.075);
+
+    const ping = ctx.createOscillator();
+    ping.type = 'sine';
+    ping.frequency.setValueAtTime(2400, now);
+    ping.frequency.exponentialRampToValueAtTime(950, now + 0.032);
+    const pGain = ctx.createGain();
+    pGain.gain.setValueAtTime(vol * 0.45, now);
+    pGain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+    ping.connect(pGain);
+    pGain.connect(ctx.destination);
+    ping.start(now);
+    ping.stop(now + 0.04);
   }
 
   _playRocketLaunch(isLocal) {
