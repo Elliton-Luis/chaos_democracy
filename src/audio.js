@@ -7,7 +7,7 @@ const SFX_FILES = {
   shotgun: './audio/shotgun.mp3',
   shotgun_body: './audio/shotgun_body.mp3',
   rifle: './audio/rifle.mp3',
-  ak47: './audio/ak47.mp3',
+  ak47: './audio/ak47.wav',
   pistol: './audio/pistol.mp3',
   sniper: './audio/sniper.mp3',
   silenced: './audio/silenced.mp3',
