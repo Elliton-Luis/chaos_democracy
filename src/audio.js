@@ -20,7 +20,7 @@ const SFX_FILES = {
   chainsaw: './audio/chainsaw.mp3',
   bounce: './audio/bounce.mp3',
   flame: './audio/flame.mp3',
-  rocket_launch: './audio/rocket_launch.mp3',
+  rocket_launch: './audio/rocket_launch.wav',
   grenade_launcher: './audio/grenade_launcher.mp3',
   crossbow: './audio/crossbow.mp3',
   railgun: './audio/railgun.mp3',
