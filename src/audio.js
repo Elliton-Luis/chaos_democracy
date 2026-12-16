@@ -10,7 +10,7 @@ const SFX_FILES = {
   ak47: './audio/ak47.wav',
   pistol: './audio/pistol.mp3',
   sniper: './audio/sniper.mp3',
-  silenced: './audio/silenced.mp3',
+  silenced: './audio/silenced.wav',
   reload: './audio/reload.mp3',
   switch: './audio/switch.mp3',
   explosion: './audio/explosion.mp3',
@@ -191,7 +191,7 @@ export class AudioEngine {
       return;
     }
     if (profile === 'silenced') {
-      if (this._playSample('silenced', vol * 0.85, jitter)) return;
+      if (this._playSample('silenced', vol * 0.34, jitter * 1.45)) return;
       this._playSilencedShot(isLocal);
       return;
     }
