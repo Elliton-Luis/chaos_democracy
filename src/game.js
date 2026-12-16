@@ -75,6 +75,7 @@ export function computeWeaponDamage(weaponCfg, isHead, distance = 0, hitZone = n
   }
 
   if (zone === 'head' && weaponCfg.headshotDamage !== undefined) {
+    if (weaponCfg.noHeadshotFalloff) return weaponCfg.headshotDamage;
     if (weaponCfg.headshotFalloffStart && distance > weaponCfg.headshotFalloffStart) {
       return scale(weaponCfg.headshotFarDamage ?? Math.round(weaponCfg.headshotDamage * 0.5));
     }

@@ -535,6 +535,9 @@ test('dano cai conforme a distância, exceto na Carabina Relâmpago', () => {
   assert.equal(arcNear, arcMid);
   assert.equal(arcMid, arcFar);
   assert.equal(computeDistanceFalloff(WEAPONS.arc_carbine, 120), 1);
+
+  assert.equal(computeWeaponDamage(WEAPONS.railgun, true, 130), 100);
+  assert.ok(computeWeaponDamage(WEAPONS.railgun, false, 130) < WEAPONS.railgun.damage);
 });
 
 test('Serra Elétrica consome bateria ao cortar e exige troca de bateria ao descarregar', () => {
