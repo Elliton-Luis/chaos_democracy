@@ -551,10 +551,10 @@ export class Player {
       this.meshGroup.add(abJoint, chestPlate, backPack);
     }
     if (outfit.hazmatHood) {
-      const hoodCollar = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.1, 0.3), flatMat(0xeab308));
-      hoodCollar.position.set(0, 1.4, 0.02);
+      const hoodCollar = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.1, 0.3), flatMat(0xeab308));
+      hoodCollar.position.set(0, 1.45, 0.02);
       const zipStrip = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.54, 0.03), flatMat(0x1e293b));
-      zipStrip.position.set(0, 1.09, -0.14);
+      zipStrip.position.set(0, 1.09, -0.145);
       this.meshGroup.add(hoodCollar, zipStrip);
     }
 
@@ -594,8 +594,8 @@ export class Player {
       leftTail.position.set(-0.24, 0.68, 0.02);
       const rightTail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.48, 0.3), coatMat);
       rightTail.position.set(0.24, 0.68, 0.02);
-      const highCollar = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.28), coatMat);
-      highCollar.position.set(0, 1.42, 0.03);
+      const highCollar = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.14, 0.28), coatMat);
+      highCollar.position.set(0, 1.47, 0.03);
       this.meshGroup.add(backTail, leftTail, rightTail, highCollar);
     }
 
@@ -646,13 +646,17 @@ export class Player {
     // ---- Acessórios de Cabeça & Máscaras ----
     const headId = app.headgear || 'none';
     const hideHair = headId === 'ski_mask' || headId === 'skull_mask' || headId === 'gas_mask' || headId === 'chicken_head' || headId === 'army_helmet' || headId === 'stormtrooper_helmet';
+    const hideTopHair = hideHair || headId === 'cap' || headId === 'police_hat' || headId === 'top_hat' || headId === 'heisenberg_hat';
 
-    if (!hideHair) {
+    if (!hideTopHair) {
       const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 0.32), hairMat);
-      hairTop.position.set(0, 0.15, 0.01);
-      const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.22, 0.08), hairMat);
-      hairBack.position.set(0, 0.03, 0.13);
-      headGroup.add(hairTop, hairBack);
+      hairTop.position.set(0, 0.15, 0.005);
+      headGroup.add(hairTop);
+    }
+    if (!hideHair) {
+      const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.316, 0.18, 0.06), hairMat);
+      hairBack.position.set(0, 0.01, 0.14);
+      headGroup.add(hairBack);
     }
 
     if (headId === 'cap') {
@@ -766,7 +770,7 @@ export class Player {
       cheekRedL.position.set(-0.08, -0.05, -0.175);
       const cheekRedR = cheekRedL.clone();
       cheekRedR.position.x = 0.08;
-      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 0.32), darkHole);
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.326, 0.04, 0.326), darkHole);
       strap.position.set(0, 0.03, 0);
       headGroup.add(plate, eyeL, eyeR, topRed, cheekRedL, cheekRedR, strap);
     } else if (headId === 'heisenberg_hat') {
@@ -811,7 +815,7 @@ export class Player {
         const patchMat = flatMat(0x09090b);
         const patch = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.075, 0.03), patchMat);
         patch.position.set(-0.07, 0.025, -0.165);
-        const strap = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.025, 0.32), patchMat);
+        const strap = new THREE.Mesh(new THREE.BoxGeometry(0.328, 0.025, 0.328), patchMat);
         strap.position.set(0, 0.055, 0);
         strap.rotation.z = -0.22;
         headGroup.add(patch, strap);
