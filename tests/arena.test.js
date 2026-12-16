@@ -539,6 +539,17 @@ test('dano cai conforme a distância, exceto na Carabina Relâmpago', () => {
   assert.equal(computeWeaponDamage(WEAPONS.railgun, true, 130), 100);
   assert.ok(computeWeaponDamage(WEAPONS.railgun, false, 130) < WEAPONS.railgun.damage);
   assert.equal(WEAPONS.mark_pistol.mark.duration, 8);
+
+  const game = Object.create(Game.prototype);
+  game.players = new Map([['p1', { id: 'p1', alive: true, x: 0, y: 0, z: 0, yaw: 0, crouching: false }]]);
+  const [imp] = game._computeWindImpulses(
+    { dx: 0, dy: -0.95, dz: -0.31, splashRadius: 6 },
+    { x: 0, y: 0, z: 0 },
+    null,
+    WEAPONS.wind_launcher.windImpulse
+  );
+  assert.ok(imp.y > 0);
+  assert.ok(Math.hypot(imp.x, imp.z) >= imp.y - 0.01);
 });
 
 test('Serra Elétrica consome bateria ao cortar e exige troca de bateria ao descarregar', () => {

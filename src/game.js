@@ -2323,11 +2323,22 @@ export class Game {
       const push = strength * (direct ? 1 : 1 - (dist / rocket.splashRadius) * 0.8);
       const y = useFlightDir ? rocket.dy : dy / dist;
       const lift = Math.abs(y) < 0.2 ? 0.2 : y;
+      const upY = Math.min(18, lift * push);
+      let hx = useFlightDir ? rocket.dx : dx;
+      let hz = useFlightDir ? rocket.dz : dz;
+      let hLen = Math.hypot(hx, hz);
+      if (hLen < 0.05) {
+        hx = -rocket.dx || Math.sin(player.yaw || 0);
+        hz = -rocket.dz || Math.cos(player.yaw || 0);
+        hLen = Math.hypot(hx, hz) || 1;
+      }
+      const rawHoriz = Math.hypot((useFlightDir ? rocket.dx : dx / dist) * push, (useFlightDir ? rocket.dz : dz / dist) * push);
+      const horizMag = Math.max(Math.abs(upY), rawHoriz);
       impulses.push({
         playerId: player.id,
-        x: (useFlightDir ? rocket.dx : dx / dist) * push,
-        y: Math.min(18, lift * push),
-        z: (useFlightDir ? rocket.dz : dz / dist) * push,
+        x: (hx / hLen) * horizMag,
+        y: upY,
+        z: (hz / hLen) * horizMag,
       });
     }
     return impulses;
