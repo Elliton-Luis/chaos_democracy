@@ -120,7 +120,11 @@ export class UI {
       menuSelectedWeaponDesc: document.getElementById('menu-selected-weapon-desc'),
       btnOpenWeaponSelect: document.getElementById('btn-open-weapon-select'),
       weaponSelectOverlay: document.getElementById('weapon-select-overlay'),
+      weaponSelectTabs: document.getElementById('weapon-select-tabs'),
       weaponSelectGrid: document.getElementById('weapon-select-grid'),
+      menuPickPrimary: document.getElementById('menu-pick-primary'),
+      menuPickSecondary: document.getElementById('menu-pick-secondary'),
+      menuPickMelee: document.getElementById('menu-pick-melee'),
       btnCancelWeaponSelect: document.getElementById('btn-cancel-weapon-select'),
       btnCloseWeaponSelect: document.getElementById('btn-close-weapon-select'),
       menuSelectedOutfitImg: document.getElementById('menu-selected-outfit-img'),
@@ -216,7 +220,14 @@ export class UI {
       skinTone: COSMETICS.skinTones[saved.appearance?.skinTone] ? saved.appearance.skinTone : DEFAULT_APPEARANCE.skinTone,
     };
     this.selectedMap = (saved.mapId === 'random' || MAPS[saved.mapId]) ? saved.mapId : 'arena_01';
-    this.selectedWeapon = WEAPONS[saved.weaponId] ? saved.weaponId : 'ak47';
+    this.selectedWeapon = WEAPON_CATEGORIES.primary.includes(saved.weaponId) ? saved.weaponId : 'ak47';
+    this.selectedLoadout = {
+      primary: WEAPON_CATEGORIES.primary.includes(saved.loadout?.primary) ? saved.loadout.primary : this.selectedWeapon,
+      secondary: WEAPON_CATEGORIES.secondary.includes(saved.loadout?.secondary) ? saved.loadout.secondary : 'pistol9mm',
+      melee: WEAPON_CATEGORIES.melee.includes(saved.loadout?.melee) ? saved.loadout.melee : 'knife',
+    };
+    this.selectedWeapon = this.selectedLoadout.primary;
+    this._weaponSelectCat = 'primary';
     this.matchDurationMin = this._clampMinutes(saved.matchDurationMin ?? 5);
     this.el.chaosIntervalInput.value = String(normalizeChaosIntervalSeconds(saved.chaosIntervalSeconds));
     if (this.el.matchDurationInput) this.el.matchDurationInput.value = String(this.matchDurationMin);
@@ -228,7 +239,7 @@ export class UI {
     this._custTab = 'outfit';
     this._rulesCatalogFilter = 'ALL';
     this._hubCategory = 'primary';
-    this._hubLoadout = { primary: this.selectedWeapon, secondary: 'pistol9mm', melee: 'knife' };
+    this._hubLoadout = { ...this.selectedLoadout };
     this._onSelectLoadoutWeapon = null;
 
     // Cache de sprites 2.5D (idle e firing) por arma
@@ -320,7 +331,8 @@ export class UI {
         skinId: this.selectedSkin,
         appearance: this.selectedAppearance,
         mapId: this.selectedMap,
-        weaponId: this.selectedWeapon,
+        weaponId: this.selectedLoadout.primary,
+        loadout: { ...this.selectedLoadout },
         matchDurationMin: this.matchDurationMin,
         chaosIntervalSeconds: this.getChaosIntervalSeconds(),
       };
@@ -331,21 +343,32 @@ export class UI {
   }
 
   _updateMenuSelectedWeaponLabel() {
-    const w = WEAPONS[this.selectedWeapon] || WEAPONS.ak47;
-    if (this.el.menuSelectedWeaponName) this.el.menuSelectedWeaponName.textContent = w.name;
-    if (this.el.menuSelectedWeaponDesc) this.el.menuSelectedWeaponDesc.textContent = w.summary || '';
-    if (this.el.menuSelectedWeaponImg) this.el.menuSelectedWeaponImg.src = createWeaponIconDataURL(w.id);
+    const p = WEAPONS[this.selectedLoadout.primary] || WEAPONS.ak47;
+    const s = WEAPONS[this.selectedLoadout.secondary] || WEAPONS.pistol9mm;
+    const m = WEAPONS[this.selectedLoadout.melee] || WEAPONS.knife;
+    if (this.el.menuSelectedWeaponName) this.el.menuSelectedWeaponName.textContent = p.name;
+    if (this.el.menuSelectedWeaponDesc) this.el.menuSelectedWeaponDesc.textContent = `${s.shortName || s.name} · ${m.shortName || m.name}`;
+    if (this.el.menuSelectedWeaponImg) this.el.menuSelectedWeaponImg.src = createWeaponIconDataURL(p.id);
+    if (this.el.menuPickPrimary) this.el.menuPickPrimary.textContent = p.name;
+    if (this.el.menuPickSecondary) this.el.menuPickSecondary.textContent = s.name;
+    if (this.el.menuPickMelee) this.el.menuPickMelee.textContent = m.name;
   }
 
   _renderWeaponSelectGrid() {
     if (!this.el.weaponSelectGrid) return;
+    const cat = this._weaponSelectCat || 'primary';
+    this.el.weaponSelectTabs?.querySelectorAll('[data-start-cat]').forEach((tab) => {
+      tab.classList.toggle('active', tab.dataset.startCat === cat);
+    });
+    this._updateMenuSelectedWeaponLabel();
     this.el.weaponSelectGrid.innerHTML = '';
-    for (const id of WEAPON_CATEGORIES.primary) {
+    const currentId = this.selectedLoadout[cat];
+    for (const id of (WEAPON_CATEGORIES[cat] || [])) {
       const w = WEAPONS[id];
       if (!w) continue;
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `hub-card${this.selectedWeapon === id ? ' selected' : ''}`;
+      btn.className = `hub-card${currentId === id ? ' selected' : ''}`;
       btn.dataset.startWeapon = id;
 
       const img = document.createElement('img');
@@ -618,15 +641,23 @@ export class UI {
       if (this._onPreviewSetAngle) this._onPreviewSetAngle(null, true);
     });
 
-    // Menu dedicado de Escolha de Arma Inicial
+    // Menu dedicado de Escolha das 3 Armas Iniciais (Loadout)
     this.el.btnOpenWeaponSelect?.addEventListener('click', () => {
-      this._weaponBackup = this.selectedWeapon;
+      this._weaponBackup = { ...this.selectedLoadout };
+      this._weaponSelectCat = 'primary';
       this._renderWeaponSelectGrid();
       this.el.weaponSelectOverlay?.classList.remove('hidden');
     });
+    this.el.weaponSelectTabs?.addEventListener('click', (e) => {
+      const tab = e.target.closest('[data-start-cat]');
+      if (!tab) return;
+      this._weaponSelectCat = tab.dataset.startCat;
+      this._renderWeaponSelectGrid();
+    });
     this.el.btnCancelWeaponSelect?.addEventListener('click', () => {
       if (this._weaponBackup) {
-        this.selectedWeapon = this._weaponBackup;
+        this.selectedLoadout = { ...this._weaponBackup };
+        this.selectedWeapon = this.selectedLoadout.primary;
         this._saveProfile();
         this._updateMenuSelectedWeaponLabel();
       }
@@ -641,7 +672,9 @@ export class UI {
     this.el.weaponSelectGrid?.addEventListener('click', (e) => {
       const card = e.target.closest('[data-start-weapon]');
       if (!card) return;
-      this.selectedWeapon = card.dataset.startWeapon;
+      const cat = this._weaponSelectCat || 'primary';
+      this.selectedLoadout[cat] = card.dataset.startWeapon;
+      this.selectedWeapon = this.selectedLoadout.primary;
       this._saveProfile();
       this._updateMenuSelectedWeaponLabel();
       this._renderWeaponSelectGrid();

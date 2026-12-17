@@ -597,6 +597,48 @@ test('dozes têm dano aumentado, foice/pistolas têm cooldown maior e novas pist
   }
 });
 
+test('lançador de recursão, balanceamento primárias/secundárias, reset ao morrer e cooldown de 2s ao errar', () => {
+  const rec = WEAPONS.recursion_launcher;
+  assert.ok(rec && rec.isGrenadeLauncher && rec.grenadeType === 'recursion');
+  assert.ok(WEAPON_CATEGORIES.primary.includes('recursion_launcher'));
+  assert.ok(RELOAD_PROFILES.recursion_launcher);
+  assert.ok(WEAPONS.pistol9mm.damage >= 25 && WEAPONS.revolver.damage >= 52 && WEAPONS.deagle.damage >= 48 && WEAPONS.shorty.damage >= 20);
+  assert.ok(WEAPONS.ak47.rpm <= 390 && WEAPONS.smg.rpm <= 460 && WEAPONS.m4a1.rpm <= 520 && WEAPONS.sniper.rpm <= 38);
+
+  // Reset de utilitárias e troca de arma ao morrer
+  const victim = {
+    id: 'v', name: 'V', x: 0, y: 0, z: 0, yaw: 0, alive: true, health: 100,
+    weaponSwitchReadyAt: 99_000, abilityReadyAt: new Map([['spring_staff', 99_000]]),
+    oddSkillReady: new Map([['plunger', 99_000]]), setAlive(a) { this.alive = a; },
+  };
+  const game = Object.assign(Object.create(Game.prototype), {
+    localPlayer: victim, players: new Map([[victim.id, victim]]),
+    _chaosEffects: { invisible: true }, _grenadeCooldowns: { frag: 25, flash: 40, recursion: 50, molotov: 20 },
+    _lastUtilityThrowAt: new Map([['frag', 1000]]), _skillCooldowns: new Map([['plunger', 8]]),
+    _setScoped() {}, input: { resetCrouch() {} }, _updateWeaponSwitchHud() {}, _refreshScoreboard() {},
+    ui: { addKillFeed() {}, updateGrenadeCooldowns() {}, updateHealth() {}, setSpawnProtection() {}, setDeathState() {} },
+    audio: { playDeath() {} },
+  });
+  game._applyDeathEvent({ victimId: 'v', attackerId: 'a', respawnTime: 3, cause: 'void' });
+  assert.equal(victim.weaponSwitchReadyAt, 0);
+  assert.deepEqual(game._grenadeCooldowns, { frag: 0, flash: 0, recursion: 0, molotov: 0 });
+  assert.equal(game._skillCooldowns.size, 0);
+
+  // Desentupidor errando (sem superfície no alcance) cai para cooldown de 2s
+  const grappleGame = Object.assign(Object.create(Game.prototype), {
+    isHost: false, localPlayer: {
+      id: 'p', isLocal: true, alive: true, x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0,
+      oddStatus: {}, triggerMeleeSwing() {}, getEyePosition: () => new THREE.Vector3(0, 1.6, 0),
+    },
+    players: new Map(), weapon: new Weapon(WEAPONS.plunger), _skillCooldowns: new Map(), _gameTimeMs: 1000,
+    camera: new THREE.PerspectiveCamera(), _syncCamera() {}, _spawnMeleeSkillVfx() {},
+    world: { getSolidMeshes: () => [], getColliders: () => [], rockets: new Map(), grenades: new Map() },
+    audio: { playMeleeSkill() {}, playEmptyClick() {} }, net: { broadcastEvent() {} },
+  });
+  grappleGame._performMeleeSkill();
+  assert.equal(grappleGame._skillCooldowns.get('plunger'), 2.0);
+});
+
 test('túneis subterrâneos dos mapas permitem descer abaixo de y=0 sem cair no vazio', () => {
   assert.ok(MAPS.pyramid_ruins && MAPS.pyramid_oasis && MAPS.canyon_fortress);
   const map = MAPS.pyramid_ruins;

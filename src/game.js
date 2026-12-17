@@ -834,8 +834,13 @@ export class Game {
     this.ui.setFlashBlind(0);
     this.ui.updateGrenadeCooldowns(this._grenadeCooldowns);
 
-    // Padrão: AK-47 (Grande), Pistola 9mm (Pequena) e Faca (Arma Branca)
-    this.loadout = { ...MATCH.DEFAULT_LOADOUT };
+    // Usa o loadout de 3 armas escolhido no menu (Principal, Secundária e Corpo a Corpo)
+    const menuLoadout = this.ui?.selectedLoadout;
+    this.loadout = {
+      primary: WEAPON_CATEGORIES.primary.includes(menuLoadout?.primary) ? menuLoadout.primary : MATCH.DEFAULT_LOADOUT.primary,
+      secondary: WEAPON_CATEGORIES.secondary.includes(menuLoadout?.secondary) ? menuLoadout.secondary : MATCH.DEFAULT_LOADOUT.secondary,
+      melee: WEAPON_CATEGORIES.melee.includes(menuLoadout?.melee) ? menuLoadout.melee : MATCH.DEFAULT_LOADOUT.melee,
+    };
     if (weaponId && WEAPON_CATEGORIES.primary.includes(weaponId)) {
       this.loadout.primary = weaponId;
     }
@@ -3046,6 +3051,9 @@ export class Game {
 
     victim.health = 0;
     victim.spawnProtectionTimer = 0;
+    victim.weaponSwitchReadyAt = 0;
+    victim.abilityReadyAt?.clear?.();
+    victim.oddSkillReady?.clear?.();
     victim.setAlive(false);
     victim.respawnTimer = msg.respawnTime ?? PLAYER.RESPAWN_TIME;
 
@@ -3102,6 +3110,12 @@ export class Game {
       this._setScoped(false);
       this.input.resetCrouch();
       this._deathCamRise = 0;
+      this._pendingBurst = null;
+      this._grenadeCooldowns = { frag: 0, flash: 0, recursion: 0, molotov: 0 };
+      this._lastUtilityThrowAt.clear();
+      this._skillCooldowns.clear();
+      this.ui.updateGrenadeCooldowns(this._grenadeCooldowns, Boolean(this._chaosEffects.infiniteAmmo));
+      this._updateWeaponSwitchHud();
       this.ui.updateHealth(0, PLAYER.MAX_HEALTH);
       this.ui.setSpawnProtection(false);
       this.ui.setDeathState(
@@ -4140,10 +4154,13 @@ export class Game {
     _shotDir.set(0, 0, -1).applyQuaternion(this.camera.quaternion).normalize();
 
     // Movimento de Dash / Investida da Skill (Faca, Katana, Lança)
+    let grappleAnchored = false;
+    let springSelfLaunched = false;
     if (isSkill && skill.type === 'foam') local.oddStatus.foam = this._gameTimeMs + 3500;
     if (isSkill && skill.type === 'grapple') {
       const [anchor] = new THREE.Raycaster(origin, _shotDir, 1.8, skill.range).intersectObjects(this.world.getSolidMeshes(), false);
       if (anchor) {
+        grappleAnchored = true;
         const pullSpeed = skill.pullSpeed ?? 27;
         local.grapple = {
           x: anchor.point.x,
@@ -4247,11 +4264,39 @@ export class Game {
         this.world.addImpactSparks(wallImpact.point, wallImpact.normal, 0xfde047, markType === 'dent' ? 8 : 4);
         this.audio.playMeleeHit(isHeavy || isSkill);
         if (isSkill && skill.type === 'spring_launch' && (wNorm.y > 0.45 || _shotDir.y < -0.35)) {
+          springSelfLaunched = true;
           local.vy = Math.max(local.vy, skill.selfLift ?? 13.5);
           local.vx += -Math.sin(local.yaw) * 6.5;
           local.vz += -Math.cos(local.yaw) * 6.5;
           local.grounded = false;
         }
+      }
+    }
+
+    // Se a habilidade de efeito/alvo não acertou nada (ex.: desentupidor sem puxar), cooldown cai para 2s!
+    if (isSkill && skill && skill.cooldown > 2) {
+      let connected = true;
+      if (skill.type === 'grapple') {
+        connected = grappleAnchored;
+      } else if (skill.type === 'spring_launch') {
+        connected = hits.length > 0 || springSelfLaunched;
+      } else if (skill.type === 'sonic') {
+        connected = false;
+        for (const projectiles of [this.world.rockets, this.world.grenades]) {
+          for (const p of projectiles.values()) {
+            if (Math.hypot(p.x - local.x, p.y - local.y - 0.95, p.z - local.z) <= skill.radius &&
+                hasLineOfSight(local.x, local.y + 0.95, local.z, p.x, p.y, p.z, this.world.getColliders())) {
+              connected = true;
+              break;
+            }
+          }
+          if (connected) break;
+        }
+      } else if (['reap_spin', 'execute_cleave', 'ground_slam'].includes(skill.type)) {
+        connected = hits.length > 0;
+      }
+      if (!connected) {
+        this._skillCooldowns.set(cfg.id, 2.0);
       }
     }
 
@@ -4404,6 +4449,8 @@ export class Game {
           vz: (dz / hDist) * push,
           to: this._weaponEffectCenter(target),
         });
+      } else if (!target) {
+        attacker.abilityReadyAt.set(cfg.id, this._gameTimeMs + Math.min(skill.cooldown, 2) * 1000);
       }
       return;
     }
@@ -4425,6 +4472,10 @@ export class Game {
           }
         }
         if (removed.length) this._emitOddWeaponEffect({ kind: 'sonic', removed, weaponId: cfg.id });
+        else attacker.oddSkillReady.set(cfg.id, this._gameTimeMs + Math.min(skill.cooldown, 2) * 1000);
+      }
+      if (skill.type === 'reap_spin' && hits.length === 0) {
+        attacker.oddSkillReady.set(cfg.id, this._gameTimeMs + Math.min(skill.cooldown, 2) * 1000);
       }
       if (!skill.damage && !skill.hitEffect) return;
     }

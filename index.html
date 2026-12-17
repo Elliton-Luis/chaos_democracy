@@ -48,12 +48,12 @@
           </div>
 
           <div class="field">
-            <label>Arma Inicial</label>
+            <label>Armas Iniciais (3 Slots)</label>
             <div class="map-picker-row">
               <img id="menu-selected-weapon-img" class="menu-picker-thumb menu-picker-thumb-wep" alt="" />
               <div class="map-picker-current">
                 <strong id="menu-selected-weapon-name">AK-47</strong>
-                <small id="menu-selected-weapon-desc">500 RPM · 22 dano · 30</small>
+                <small id="menu-selected-weapon-desc">Pistola 9mm · Faca</small>
               </div>
               <button type="button" id="btn-open-weapon-select" class="btn btn-secondary btn-map-open">Escolher</button>
             </div>
@@ -118,14 +118,24 @@
     </div>
   </div>
 
-  <!-- Menu dedicado de Escolha de Arma Inicial -->
+  <!-- Menu dedicado de Escolha das 3 Armas Iniciais -->
   <div id="weapon-select-overlay" class="overlay hidden">
     <div class="panel panel-arsenal">
       <div class="hub-header">
         <div>
-          <h2>ESCOLHER ARMA INICIAL</h2>
-          <p class="subtitle">Escolha sua arma grande padrão para entrar na partida (também pode trocar no [M])</p>
+          <h2>ESCOLHER LOADOUT INICIAL (3 ARMAS)</h2>
+          <p class="subtitle">Escolha sua arma Principal, Secundária e Corpo a Corpo antes de entrar na partida</p>
         </div>
+      </div>
+      <div class="hub-loadout-bar">
+        <div class="hub-pick"><span>[1] PRINCIPAL</span><strong id="menu-pick-primary">AK-47</strong></div>
+        <div class="hub-pick"><span>[2] SECUNDÁRIA</span><strong id="menu-pick-secondary">Pistola 9mm</strong></div>
+        <div class="hub-pick"><span>[3] CORPO A CORPO</span><strong id="menu-pick-melee">Faca</strong></div>
+      </div>
+      <div class="hub-tabs" id="weapon-select-tabs">
+        <button type="button" class="hub-tab active" data-start-cat="primary">Principal</button>
+        <button type="button" class="hub-tab" data-start-cat="secondary">Secundária</button>
+        <button type="button" class="hub-tab" data-start-cat="melee">Corpo a Corpo</button>
       </div>
       <div id="weapon-select-grid" class="hub-grid"></div>
       <div class="modal-footer-row">

@@ -1,5 +1,17 @@
 // Silhuetas 64×36: a frente do item aponta para a direita. A mesma arte vira ícone e malha 3D.
 export const ODD_WEAPON_ART = {
+  recursion_launcher: (p) => {
+    // Coronha + cabo
+    p(4, 15, 14, 7, '#1e293b'); p(6, 15, 10, 2, '#475569');
+    p(15, 22, 7, 10, '#0f172a');
+    // Tambor roxo luminoso de granadas de recursão
+    p(20, 10, 18, 16, '#581c87'); p(22, 11, 14, 14, '#7e22ce');
+    p(24, 13, 4, 10, '#c084fc'); p(30, 13, 4, 10, '#facc15');
+    // Cano largo com anéis de energia
+    p(38, 12, 20, 11, '#334155'); p(40, 13, 16, 3, '#64748b');
+    p(44, 11, 3, 13, '#a855f7'); p(52, 11, 3, 13, '#a855f7');
+    p(57, 11, 4, 13, '#1e293b');
+  },
   burst_pistol: (p) => {
     p(12, 14, 38, 7, '#1e293b'); p(14, 14, 34, 2, '#64748b');
     p(15, 21, 9, 11, '#0f172a'); p(17, 23, 5, 7, '#334155');
