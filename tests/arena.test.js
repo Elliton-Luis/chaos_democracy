@@ -570,6 +570,33 @@ test('Serra Elétrica consome bateria ao cortar e exige troca de bateria ao desc
   assert.equal(saw.ammo, full);
 });
 
+test('dozes têm dano aumentado, foice/pistolas têm cooldown maior e novas pistolas dão dano com comportamentos distintos', () => {
+  assert.ok(WEAPONS.shotgun.damage >= 18 && WEAPONS.shorty.damage >= 17);
+  assert.ok(60 / WEAPONS.scythe.rpm >= 1.1);
+  assert.ok(WEAPONS.pistol9mm.rpm <= 260 && WEAPONS.revolver.rpm <= 120 && WEAPONS.deagle.rpm <= 105);
+  assert.equal(WEAPONS.burst_pistol.burstCount, 3);
+  assert.equal(WEAPONS.flare_pistol.utilityImpact, 'flare');
+  assert.ok(WEAPONS.plasma_pistol.penetration && WEAPONS.plasma_pistol.chain);
+  assert.ok(WEAPONS.mortar_pistol.explosive && WEAPONS.mortar_pistol.projectileBounces === 1);
+  for (const id of ['burst_pistol', 'flare_pistol', 'plasma_pistol', 'mortar_pistol']) {
+    const cfg = WEAPONS[id];
+    assert.ok(cfg && cfg.damage > 0 && WEAPON_CATEGORIES.secondary.includes(id), id);
+    assert.ok(RELOAD_PROFILES[id], id);
+    const shape = [];
+    ODD_WEAPON_ART[id]((...rect) => shape.push(rect));
+    assert.ok(shape.length > 0, id);
+  }
+  for (const id of ['machete', 'baseball_bat', 'crowbar', 'brass_knuckles']) {
+    const cfg = WEAPONS[id];
+    assert.ok(cfg && cfg.melee && cfg.damage >= 40, id);
+    assert.ok(WEAPON_CATEGORIES.melee.includes(id), id);
+    assert.ok(WEAPON_LIST.includes(cfg), id);
+    const shape = [];
+    ODD_WEAPON_ART[id]((...rect) => shape.push(rect));
+    assert.ok(shape.length > 0, id);
+  }
+});
+
 test('túneis subterrâneos dos mapas permitem descer abaixo de y=0 sem cair no vazio', () => {
   assert.ok(MAPS.pyramid_ruins && MAPS.pyramid_oasis && MAPS.canyon_fortress);
   const map = MAPS.pyramid_ruins;

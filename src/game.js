@@ -168,6 +168,7 @@ export class Game {
     this._lastUtilityThrowAt = new Map();
     this._firePatches = new Map();
     this._pendingExplosions = [];
+    this._pendingBurst = null;
     this._flashBlind = 0;
     this._secretPortalCooldown = 0;
     this._mapVoteOpen = false;
@@ -2087,7 +2088,10 @@ export class Game {
     if (!this._allowsChaosWeapon(weaponCfg.id)) return false;
     const now = this._gameTimeMs;
     const last = this._hostLastShotTime.get(shooterId) ?? -Infinity;
-    const minIntervalMs = (60 / weaponCfg.rpm) * 750;
+    const baseInterval = (60 / weaponCfg.rpm) * 750;
+    const minIntervalMs = weaponCfg.burstCount > 1
+      ? Math.min(baseInterval, (weaponCfg.burstDelay || 0.065) * 650)
+      : baseInterval;
     if (now - last < minIntervalMs) return false;
     if (this._chaosEffects.infiniteAmmo) {
       this._hostLastShotTime.set(shooterId, now);
@@ -2268,7 +2272,7 @@ export class Game {
     if (rocket.damage <= 0 || weaponCfg?.windImpulse) return;
 
     const attackerId = detonatedById || rocket.shooterId;
-    if (weaponCfg?.utilityImpact === 'pellet') {
+    if (weaponCfg?.utilityImpact === 'pellet' || weaponCfg?.utilityImpact === 'flare') {
       const victim = this.players.get(directHitPlayerId);
       if (victim) {
         const isHead = Boolean(weaponCfg.isThrowingKnife && point.y >= victim.y + (victim.crouching ? 0.95 : 1.45));
@@ -2453,6 +2457,18 @@ export class Game {
       : 0;
     if (weaponCfg.utilityImpact === 'pellet') {
       this.world.addImpactSparks(msg.point, null, weaponCfg.tracerColor, 6);
+      return;
+    }
+    if (weaponCfg.utilityImpact === 'flare') {
+      this.world.addImpactSparks(msg.point, null, weaponCfg.tracerColor, 10);
+      this.world.addExplosion(msg.point, 1.8, weaponCfg.tracerColor);
+      this._addFirePatch({
+        id: `flare-${msg.id}`,
+        point: msg.point,
+        duration: weaponCfg.fireDuration || 3.5,
+        shooterId: msg.shooterId,
+      });
+      this.audio.playWindBurst(dist < 22, true);
       return;
     }
     if (weaponCfg.utilityImpact === 'smoke') {
@@ -3447,12 +3463,48 @@ export class Game {
           local.knifeThrowRelease = this._gameTimeMs + 140;
         } else {
           this._performLocalShot();
+          if (this.weapon.config.burstCount > 1) {
+            const delay = this.weapon.config.burstDelay || 0.065;
+            this._pendingBurst = {
+              remaining: this.weapon.config.burstCount - 1,
+              timer: delay,
+              delay,
+              weaponId: this.weapon.config.id,
+            };
+          }
         }
         if (fireResult.autoReload) {
           this.audio.playReload();
         }
       } else if (fireResult.empty && (fireResult.startedReload || this.weapon.remainingAmmo === 0)) {
         this.audio.playEmptyClick();
+      }
+      if (this._pendingBurst) {
+        if (this.weapon.config.id !== this._pendingBurst.weaponId || this.weapon.reloading || local.oddStatus.startle > this._gameTimeMs) {
+          this._pendingBurst = null;
+        } else {
+          this._pendingBurst.timer -= dt;
+          if (this._pendingBurst.timer <= 0) {
+            if (this.weapon.hasInfiniteAmmo || this.weapon.ammo > 0) {
+              if (!this.weapon.hasInfiniteAmmo) {
+                this.weapon.ammo -= 1;
+                this.weapon.ammoByWeapon.set(this.weapon.config.id, this.weapon.ammo);
+              }
+              this._performLocalShot();
+              this._pendingBurst.remaining -= 1;
+              if (this.weapon.ammo === 0 && !this.weapon.hasInfiniteAmmo) {
+                this._pendingBurst = null;
+                if (this.weapon.startReload()) this.audio.playReload();
+              } else if (this._pendingBurst.remaining <= 0) {
+                this._pendingBurst = null;
+              } else {
+                this._pendingBurst.timer = this._pendingBurst.delay;
+              }
+            } else {
+              this._pendingBurst = null;
+            }
+          }
+        }
       }
       if (local.knifeThrowRelease != null && this._gameTimeMs >= local.knifeThrowRelease) {
         local.knifeThrowRelease = null;

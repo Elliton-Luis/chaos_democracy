@@ -324,9 +324,9 @@ export const WEAPONS = {
     slot: 2,
     name: 'Escopeta',
     shortName: 'DOZE',
-    summary: '8x16 dano · 6',
+    summary: '8x18 dano · 6',
     rpm: 75,
-    damage: 16, // 8 x 16 = 128 HP
+    damage: 18, // 8 x 18 = 144 HP de perto
     headshotMultiplier: 1.25,
     pellets: 8,
     magSize: 6,
@@ -534,7 +534,7 @@ export const WEAPONS = {
   mark_pistol: {
     id: 'mark_pistol', slot: 26, name: 'Pistola Carimbo', shortName: 'CARIMBO',
     summary: 'Marca o rival por 8s através das paredes (+15 dano no próximo acerto)',
-    rpm: 175, damage: 19, headshotMultiplier: 1.6, pellets: 1, magSize: 6, reloadTime: 1.55,
+    rpm: 120, damage: 19, headshotMultiplier: 1.6, pellets: 1, magSize: 6, reloadTime: 1.55,
     maxRange: 60, automatic: false, spread: 0.017, adsSpread: 0.007, adsFov: 66,
     moveSpeedMult: 1.05, tracerColor: 0xf472b6, tracerSpeed: 145, tracerDuration: 0.10,
     recoilKick: 0.06, cameraKick: 0.014, soundProfile: 'pistol', mark: { duration: 8, bonusDamage: 15 },
@@ -573,9 +573,9 @@ export const WEAPONS = {
     slot: 8,
     name: 'Shorty (Doze Curta)',
     shortName: 'SHORTY',
-    summary: '2 tiros · 8x13 perto · Curta',
-    rpm: 110,
-    damage: 13,
+    summary: '2 tiros · 8x17 perto · Curta',
+    rpm: 80,
+    damage: 17,
     headshotMultiplier: 1.25,
     pellets: 8,
     magSize: 2,
@@ -599,7 +599,7 @@ export const WEAPONS = {
     name: 'Revólver .357',
     shortName: 'REVÓLVER',
     summary: '6 balas · 44 corpo · 77 HS (2 tiros)',
-    rpm: 165,
+    rpm: 115,
     damage: 44,
     headshotMultiplier: 1.75,
     pellets: 1,
@@ -623,7 +623,7 @@ export const WEAPONS = {
     name: 'Desert Eagle',
     shortName: 'DEAGLE',
     summary: '7 balas · 40 corpo · 70 HS (2 tiros)',
-    rpm: 135, // Um pouco menos rápida que o revólver
+    rpm: 100, // Cooldown maior entre disparos pesados
     damage: 40,
     headshotMultiplier: 1.75,
     pellets: 1,
@@ -647,7 +647,7 @@ export const WEAPONS = {
     name: 'Pistola 9mm',
     shortName: '9MM',
     summary: '15 balas · 20 dano · Ágil',
-    rpm: 400,
+    rpm: 260,
     damage: 20,
     headshotMultiplier: 1.7,
     pellets: 1,
@@ -670,8 +670,8 @@ export const WEAPONS = {
     slot: 12,
     name: 'Uzi',
     shortName: 'UZI',
-    summary: '850 RPM · 32 balas · Compacta',
-    rpm: 850,
+    summary: '680 RPM · 32 balas · Compacta',
+    rpm: 680,
     damage: 9,
     headshotMultiplier: 1.6,
     pellets: 1,
@@ -700,7 +700,7 @@ export const WEAPONS = {
     melee: true,
     usesBattery: true,
     moveSpeedMult: 1.02,
-    rpm: 540, // 9 cortes/s (180 DPS de perto)
+    rpm: 420, // 7 cortes/s
     damage: 20,
     lethalMeleeHeadshot: false,
     range: 2.55,
@@ -732,7 +732,7 @@ export const WEAPONS = {
     summary: '30 dano (100 costas) · Skill: Bote',
     melee: true,
     moveSpeedMult: 1.18, // Mais leve e ágil
-    rpm: 158, // cooldown ~0.38s
+    rpm: 105, // cooldown ~0.57s
     damage: 30,
     backstabDamage: 100, // Hitkill pelas costas!
     range: 2.1,
@@ -761,7 +761,7 @@ export const WEAPONS = {
     summary: '42 dano · 2.8m · Skill: Corte Relâmpago',
     melee: true,
     moveSpeedMult: 1.14,
-    rpm: 120, // cooldown 0.50s
+    rpm: 80, // cooldown 0.75s
     damage: 42,
     range: 2.8,
     swingType: 'slash',
@@ -788,7 +788,7 @@ export const WEAPONS = {
     summary: '55 dano · 2.5m · Skill: Executor',
     melee: true,
     moveSpeedMult: 1.08,
-    rpm: 77, // cooldown ~0.78s
+    rpm: 54, // cooldown ~1.11s
     damage: 55,
     range: 2.5,
     swingType: 'heavy',
@@ -817,7 +817,7 @@ export const WEAPONS = {
     summary: '62 dano · 2.6m · Skill: Terremoto',
     melee: true,
     moveSpeedMult: 1.06,
-    rpm: 63, // cooldown ~0.95s
+    rpm: 46, // cooldown ~1.30s
     damage: 62,
     range: 2.6,
     swingType: 'heavy',
@@ -842,10 +842,10 @@ export const WEAPONS = {
     slot: 11,
     name: 'Foice',
     shortName: 'FOICE',
-    summary: '45 dano (+10 cura) · Skill: Ceifa',
+    summary: '45 dano (+10 cura) · Cooldown maior · Skill: Ceifa',
     melee: true,
     moveSpeedMult: 1.12,
-    rpm: 88, // cooldown ~0.68s
+    rpm: 52, // cooldown ~1.15s
     damage: 45,
     lifesteal: 10, // Cura +10 HP ao acertar
     range: 3.3,
@@ -858,7 +858,7 @@ export const WEAPONS = {
     skill: {
       name: 'Ceifa Sombria',
       type: 'reap_spin',
-      cooldown: 6.5,
+      cooldown: 7.5,
       damage: 60,
       lifesteal: 25, // Cura +25 HP por inimigo atingido
       radius: 3.8,
@@ -873,7 +873,7 @@ export const WEAPONS = {
     summary: '48 dano · 3.8m · Skill: Investida',
     melee: true,
     moveSpeedMult: 1.12,
-    rpm: 92, // cooldown ~0.65s
+    rpm: 64, // cooldown ~0.94s
     damage: 48,
     headshotMultiplier: 1.5,
     range: 3.8, // Maior alcance corpo a corpo!
@@ -894,10 +894,125 @@ export const WEAPONS = {
       color: 0x34d399,
     },
   },
+  machete: {
+    id: 'machete',
+    slot: 29,
+    name: 'Facão (Machete)',
+    shortName: 'FACÃO',
+    summary: '58 dano · 2.7m · Skill: Corte Brutal (76 dano)',
+    melee: true,
+    moveSpeedMult: 1.1,
+    rpm: 62, // cooldown ~0.97s
+    damage: 58,
+    range: 2.7,
+    swingType: 'slash',
+    magSize: 1,
+    reloadTime: 0,
+    automatic: false,
+    recoilKick: 0.07,
+    cameraKick: 0.025,
+    meleeMark: 'slash',
+    skill: {
+      name: 'Corte Brutal',
+      type: 'dash_strike',
+      cooldown: 5.5,
+      damage: 76,
+      range: 3.4,
+      dashSpeed: 13.5,
+      color: 0xef4444,
+    },
+  },
+  baseball_bat: {
+    id: 'baseball_bat',
+    slot: 30,
+    name: 'Taco de Beisebol',
+    shortName: 'TACO',
+    summary: '54 dano · 2.85m · Skill: Home Run (70 dano + arremesso)',
+    melee: true,
+    moveSpeedMult: 1.09,
+    rpm: 58, // cooldown ~1.03s
+    damage: 54,
+    range: 2.85,
+    swingType: 'heavy',
+    magSize: 1,
+    reloadTime: 0,
+    automatic: false,
+    recoilKick: 0.085,
+    cameraKick: 0.03,
+    meleeMark: 'dent',
+    skill: {
+      name: 'Home Run',
+      type: 'reap_spin',
+      cooldown: 6.0,
+      damage: 70,
+      radius: 3.3,
+      hitEffect: 'peel',
+      shake: 0.4,
+      color: 0xf59e0b,
+    },
+  },
+  crowbar: {
+    id: 'crowbar',
+    slot: 31,
+    name: 'Pé de Cabra',
+    shortName: 'PÉ CABRA',
+    summary: '50 dano · 2.55m · Skill: Alavanca (executa <= 45 HP)',
+    melee: true,
+    moveSpeedMult: 1.12,
+    rpm: 68, // cooldown ~0.88s
+    damage: 50,
+    range: 2.55,
+    swingType: 'heavy',
+    magSize: 1,
+    reloadTime: 0,
+    automatic: false,
+    recoilKick: 0.075,
+    cameraKick: 0.026,
+    meleeMark: 'dent',
+    skill: {
+      name: 'Golpe de Alavanca',
+      type: 'execute_cleave',
+      cooldown: 6.0,
+      damage: 72,
+      executeDamage: 110,
+      executeThreshold: 45,
+      range: 3.1,
+      shake: 0.35,
+      color: 0xdc2626,
+    },
+  },
+  brass_knuckles: {
+    id: 'brass_knuckles',
+    slot: 32,
+    name: 'Soco Inglês',
+    shortName: 'SOCO',
+    summary: '40 dano · Ágil · Skill: Gancho Nocaute (66 dano)',
+    melee: true,
+    moveSpeedMult: 1.18,
+    rpm: 88, // cooldown ~0.68s
+    damage: 40,
+    range: 2.15,
+    swingType: 'thrust',
+    magSize: 1,
+    reloadTime: 0,
+    automatic: false,
+    recoilKick: 0.05,
+    cameraKick: 0.018,
+    meleeMark: 'dent',
+    skill: {
+      name: 'Gancho Nocaute',
+      type: 'dash_strike',
+      cooldown: 4.8,
+      damage: 66,
+      range: 2.8,
+      dashSpeed: 14.0,
+      color: 0xfacc15,
+    },
+  },
   spring_staff: {
     id: 'spring_staff', slot: 28, name: 'Bastão de Mola', shortName: 'MOLA',
     summary: '32 dano · Botão direito: arremessa longe ou impulsiona do chão',
-    melee: true, moveSpeedMult: 1.1, rpm: 105, damage: 32, range: 3.05, swingType: 'thrust',
+    melee: true, moveSpeedMult: 1.1, rpm: 72, damage: 32, range: 3.05, swingType: 'thrust',
     magSize: 1, reloadTime: 0, automatic: false, cameraKick: 0.024,
     skill: { name: 'Elevador', type: 'spring_launch', cooldown: 5.5, range: 4.0, damage: 22, lift: 14.5, push: 22, selfLift: 13.5, color: 0xfde047 },
   },
@@ -1044,7 +1159,7 @@ export const WEAPONS = {
     projectileGravity: 4.5,
     projectileLifetime: 1.05,
     moveSpeedMult: 1.12,
-    rpm: 255,
+    rpm: 145,
     damage: 26,
     headshotMultiplier: 1.6,
     pellets: 1,
@@ -1094,6 +1209,10 @@ export const WEAPON_LIST = [
   WEAPONS.sledgehammer,
   WEAPONS.scythe,
   WEAPONS.spear,
+  WEAPONS.machete,
+  WEAPONS.baseball_bat,
+  WEAPONS.crowbar,
+  WEAPONS.brass_knuckles,
   ...ODD_WEAPONS,
   WEAPONS.spring_staff,
 ];
@@ -2077,6 +2196,6 @@ export const MATCH = {
 export const WEAPON_CATEGORIES = {
   primary: ['smg', 'shotgun', 'sniper', 'ak47', 'm4a1', 'bazooka', 'rpg', 'wind_launcher', 'gravity_launcher', 'glue_launcher', 'blink_launcher', 'arc_carbine', 'minigun', 'flamethrower', 'grenade_launcher', 'crossbow', 'railgun'],
   secondary: ['shorty', 'revolver', 'deagle', 'pistol9mm', 'uzi', 'throwing_knives', 'mark_pistol'],
-  melee: ['chainsaw', 'knife', 'katana', 'axe', 'sledgehammer', 'scythe', 'spear', 'spring_staff'],
+  melee: ['chainsaw', 'knife', 'katana', 'axe', 'sledgehammer', 'scythe', 'spear', 'machete', 'baseball_bat', 'crowbar', 'brass_knuckles', 'spring_staff'],
 };
 for (const weapon of ODD_WEAPONS) WEAPON_CATEGORIES[weapon.category].push(weapon.id);

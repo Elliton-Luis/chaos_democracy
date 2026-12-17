@@ -1,5 +1,63 @@
 // Silhuetas 64×36: a frente do item aponta para a direita. A mesma arte vira ícone e malha 3D.
 export const ODD_WEAPON_ART = {
+  burst_pistol: (p) => {
+    p(12, 14, 38, 7, '#1e293b'); p(14, 14, 34, 2, '#64748b');
+    p(15, 21, 9, 11, '#0f172a'); p(17, 23, 5, 7, '#334155');
+    p(25, 21, 5, 6, '#facc15'); p(48, 15, 9, 5, '#475569'); p(55, 14, 3, 7, '#f59e0b');
+    p(22, 16, 4, 2, '#fde047'); p(28, 16, 4, 2, '#fde047'); p(34, 16, 4, 2, '#fde047');
+  },
+  flare_pistol: (p) => {
+    p(12, 15, 22, 8, '#ea580c'); p(14, 22, 8, 10, '#1f2937');
+    p(30, 12, 24, 11, '#dc2626'); p(32, 13, 19, 3, '#fb923c');
+    p(53, 10, 5, 15, '#991b1b'); p(56, 13, 3, 9, '#fef08a');
+  },
+  plasma_pistol: (p) => {
+    p(11, 14, 36, 9, '#1e293b'); p(15, 22, 8, 10, '#0f172a');
+    p(22, 11, 22, 5, '#0284c7'); p(25, 12, 16, 3, '#7dd3fc');
+    p(46, 13, 11, 10, '#334155'); p(50, 15, 8, 6, '#38bdf8'); p(56, 16, 4, 4, '#e0f2fe');
+  },
+  mortar_pistol: (p) => {
+    p(9, 16, 18, 8, '#78350f'); p(12, 23, 8, 9, '#451a03');
+    p(25, 11, 31, 13, '#3f6212'); p(27, 12, 26, 3, '#65a30d');
+    p(54, 10, 5, 15, '#1e293b'); p(33, 16, 14, 5, '#ef4444');
+  },
+  machete: (p) => {
+    // Cabo ergonômico preto/marrom com guarda
+    p(5, 17, 15, 6, '#3f2a1d'); p(7, 18, 11, 2, '#6b4423');
+    p(19, 14, 3, 12, '#334155');
+    // Lâmina larga de facão com ponta curvada
+    p(22, 15, 29, 8, '#64748b'); p(22, 16, 31, 4, '#cbd5e1');
+    p(50, 13, 9, 9, '#94a3b8'); p(52, 14, 7, 4, '#f1f5f9');
+    p(57, 12, 4, 6, '#e2e8f0'); p(24, 22, 30, 1, '#f8fafc');
+  },
+  baseball_bat: (p) => {
+    // Empunhadura fina com fita preta
+    p(4, 17, 4, 6, '#1e293b'); p(8, 18, 14, 4, '#1f2937'); p(10, 18, 10, 1, '#475569');
+    // Corpo de madeira que engrossa até a ponta
+    p(22, 17, 12, 6, '#b45309'); p(22, 17, 12, 2, '#d97706');
+    p(34, 15, 16, 10, '#ca8a04'); p(34, 16, 16, 3, '#f59e0b');
+    p(50, 14, 10, 12, '#b45309'); p(50, 15, 9, 4, '#fbbf24');
+    // Faixa esportiva
+    p(42, 15, 3, 10, '#dc2626');
+  },
+  crowbar: (p) => {
+    // Ponta traseira curvada + barra vermelha de aço
+    p(5, 15, 7, 4, '#94a3b8'); p(8, 17, 39, 5, '#dc2626'); p(10, 17, 35, 2, '#f87171');
+    // Gancho curvo na frente com ponta metálica
+    p(45, 13, 8, 5, '#b91c1c'); p(50, 10, 6, 5, '#cbd5e1');
+    p(54, 12, 5, 4, '#e2e8f0'); p(55, 15, 4, 3, '#94a3b8');
+  },
+  brass_knuckles: (p) => {
+    // Apoio de palma + 4 anéis dourados reforçados
+    p(12, 22, 38, 6, '#b45309'); p(14, 23, 34, 2, '#f59e0b');
+    for (let i = 0; i < 4; i++) {
+      const x = 12 + i * 10;
+      p(x, 11, 9, 12, '#eab308');
+      p(x + 1, 12, 7, 3, '#fef08a');
+      p(x + 2, 14, 5, 6, '#1e293b');
+      p(x + 2, 9, 5, 2, '#facc15');
+    }
+  },
   chainsaw: (p) => {
     // Alça traseira + bateria amarela recarregável
     p(4, 15, 7, 13, '#1f2937'); p(6, 17, 4, 9, '#0f172a');
