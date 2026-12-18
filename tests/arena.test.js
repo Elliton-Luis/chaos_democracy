@@ -888,6 +888,26 @@ test('novas utilitárias com escolha de 2 (Q/Z), áudio espacial por distância,
     `near=${gNear}, mid=${gMid}, far=${gFar}, out=${gOut}`);
 });
 
+test('Minigun consegue decolar e voar mirando para o chão', () => {
+  const cfg = WEAPONS.minigun;
+  const shotsPerSec = cfg.rpm / 60;
+  assert.ok(shotsPerSec * cfg.recoilImpulse > PLAYER.GRAVITY * 1.25,
+    `empuxo=${shotsPerSec * cfg.recoilImpulse}, grav=${PLAYER.GRAVITY}`);
+  const body = { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, grounded: true };
+  const interval = 60 / cfg.rpm;
+  let fireAcc = 0;
+  for (let i = 0; i < 90; i++) {
+    fireAcc += 1 / 60;
+    while (fireAcc >= interval) {
+      fireAcc -= interval;
+      body.vy = Math.min(18, body.vy + cfg.recoilImpulse * 0.96);
+      if (body.vy > 0.55) body.grounded = false;
+    }
+    stepPlayerPhysics(body, { moveX: 0, moveZ: 0 }, [], 1 / 60, PLAYER);
+  }
+  assert.ok(!body.grounded && body.y > 2.5, `grounded=${body.grounded}, y=${body.y}`);
+});
+
 test('túneis subterrâneos dos mapas permitem descer abaixo de y=0 sem cair no vazio', () => {
   assert.ok(MAPS.pyramid_ruins && MAPS.pyramid_oasis && MAPS.canyon_fortress);
   const map = MAPS.pyramid_ruins;

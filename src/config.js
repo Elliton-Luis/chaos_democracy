@@ -562,7 +562,7 @@ export const WEAPONS = {
     tracerSpeed: 210,
     tracerColor: 0xfde047,
     recoilKick: 0.014,
-    recoilImpulse: 0.92, // 23.3 tiros/s * 0.92 > gravidade: dá pra VOAR mirando pro chão!
+    recoilImpulse: 1.24, // 18.3 tiros/s * 1.24 (~22.7 m/s²) > gravidade (16.2): dá pra VOAR mirando pro chão!
     cameraKick: 0.005,
     soundProfile: 'smg',
   },
