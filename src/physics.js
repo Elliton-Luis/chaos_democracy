@@ -187,12 +187,19 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
     }
   }
 
-  // Gravidade
+  // Gravidade (ou levitação lenta para cima quando atingido pela Pistola Levitadora)
   if (!grappling) {
-    const dive = !state.grounded && input.crouch && cfg.diveGravity && state.vy <= 0 ? cfg.diveGravity : 1;
-    state.vy -= cfg.GRAVITY * dt * (surfaceOpts?.gravityMult ?? 1) * dive;
-    surfaceOpts?.applyWind?.(state, dt);
-    if (state.umbrellaOpen) state.vy = Math.max(state.vy, -2.3);
+    if (surfaceOpts?.levitating) {
+      const targetRise = 2.3;
+      state.vy += (targetRise - state.vy) * Math.min(1, dt * 6);
+      state.grounded = false;
+      surfaceOpts?.applyWind?.(state, dt);
+    } else {
+      const dive = !state.grounded && input.crouch && cfg.diveGravity && state.vy <= 0 ? cfg.diveGravity : 1;
+      state.vy -= cfg.GRAVITY * dt * (surfaceOpts?.gravityMult ?? 1) * dive;
+      surfaceOpts?.applyWind?.(state, dt);
+      if (state.umbrellaOpen) state.vy = Math.max(state.vy, -2.3);
+    }
   }
 
   // Integração horizontal + colisão cilindro vs AABB e rampas sólidas (com step-up automático em degraus <= 0.42m)

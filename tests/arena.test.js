@@ -1057,6 +1057,35 @@ test('SpatialMeshGrid retorna resultados idênticos ao raycast completo e projé
   world.dispose();
 });
 
+test('Pistola Levitadora é secundária e faz o alvo levitar lentamente por 5s ao ser atingido', () => {
+  const cfg = WEAPONS.levitate_pistol;
+  assert.ok(cfg && WEAPON_CATEGORIES.secondary.includes('levitate_pistol'));
+  assert.equal(cfg.levitateDuration, 5);
+  assert.ok(RELOAD_PROFILES.levitate_pistol);
+  const shape = [];
+  ODD_WEAPON_ART.levitate_pistol((...rect) => shape.push(rect));
+  assert.ok(shape.length > 0);
+
+  const victim = { id: 'v', alive: true, x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, grounded: true, oddStatus: {} };
+  const g = Object.assign(Object.create(Game.prototype), {
+    _gameTimeMs: 1000,
+    localPlayer: victim,
+    players: new Map([['v', victim]]),
+    world: { addWindBurst() {}, addSmokePuff() {} },
+    audio: { playWindBurst() {} },
+    _weaponEffectCenter: (p) => ({ x: p.x, y: p.y + 1, z: p.z }),
+  });
+  g._applyOddWeaponEffect({ kind: 'levitate', targetId: 'v', weaponId: 'levitate_pistol', durationMs: 5000 });
+  assert.equal(victim.oddStatus.levitate, 6000);
+  assert.equal(victim.grounded, false);
+
+  for (let i = 0; i < 60; i++) {
+    stepPlayerPhysics(victim, { moveX: 0, moveZ: 0 }, [], 1 / 60, PLAYER, [], { levitating: true });
+  }
+  // Em 1s de levitação lenta (~2.3 m/s), deve subir suavemente entre 1.5m e 3.2m
+  assert.ok(victim.y > 1.5 && victim.y < 3.2 && !victim.grounded, `y=${victim.y.toFixed(2)}`);
+});
+
 test('túneis subterrâneos dos mapas permitem descer abaixo de y=0 sem cair no vazio', () => {
   assert.ok(MAPS.pyramid_ruins && MAPS.pyramid_oasis && MAPS.canyon_fortress);
   const map = MAPS.pyramid_ruins;

@@ -2801,6 +2801,19 @@ export class Game {
       this.world.addImpactSparks({ x: p.x, y: p.y + 1.4, z: p.z }, null, 0xfef9c3, 10);
       return;
     }
+    if (kind === 'levitate') {
+      const dur = Math.min(8000, Math.max(1000, Number(durationMs) || ((WEAPONS[weaponId]?.levitateDuration ?? 5.0) * 1000)));
+      p.oddStatus.levitate = this._gameTimeMs + dur;
+      if (p === this.localPlayer || p.isDummy) {
+        p.vy = Math.max(p.vy, 2.2);
+        p.grounded = false;
+      }
+      const center = this._weaponEffectCenter(p);
+      this.world.addWindBurst?.(center, 1.8, 0xc084fc);
+      this.world.addSmokePuff(center, { color: 0xc084fc, startScale: 0.7, endScale: 2.2, duration: 0.7, maxOpacity: 0.75, vy: 1.4 });
+      this.audio?.playWindBurst?.(p === this.localPlayer, false, p === this.localPlayer ? null : center);
+      return;
+    }
     if (kind === 'cloak') {
       const dur = Math.min(10_000, Math.max(1000, Number(durationMs) || 10_000));
       if (p.weaponId === 'cloak_device') {
@@ -2917,6 +2930,14 @@ export class Game {
           this._emitOddWeaponEffect({ kind: 'reveal', shooterId, targetId: victimId, weaponId: weaponCfg.id });
         } else if (weaponCfg.hitEffect === 'flash') {
           this._emitOddWeaponEffect({ kind: 'flash', shooterId, targetId: victimId, weaponId: weaponCfg.id });
+        } else if (weaponCfg.hitEffect === 'levitate') {
+          this._emitOddWeaponEffect({
+            kind: 'levitate',
+            shooterId,
+            targetId: victimId,
+            weaponId: weaponCfg.id,
+            durationMs: (weaponCfg.levitateDuration ?? 5.0) * 1000,
+          });
         } else if (weaponCfg.hitEffect === 'rhythm') {
           const shooter = this.players.get(shooterId);
           const beat = shooter?.oddStatus.rhythm;
@@ -3692,9 +3713,13 @@ export class Game {
         dt,
         this._chaosPhysics,
         this.world.getRamps(),
-        (local.oddStatus.slip > this._gameTimeMs || local.oddStatus.float > this._gameTimeMs)
-          ? { ...surfaceOpts, friction: local.oddStatus.slip > this._gameTimeMs ? Math.min(0.07, surfaceOpts.friction) : surfaceOpts.friction,
-            gravityMult: local.oddStatus.float > this._gameTimeMs ? 0.18 : 1 }
+        (local.oddStatus.slip > this._gameTimeMs || local.oddStatus.float > this._gameTimeMs || local.oddStatus.levitate > this._gameTimeMs)
+          ? {
+            ...surfaceOpts,
+            friction: local.oddStatus.slip > this._gameTimeMs ? Math.min(0.07, surfaceOpts.friction) : surfaceOpts.friction,
+            gravityMult: local.oddStatus.float > this._gameTimeMs ? 0.18 : 1,
+            levitating: local.oddStatus.levitate > this._gameTimeMs,
+          }
           : surfaceOpts
       );
       if (!local.foamBounce) local.oddStatus.foam = 0;
@@ -3850,11 +3875,16 @@ export class Game {
       for (const player of this.players.values()) {
         if (player.isDummy && player.alive) {
           this._stepGravityPull(player, dt);
-          if (player.practiceBot || this.world.hurricane || !player.grounded || Math.hypot(player.vx, player.vz) > 0.01) {
+          const levitating = player.oddStatus.levitate > this._gameTimeMs;
+          if (player.practiceBot || this.world.hurricane || !player.grounded || levitating || Math.hypot(player.vx, player.vz) > 0.01) {
             const slip = player.oddStatus.slip > this._gameTimeMs;
             const floating = player.oddStatus.float > this._gameTimeMs;
-            const opts = slip || floating ? { ...surfaceOpts, friction: slip ? Math.min(0.07, surfaceOpts.friction) : surfaceOpts.friction,
-              gravityMult: floating ? 0.18 : 1 } : surfaceOpts;
+            const opts = slip || floating || levitating ? {
+              ...surfaceOpts,
+              friction: slip ? Math.min(0.07, surfaceOpts.friction) : surfaceOpts.friction,
+              gravityMult: floating ? 0.18 : 1,
+              levitating,
+            } : surfaceOpts;
             const input = player.practiceBot?.step(player, dt, {
               autoJump: this._chaosEffects.autoJump,
               noJump: player.oddStatus.mustard > this._gameTimeMs,

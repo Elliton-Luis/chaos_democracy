@@ -48,6 +48,8 @@ export const ODD_WEAPONS = [
     { hitEffect: 'flash', blindDuration: 3.0, damage: 14, headshotMultiplier: 1.4, rpm: 48, magSize: 2, reloadTime: 2.1, maxRange: 70, spread: 0.01, adsSpread: 0.002, tracerDuration: 0.14, tracerSpeed: 240, soundProfile: 'railgun' }),
   sidearm('cloak_device', 51, 'Camuflagem Óptica', 'INVISÍVEL', 'Invisível por 10s (30s cooldown) · Aparece na hora se trocar de arma', 0xa5b4fc,
     { isCloak: true, cloakDuration: 10, cloakCooldown: 30, damage: 0, rpm: 60, magSize: 1, reloadTime: 0, soundProfile: 'wind' }),
+  sidearm('levitate_pistol', 53, 'Pistola Levitadora', 'LEVITAR', 'Acertou um rival? Faz ele levitar lentamente para cima por 5s · 12 dano', 0xc084fc,
+    { hitEffect: 'levitate', levitateDuration: 5.0, damage: 12, headshotMultiplier: 1.4, rpm: 46, magSize: 2, reloadTime: 2.1, maxRange: 75, spread: 0.01, adsSpread: 0.002, tracerDuration: 0.16, tracerSpeed: 230, soundProfile: 'railgun' }),
 
   melee('stop_sign', 35, 'Placa de Trânsito PARE', 'PARE', 'Pancada pesada que arremessa rivais MUITO longe na horizontal · Escudo reduz dano em 60% por 1,5s',
     { damage: 34, rpm: 50, range: 2.7, swingType: 'heavy', moveSpeedMult: 0.96, horizontalKnockback: 180, knockbackUp: 10 },

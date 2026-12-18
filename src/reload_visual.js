@@ -19,7 +19,7 @@ export const RELOAD_PROFILES = {
   prism_pistol: ['prism', 0x67e8f9], overdrive_pistol: ['tank', 0xf97316],
   burst_pistol: ['magazine', 0xfacc15], flare_pistol: ['shell', 0xf97316],
   plasma_pistol: ['battery', 0x38bdf8], mortar_pistol: ['grenade', 0xef4444],
-  flash_pistol: ['battery', 0xfef08a],
+  flash_pistol: ['battery', 0xfef08a], levitate_pistol: ['battery', 0xc084fc],
   chainsaw: ['battery', 0xfacc15],
 };
 
