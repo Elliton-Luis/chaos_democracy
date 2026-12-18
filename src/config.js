@@ -30,9 +30,9 @@ export const PLAYER = {
   HEALTH_REGEN_DELAY: 4,
   HEALTH_REGEN_INTERVAL: 0.25,
   HEALTH_REGEN_AMOUNT: 3,
-  MOVE_SPEED: 7.74, // m/s
-  SPRINT_MULTIPLIER: 1.42, // correr (Shift)
-  CROUCH_MULTIPLIER: 0.55, // agachar (Z toggle)
+  MOVE_SPEED: 6.4, // m/s
+  SPRINT_MULTIPLIER: 1.32, // correr (Shift)
+  CROUCH_MULTIPLIER: 0.55, // agachar (C/Ctrl toggle)
   JUMP_SPEED: 7.2, // m/s (pulo mais controlado)
   JUMP_SPEED_BOOST: 1.10, // ganho suave de velocidade ao pular
   GRAVITY: 16.2, // m/s² (queda mais firme e menos flutuante)
