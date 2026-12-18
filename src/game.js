@@ -243,6 +243,7 @@ export class Game {
   _loadSettings() {
     const defaults = {
       sensitivity: 1.0,
+      adsSensitivity: 1.0,
       volume: 0.8,
       sfxEnabled: true,
       musicEnabled: true,
@@ -3587,7 +3588,8 @@ export class Game {
     }
 
     const { dx, dy } = this.input.consumeLookDelta();
-    const aimMult = !this._isAiming ? 1 : (this.weapon.config.hasScope ? 0.35 : 0.62);
+    const adsMult = this.settings.adsSensitivity || 1;
+    const aimMult = !this._isAiming ? 1 : (this.weapon.config.hasScope ? 0.35 : 0.62) * adsMult;
     const sens = PLAYER.MOUSE_SENSITIVITY * (this.settings.sensitivity || 1) * aimMult * (this._chaosEffects.invertLook ? -1 : 1);
 
     if (dx !== 0 || dy !== 0) {

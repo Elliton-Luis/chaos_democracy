@@ -37,7 +37,12 @@ export class UI {
 
       settingsOverlay: document.getElementById('settings-overlay'),
       setSensitivity: document.getElementById('set-sensitivity'),
+      setSensitivityNum: document.getElementById('set-sensitivity-num'),
       valSensitivity: document.getElementById('val-sensitivity'),
+      setAdsSensitivity: document.getElementById('set-ads-sensitivity'),
+      valAdsSensitivity: document.getElementById('val-ads-sensitivity'),
+      pauseSensitivity: document.getElementById('pause-sensitivity'),
+      valPauseSensitivity: document.getElementById('val-pause-sensitivity'),
       setVolume: document.getElementById('set-volume'),
       valVolume: document.getElementById('val-volume'),
       setSfxEnabled: document.getElementById('set-sfx-enabled'),
@@ -927,35 +932,62 @@ export class UI {
     });
 
     // Configurações em tempo real
-    const emitSettings = () => {
-      const sens = parseFloat(this.el.setSensitivity.value);
+    const clampSens = (v, min = 0.1, max = 4.0, fallback = 1.0) => {
+      const n = parseFloat(v);
+      return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+    };
+    const syncSensDisplays = (sens, adsSens) => {
+      const s = clampSens(sens, 0.1, 4.0, 1.0);
+      const a = clampSens(adsSens, 0.2, 1.8, 1.0);
+      if (this.el.setSensitivity) this.el.setSensitivity.value = String(s);
+      if (this.el.setSensitivityNum && document.activeElement !== this.el.setSensitivityNum) {
+        this.el.setSensitivityNum.value = s.toFixed(2);
+      }
+      if (this.el.valSensitivity) this.el.valSensitivity.textContent = `${s.toFixed(2)}x`;
+      if (this.el.pauseSensitivity) this.el.pauseSensitivity.value = String(s);
+      if (this.el.valPauseSensitivity) this.el.valPauseSensitivity.textContent = `${s.toFixed(2)}x`;
+      if (this.el.setAdsSensitivity) this.el.setAdsSensitivity.value = String(a);
+      if (this.el.valAdsSensitivity) this.el.valAdsSensitivity.textContent = `${a.toFixed(2)}x`;
+      return { s, a };
+    };
+    const emitSettings = (overrideSens = null) => {
+      const rawSens = overrideSens ?? this.el.setSensitivity?.value ?? 1.0;
+      const rawAds = this.el.setAdsSensitivity?.value ?? 1.0;
+      const { s: sens, a: adsSensitivity } = syncSensDisplays(rawSens, rawAds);
       const vol = parseInt(this.el.setVolume.value, 10) / 100;
       const sfxEnabled = this.el.setSfxEnabled ? this.el.setSfxEnabled.checked : true;
       const musicEnabled = this.el.setMusicEnabled ? this.el.setMusicEnabled.checked : true;
       const graphics = this.el.setGraphics.value;
       const autoFps = this.el.setAutoFps ? this.el.setAutoFps.checked : true;
       const debug = this.el.setDebug.checked;
-      this.el.valSensitivity.textContent = `${sens.toFixed(1)}x`;
       this.el.valVolume.textContent = `${Math.round(vol * 100)}%`;
       if (onSettingsChange) {
-        onSettingsChange({ sensitivity: sens, volume: vol, sfxEnabled, musicEnabled, graphics, autoFps, debug });
+        onSettingsChange({ sensitivity: sens, adsSensitivity, volume: vol, sfxEnabled, musicEnabled, graphics, autoFps, debug });
       }
     };
 
-    this.el.setSensitivity?.addEventListener('input', emitSettings);
-    this.el.setVolume?.addEventListener('input', emitSettings);
-    this.el.setSfxEnabled?.addEventListener('change', emitSettings);
-    this.el.setMusicEnabled?.addEventListener('change', emitSettings);
-    this.el.setGraphics?.addEventListener('change', emitSettings);
-    this.el.setAutoFps?.addEventListener('change', emitSettings);
-    this.el.setDebug?.addEventListener('change', emitSettings);
+    this.el.setSensitivity?.addEventListener('input', () => emitSettings(this.el.setSensitivity.value));
+    this.el.setSensitivityNum?.addEventListener('change', () => emitSettings(this.el.setSensitivityNum.value));
+    this.el.pauseSensitivity?.addEventListener('input', () => emitSettings(this.el.pauseSensitivity.value));
+    this.el.setAdsSensitivity?.addEventListener('input', () => emitSettings());
+    this.el.setVolume?.addEventListener('input', () => emitSettings());
+    this.el.setSfxEnabled?.addEventListener('change', () => emitSettings());
+    this.el.setMusicEnabled?.addEventListener('change', () => emitSettings());
+    this.el.setGraphics?.addEventListener('change', () => emitSettings());
+    this.el.setAutoFps?.addEventListener('change', () => emitSettings());
+    this.el.setDebug?.addEventListener('change', () => emitSettings());
   }
 
-  applySettingsToInputs({ sensitivity, volume, sfxEnabled = true, musicEnabled = true, graphics, autoFps = true, debug }) {
-    if (this.el.setSensitivity) {
-      this.el.setSensitivity.value = sensitivity;
-      this.el.valSensitivity.textContent = `${Number(sensitivity).toFixed(1)}x`;
-    }
+  applySettingsToInputs({ sensitivity = 1.0, adsSensitivity = 1.0, volume, sfxEnabled = true, musicEnabled = true, graphics, autoFps = true, debug }) {
+    const s = Math.max(0.1, Math.min(4.0, Number(sensitivity) || 1.0));
+    const a = Math.max(0.2, Math.min(1.8, Number(adsSensitivity) || 1.0));
+    if (this.el.setSensitivity) this.el.setSensitivity.value = String(s);
+    if (this.el.setSensitivityNum) this.el.setSensitivityNum.value = s.toFixed(2);
+    if (this.el.valSensitivity) this.el.valSensitivity.textContent = `${s.toFixed(2)}x`;
+    if (this.el.pauseSensitivity) this.el.pauseSensitivity.value = String(s);
+    if (this.el.valPauseSensitivity) this.el.valPauseSensitivity.textContent = `${s.toFixed(2)}x`;
+    if (this.el.setAdsSensitivity) this.el.setAdsSensitivity.value = String(a);
+    if (this.el.valAdsSensitivity) this.el.valAdsSensitivity.textContent = `${a.toFixed(2)}x`;
     if (this.el.setVolume) {
       this.el.setVolume.value = Math.round(volume * 100);
       this.el.valVolume.textContent = `${Math.round(volume * 100)}%`;
