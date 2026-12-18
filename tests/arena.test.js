@@ -577,7 +577,7 @@ test('dozes têm dano aumentado, foice/pistolas têm cooldown maior e novas pist
   assert.equal(WEAPONS.burst_pistol.burstCount, 3);
   assert.equal(WEAPONS.flare_pistol.utilityImpact, 'flare');
   assert.ok(WEAPONS.plasma_pistol.penetration && WEAPONS.plasma_pistol.chain);
-  assert.ok(WEAPONS.mortar_pistol.explosive && WEAPONS.mortar_pistol.projectileBounces === 1);
+  assert.ok(WEAPONS.mortar_pistol.explosive && WEAPONS.mortar_pistol.projectileBounces >= 2);
   for (const id of ['burst_pistol', 'flare_pistol', 'plasma_pistol', 'mortar_pistol']) {
     const cfg = WEAPONS[id];
     assert.ok(cfg && cfg.damage > 0 && WEAPON_CATEGORIES.secondary.includes(id), id);
@@ -759,6 +759,58 @@ test('crossbow é hitkill na cabeça, sniper nerfada, lançadores dão dano de i
   cloakGame._switchLocalWeapon('ak47');
   assert.equal(cloaker.cloakInvisible, false);
   assert.equal(cloaker.cloakUntil, 0);
+});
+
+test('Pistola Morteiro tem 5 tiros, pulo menor, explode no contato e dá alto dano no 1º ou último toque; Morteiro Pesado quica infinito no chão e explode em parede/player', () => {
+  // 1. Pistola Morteiro: 5 munições, pulo reduzido, dano escalonado por quique
+  const mp = WEAPONS.mortar_pistol;
+  assert.equal(mp.magSize, 5);
+  assert.ok(mp.bounceVerticalMult < 0.7);
+  const hits = [];
+  const detGame = Object.assign(Object.create(Game.prototype), {
+    isHost: true,
+    world: { company: null, hunter: null, getColliders: () => [] },
+    players: new Map([['v', { id: 'v', alive: true, x: 0, y: 0, z: 0 }]]),
+    _applyRocketExplode() {},
+    net: { broadcastEvent() {} },
+    _hostProcessHit(_, __, dmg) { hits.push(dmg); },
+  });
+  const baseRocket = { id: 'r', shooterId: 's', weaponId: 'mortar_pistol', damage: mp.damage, splashRadius: mp.splashRadius, originX: 0, originY: 1, originZ: 0 };
+  detGame._hostDetonateRocket({ ...baseRocket, bounceCount: 0, bouncesLeft: 2 }, { x: 0, y: 1, z: 0 }, 'v');
+  detGame._hostDetonateRocket({ ...baseRocket, bounceCount: 1, bouncesLeft: 1 }, { x: 0, y: 1, z: 0 }, 'v');
+  detGame._hostDetonateRocket({ ...baseRocket, bounceCount: 2, bouncesLeft: 0 }, { x: 0, y: 1, z: 0 }, 'v');
+  assert.ok(hits[0] > hits[1] && hits[2] > hits[1], `1º=${hits[0]}, meio=${hits[1]}, último=${hits[2]}`);
+
+  // 2. Morteiro Pesado: primária, 1 tiro, explosão enorme, quica infinito no chão e explode na parede
+  const hm = WEAPONS.heavy_mortar;
+  assert.ok(WEAPON_CATEGORIES.primary.includes('heavy_mortar'));
+  assert.equal(hm.magSize, 1);
+  assert.ok(hm.splashRadius >= 9 && hm.damage >= 140 && hm.infiniteFloorBounce);
+  assert.ok(RELOAD_PROFILES.heavy_mortar);
+
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(140, 140));
+  floor.rotation.x = -Math.PI / 2;
+  floor.updateMatrixWorld(true);
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(2, 12, 20));
+  wall.position.set(45, 6, 0);
+  wall.updateMatrixWorld(true);
+
+  const world = Object.assign(Object.create(World.prototype), {
+    scene: new THREE.Scene(), mapData: { size: 140 }, colliders: [], ramps: [],
+    solidMeshes: [floor, wall], _rocketRay: new THREE.Raycaster(),
+    rockets: new Map(), grenades: new Map(),
+    addImpactSparks() {}, addSmokePuff() {},
+  });
+  world.spawnRocket({
+    id: 'hm1', shooterId: 's', weaponId: 'heavy_mortar',
+    origin: { x: 0, y: 2, z: 0 }, direction: { x: 1, y: -0.35, z: 0 },
+    speed: 14, splashRadius: hm.splashRadius, damage: hm.damage, gravity: hm.projectileGravity,
+  });
+  let detonated = null;
+  for (let i = 0; i < 450 && !detonated; i++) {
+    world.stepRockets(1 / 60, new Map(), (r, pt) => { detonated = { bounces: r.bounceCount, x: pt.x }; });
+  }
+  assert.ok(detonated && detonated.bounces >= 3 && detonated.x > 43, `bounces=${detonated?.bounces}, x=${detonated?.x}`);
 });
 
 test('túneis subterrâneos dos mapas permitem descer abaixo de y=0 sem cair no vazio', () => {

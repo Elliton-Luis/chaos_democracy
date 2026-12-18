@@ -1,5 +1,14 @@
 // Silhuetas 64×36: a frente do item aponta para a direita. A mesma arte vira ícone e malha 3D.
 export const ODD_WEAPON_ART = {
+  heavy_mortar: (p) => {
+    // Base pesada + tubo largo de morteiro + alça + anéis de reforço laranja
+    p(3, 18, 13, 11, '#334155'); p(5, 19, 9, 4, '#64748b');
+    p(14, 13, 42, 14, '#3f6212'); p(16, 14, 38, 4, '#65a30d');
+    p(22, 11, 5, 18, '#1e293b'); p(38, 11, 5, 18, '#1e293b');
+    p(28, 16, 9, 7, '#f97316'); p(30, 17, 5, 3, '#fef08a');
+    p(54, 10, 7, 20, '#0f172a'); p(56, 12, 3, 16, '#ef4444');
+    p(24, 7, 14, 4, '#475569');
+  },
   flash_pistol: (p) => {
     p(12, 15, 32, 8, '#e2e8f0'); p(14, 15, 28, 2, '#ffffff');
     p(15, 22, 8, 10, '#334155'); p(25, 11, 16, 4, '#facc15');

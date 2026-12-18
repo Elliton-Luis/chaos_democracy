@@ -12,7 +12,7 @@ export const RELOAD_PROFILES = {
   glue_launcher: ['bottle', 0x84cc16], blink_launcher: ['orb', 0xfbbf24],
   arc_carbine: ['battery', 0x22d3ee], mark_pistol: ['bottle', 0xf472b6],
   minigun: ['belt', 0xd6a842], flamethrower: ['tank', 0xef6c25],
-  grenade_launcher: ['grenade', 0x798849], recursion_launcher: ['grenade', 0x9333ea], crossbow: ['bolt', 0x9a673b],
+  grenade_launcher: ['grenade', 0x798849], recursion_launcher: ['grenade', 0x9333ea], heavy_mortar: ['rocket', 0xf97316], crossbow: ['bolt', 0x9a673b],
   railgun: ['battery', 0x38bdf8], throwing_knives: ['knife', 0xcbd5e1],
   slingshot: ['marble', 0x67e8f9], espresso_pistol: ['coffee', 0xf8fafc],
   magnet_pistol: ['magnet', 0xef4444], remote_pistol: ['battery', 0x86efac],

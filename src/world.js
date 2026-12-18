@@ -1302,6 +1302,11 @@ export class World {
       launchSpeed: speed,
       isPellet,
       bouncesLeft: cfg?.projectileBounces ?? 0,
+      bounceCount: 0,
+      bounceRestitution: cfg?.bounceRestitution ?? 0.82,
+      bounceVerticalMult: cfg?.bounceVerticalMult ?? 1,
+      minFloorBounceVy: cfg?.minFloorBounceVy ?? 0,
+      infiniteFloorBounce: Boolean(cfg?.infiniteFloorBounce),
       splashRadius,
       damage,
       age: 0,
@@ -1367,17 +1372,26 @@ export class World {
       const wallHits = this._rocketRay.intersectObjects(this.solidMeshes, false);
       if (wallHits.length > 0) {
         const hit = wallHits[0];
-        if (r.bouncesLeft > 0 && hit.face && r.age < r.maxAge) {
-          r.bouncesLeft--;
-          _normal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld);
-          _pos.set(r.vx, r.vy, r.vz).reflect(_normal).multiplyScalar(0.82);
-          this.redirectProjectile(r, _pos.x, _pos.y, _pos.z);
-          _from.copy(hit.point).addScaledVector(_normal, 0.055);
-          r.x = _from.x; r.y = _from.y; r.z = _from.z;
-          r.group.position.copy(_from);
-          r.group.updateMatrixWorld(true);
-          this.addImpactSparks(hit.point, _normal, r.trailColor, 3);
-          continue;
+        if (hit.face && r.age < r.maxAge) {
+          _normal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld).normalize();
+          const isFloor = _normal.y > 0.55;
+          const canBounce = r.infiniteFloorBounce ? isFloor : r.bouncesLeft > 0;
+          if (canBounce) {
+            if (!r.infiniteFloorBounce) r.bouncesLeft--;
+            r.bounceCount++;
+            _pos.set(r.vx, r.vy, r.vz).reflect(_normal).multiplyScalar(r.bounceRestitution);
+            if (isFloor) {
+              if (r.bounceVerticalMult !== 1) _pos.y *= r.bounceVerticalMult;
+              if (r.minFloorBounceVy > 0) _pos.y = Math.max(_pos.y, r.minFloorBounceVy);
+            }
+            this.redirectProjectile(r, _pos.x, _pos.y, _pos.z);
+            _from.copy(hit.point).addScaledVector(_normal, 0.055);
+            r.x = _from.x; r.y = _from.y; r.z = _from.z;
+            r.group.position.copy(_from);
+            r.group.updateMatrixWorld(true);
+            this.addImpactSparks(hit.point, _normal, r.trailColor, 3);
+            continue;
+          }
         }
         toDetonate.push({
           rocket: r,

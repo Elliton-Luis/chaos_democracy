@@ -2394,7 +2394,11 @@ export class Game {
       return;
     }
     const radius = rocket.splashRadius || 4.5;
-    const effectiveRocketDamage = Math.max(1, Math.round(rocket.damage * distFalloff));
+    // Pistola Morteiro: dano máximo antes de quicar (bounceCount === 0) ou no último toque (bouncesLeft === 0); menor no meio!
+    const bounceMult = weaponCfg?.middleBounceDamageMult && rocket.bounceCount > 0 && rocket.bouncesLeft > 0
+      ? weaponCfg.middleBounceDamageMult
+      : 1;
+    const effectiveRocketDamage = Math.max(1, Math.round(rocket.damage * distFalloff * bounceMult));
 
     for (const victim of this.players.values()) {
       if (!victim.alive) continue;
