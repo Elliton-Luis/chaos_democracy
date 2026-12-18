@@ -932,6 +932,59 @@ test('Placa de Trânsito PARE arremessa o alvo muito longe horizontalmente', () 
   assert.ok(victim.x - startX > 15, `deslocamento horizontal=${(victim.x - startX).toFixed(2)}m`);
 });
 
+test('bolinha de gude quica infinito por 10s em chão e paredes sempre aumentando o dano até atingir um player', () => {
+  const cfg = WEAPONS.slingshot;
+  assert.equal(cfg.projectileLifetime, 10);
+  assert.equal(cfg.infiniteBounce, true);
+  assert.ok(cfg.bounceDamageBonus > 0);
+
+  // Simula uma caixa fechada (chão + 2 paredes) e verifica vários quiques sem detonar antes de 10s
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60));
+  floor.rotation.x = -Math.PI / 2;
+  floor.updateMatrixWorld(true);
+  const wallR = new THREE.Mesh(new THREE.BoxGeometry(1, 14, 40));
+  wallR.position.set(10, 7, 0);
+  wallR.updateMatrixWorld(true);
+  const wallL = new THREE.Mesh(new THREE.BoxGeometry(1, 14, 40));
+  wallL.position.set(-10, 7, 0);
+  wallL.updateMatrixWorld(true);
+
+  const world = Object.assign(Object.create(World.prototype), {
+    scene: new THREE.Scene(), mapData: { size: 120 }, colliders: [], ramps: [],
+    solidMeshes: [floor, wallR, wallL], _rocketRay: new THREE.Raycaster(),
+    rockets: new Map(), grenades: new Map(),
+    addImpactSparks() {}, addSmokePuff() {},
+  });
+  const orb = world.spawnRocket({
+    id: 'gude1', shooterId: 's', weaponId: 'slingshot',
+    origin: { x: 0, y: 2, z: 0 }, direction: { x: 1, y: -0.25, z: 0 },
+    speed: 24, splashRadius: cfg.splashRadius, damage: cfg.damage, gravity: cfg.projectileGravity,
+  });
+  let hit = null;
+  // 3 segundos (180 ticks) sem player: deve quicar várias vezes (chão + paredes) e continuar viva
+  for (let i = 0; i < 180 && !hit; i++) {
+    world.stepRockets(1 / 60, new Map(), (r, pt, pid) => { hit = { r, pt, pid }; });
+  }
+  assert.equal(hit, null);
+  assert.ok(orb.bounceCount >= 5, `bounceCount=${orb.bounceCount}`);
+
+  // Dano cresce a cada quique
+  const dmgList = [];
+  const detGame = Object.assign(Object.create(Game.prototype), {
+    isHost: true,
+    world: { company: null, hunter: null, getColliders: () => [] },
+    players: new Map([['v', { id: 'v', alive: true, x: 5, y: 0, z: 0 }]]),
+    _applyRocketExplode() {},
+    net: { broadcastEvent() {} },
+    _hostProcessHit(_, __, dmg) { dmgList.push(dmg); },
+  });
+  const base = { id: 'g', shooterId: 's', weaponId: 'slingshot', damage: cfg.damage, splashRadius: cfg.splashRadius, originX: 0, originY: 1, originZ: 0 };
+  detGame._hostDetonateRocket({ ...base, bounceCount: 0 }, { x: 5, y: 1, z: 0 }, 'v');
+  detGame._hostDetonateRocket({ ...base, bounceCount: 3 }, { x: 5, y: 1, z: 0 }, 'v');
+  detGame._hostDetonateRocket({ ...base, bounceCount: 8 }, { x: 5, y: 1, z: 0 }, 'v');
+  assert.ok(dmgList[0] < dmgList[1] && dmgList[1] < dmgList[2], `dmgs=${dmgList.join(',')}`);
+});
+
 test('túneis subterrâneos dos mapas permitem descer abaixo de y=0 sem cair no vazio', () => {
   assert.ok(MAPS.pyramid_ruins && MAPS.pyramid_oasis && MAPS.canyon_fortress);
   const map = MAPS.pyramid_ruins;

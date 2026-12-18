@@ -1215,8 +1215,8 @@ export class World {
   spawnRocket({ id, shooterId, ownerDeaths, weaponId, origin, direction, speed, splashRadius, damage, gravity = 0 }) {
     if (this.rockets.has(id)) return this.rockets.get(id);
 
-    // Limite de segurança para nunca acumular mísseis e travar a cena
-    if (this.rockets.size >= 12) {
+    // Limite de segurança para nunca acumular projéteis e travar a cena
+    if (this.rockets.size >= 36) {
       const oldestId = this.rockets.keys().next().value;
       if (oldestId) this.removeRocket(oldestId);
     }
@@ -1306,6 +1306,7 @@ export class World {
       bounceRestitution: cfg?.bounceRestitution ?? 0.82,
       bounceVerticalMult: cfg?.bounceVerticalMult ?? 1,
       minFloorBounceVy: cfg?.minFloorBounceVy ?? 0,
+      infiniteBounce: Boolean(cfg?.infiniteBounce),
       infiniteFloorBounce: Boolean(cfg?.infiniteFloorBounce),
       splashRadius,
       damage,
@@ -1375,9 +1376,9 @@ export class World {
         if (hit.face && r.age < r.maxAge) {
           _normal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld).normalize();
           const isFloor = _normal.y > 0.55;
-          const canBounce = r.infiniteFloorBounce ? isFloor : r.bouncesLeft > 0;
+          const canBounce = r.infiniteBounce || (r.infiniteFloorBounce ? isFloor : r.bouncesLeft > 0);
           if (canBounce) {
-            if (!r.infiniteFloorBounce) r.bouncesLeft--;
+            if (!r.infiniteBounce && !r.infiniteFloorBounce) r.bouncesLeft--;
             r.bounceCount++;
             _pos.set(r.vx, r.vy, r.vz).reflect(_normal).multiplyScalar(r.bounceRestitution);
             if (isFloor) {

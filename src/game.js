@@ -2440,9 +2440,10 @@ export class Game {
       const victim = this.players.get(directHitPlayerId);
       if (victim) {
         const isHead = Boolean(weaponCfg.isThrowingKnife && point.y >= victim.y + (victim.crouching ? 0.95 : 1.45));
+        const bounceDamageMult = 1 + (weaponCfg.bounceDamageBonus || 0) * (rocket.bounceCount || 0);
         const damage = isHead
-          ? computeWeaponDamage(weaponCfg, true, travelDist)
-          : Math.max(1, Math.round(rocket.damage * distFalloff));
+          ? Math.max(1, Math.round(computeWeaponDamage(weaponCfg, true, travelDist) * bounceDamageMult))
+          : Math.max(1, Math.round(rocket.damage * distFalloff * bounceDamageMult));
         this._hostProcessHit(attackerId, victim.id, damage, isHead, false, rocket.weaponId);
       }
       return;
