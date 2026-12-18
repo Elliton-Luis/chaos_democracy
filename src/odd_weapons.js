@@ -49,8 +49,8 @@ export const ODD_WEAPONS = [
   sidearm('cloak_device', 51, 'Camuflagem Óptica', 'INVISÍVEL', 'Invisível por 10s (30s cooldown) · Aparece na hora se trocar de arma', 0xa5b4fc,
     { isCloak: true, cloakDuration: 10, cloakCooldown: 30, damage: 0, rpm: 60, magSize: 1, reloadTime: 0, soundProfile: 'wind' }),
 
-  melee('stop_sign', 35, 'Placa de Trânsito PARE', 'PARE', 'Pancada pesada · Escudo reduz dano de rivais em 60% por 1,5s',
-    { damage: 34, rpm: 50, range: 2.7, swingType: 'heavy', moveSpeedMult: 0.96 },
+  melee('stop_sign', 35, 'Placa de Trânsito PARE', 'PARE', 'Pancada pesada que arremessa rivais MUITO longe na horizontal · Escudo reduz dano em 60% por 1,5s',
+    { damage: 34, rpm: 50, range: 2.7, swingType: 'heavy', moveSpeedMult: 0.96, horizontalKnockback: 180, knockbackUp: 10 },
     { name: 'PARE!', type: 'guard', guardDuration: 1.5, guardDamageMult: 0.4, cooldown: 7, color: 0xf87171 }),
   melee('spring_umbrella', 36, 'Guarda-Chuva de Mola', 'MOLA', 'Abre para saltar e planar até pousar · O furacão puxa mais forte',
     { damage: 25, rpm: 68, range: 3.1, swingType: 'thrust' },

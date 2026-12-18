@@ -3180,6 +3180,27 @@ export class Game {
       }
     }
 
+    // Knockback horizontal extremo de armas como a Placa de Trânsito PARE
+    const weaponKb = WEAPONS[msg.weaponId]?.horizontalKnockback || 0;
+    if (weaponKb > 0 && attacker && attacker.id !== victim.id) {
+      let dx = victim.x - attacker.x;
+      let dz = victim.z - attacker.z;
+      let len = Math.hypot(dx, dz);
+      if (len < 0.05) {
+        dx = -Math.sin(attacker.yaw || 0);
+        dz = -Math.cos(attacker.yaw || 0);
+        len = 1;
+      }
+      if (victim === this.localPlayer || victim.isDummy) {
+        victim.vx += (dx / len) * weaponKb;
+        victim.vz += (dz / len) * weaponKb;
+        victim.vy = Math.max(victim.vy, WEAPONS[msg.weaponId]?.knockbackUp ?? 8.5);
+        victim.grounded = false;
+        if (victim === this.localPlayer) this._addScreenShake(0.38);
+      }
+      this.world.addWindBurst?.({ x: victim.x, y: victim.y + 1.0, z: victim.z }, 2.6, 0xf87171);
+    }
+
     if (msg.victimId === this.localPlayer?.id) {
       this.ui.updateHealth(victim.health, PLAYER.MAX_HEALTH);
       this.ui.showDamageFlash();

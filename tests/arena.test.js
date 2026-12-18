@@ -908,6 +908,30 @@ test('Minigun consegue decolar e voar mirando para o chão', () => {
   assert.ok(!body.grounded && body.y > 2.5, `grounded=${body.grounded}, y=${body.y}`);
 });
 
+test('Placa de Trânsito PARE arremessa o alvo muito longe horizontalmente', () => {
+  const cfg = WEAPONS.stop_sign;
+  assert.ok(cfg.horizontalKnockback >= 70);
+  const attacker = { id: 'a', alive: true, x: 0, y: 0, z: 0, yaw: 0 };
+  const victim = { id: 'v', alive: true, x: 2, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, grounded: true, health: 100 };
+  const g = Object.assign(Object.create(Game.prototype), {
+    localPlayer: victim,
+    _chaosEffects: {},
+    players: new Map([['a', attacker], ['v', victim]]),
+    world: { addWindBurst() {}, addImpactSparks() {} },
+    ui: { updateHealth() {}, showDamageFlash() {}, showHitmarker() {} },
+    audio: { playHitmarker() {} },
+    _refreshScoreboard() {},
+    _addScreenShake() {},
+  });
+  g._applyDamageEvent({ attackerId: 'a', victimId: 'v', damage: 34, health: 66, isHead: false, weaponId: 'stop_sign' });
+  assert.ok(victim.vx >= 70 && !victim.grounded, `vx=${victim.vx}, grounded=${victim.grounded}`);
+  const startX = victim.x;
+  for (let i = 0; i < 90; i++) {
+    stepPlayerPhysics(victim, { moveX: 0, moveZ: 0 }, [], 1 / 60, PLAYER);
+  }
+  assert.ok(victim.x - startX > 15, `deslocamento horizontal=${(victim.x - startX).toFixed(2)}m`);
+});
+
 test('túneis subterrâneos dos mapas permitem descer abaixo de y=0 sem cair no vazio', () => {
   assert.ok(MAPS.pyramid_ruins && MAPS.pyramid_oasis && MAPS.canyon_fortress);
   const map = MAPS.pyramid_ruins;
