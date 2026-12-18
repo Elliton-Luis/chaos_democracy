@@ -13,7 +13,7 @@ import { ACCUMULATE_RULE, CHOOSE_RULE, MYSTERY_RULE, RuleVoteRound, TEST_RULE_ID
 import { buildCollidersFromMap, stepPlayerPhysics } from '../src/physics.js';
 import { PracticeBot } from '../src/practice_bot.js';
 import { PRACTICE_COURSES, PracticeChallenges, practiceCourseObstacles } from '../src/practice_challenges.js';
-import { batchStaticMeshes, DenseInstances } from '../src/render_optimization.js';
+import { batchStaticMeshes, DenseInstances, SpatialMeshGrid } from '../src/render_optimization.js';
 import { World } from '../src/world.js';
 import { findBlockedRampFronts, findRampProximityOverlaps, makeIceHouse, makeIgloo, makeIndustrialBuilding, makeIndustrialSilos, makeMultiStoryHouse } from '../src/map_structures.js';
 import { applyHurricaneWind } from '../src/hurricane.js';
@@ -1003,6 +1003,58 @@ test('fumaça/fogo usam InstancedMesh com opacidade densa e preset Ultra Leve re
   inst.remove(1);
   assert.equal(mesh.count, 0);
   assert.equal(mesh.visible, false);
+});
+
+test('SpatialMeshGrid retorna resultados idênticos ao raycast completo e projéteis reutilizam geometria/material em cache', () => {
+  const scene = new THREE.Scene();
+  const world = new World(scene, MAPS.pyramid_ruins);
+  assert.ok(world.spatialGrid instanceof SpatialMeshGrid);
+
+  // 1. Equivalência exata de raycasts (com grid vs todos os solidMeshes) em 48 direções
+  const ray = new THREE.Raycaster();
+  const origin = new THREE.Vector3(0, 2.2, 0);
+  const dir = new THREE.Vector3();
+  let totalCandidates = 0;
+  const dirs = 48;
+  for (let i = 0; i < dirs; i++) {
+    const yaw = (i / dirs) * Math.PI * 2;
+    const pitch = ((i % 5) - 2) * 0.16;
+    dir.set(Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch), Math.sin(yaw) * Math.cos(pitch)).normalize();
+    ray.set(origin, dir);
+    ray.near = 0.05;
+    ray.far = 110;
+    const fullHit = ray.intersectObjects(world.solidMeshes, false)[0] || null;
+    const candidates = world.getSolidMeshesForRay(origin, dir, 110);
+    totalCandidates += candidates.length;
+    const gridHit = ray.intersectObjects(candidates, false)[0] || null;
+    assert.equal(Boolean(gridHit), Boolean(fullHit), `dir ${i}`);
+    if (fullHit && gridHit) {
+      assert.ok(Math.abs(gridHit.distance - fullHit.distance) < 1e-4, `dist mismatch ${gridHit.distance} vs ${fullHit.distance}`);
+      assert.equal(gridHit.object, fullHit.object);
+    }
+  }
+  assert.ok(totalCandidates / dirs < world.solidMeshes.length * 0.5,
+    `avgCandidates=${(totalCandidates / dirs).toFixed(1)} vs total=${world.solidMeshes.length}`);
+
+  // 2. Cache de geometria e material em spawnRocket / spawnGrenade
+  const r1 = world.spawnRocket({
+    id: 'c1', shooterId: 's', weaponId: 'slingshot',
+    origin: { x: 0, y: 2, z: 0 }, direction: { x: 1, y: 0, z: 0 }, speed: 20, splashRadius: 0.45, damage: 46,
+  });
+  const r2 = world.spawnRocket({
+    id: 'c2', shooterId: 's', weaponId: 'slingshot',
+    origin: { x: 0, y: 2, z: 0 }, direction: { x: -1, y: 0, z: 0 }, speed: 20, splashRadius: 0.45, damage: 46,
+  });
+  assert.equal(r1.group.children[0].geometry, r2.group.children[0].geometry);
+  assert.equal(r1.group.children[0].material, r2.group.children[0].material);
+  world.removeRocket('c1');
+  assert.ok(world.rockets.has('c2'));
+
+  const g1 = world.spawnGrenade({ id: 'gr1', shooterId: 's', grenadeType: 'frag', origin: { x: 0, y: 2, z: 0 }, velocity: { x: 1, y: 2, z: 0 } });
+  const g2 = world.spawnGrenade({ id: 'gr2', shooterId: 's', grenadeType: 'frag', origin: { x: 0, y: 2, z: 0 }, velocity: { x: -1, y: 2, z: 0 } });
+  assert.equal(g1.group.children[0].geometry, g2.group.children[0].geometry);
+  assert.equal(g1.group.children[0].material, g2.group.children[0].material);
+  world.dispose();
 });
 
 test('túneis subterrâneos dos mapas permitem descer abaixo de y=0 sem cair no vazio', () => {

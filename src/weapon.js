@@ -196,7 +196,10 @@ export class Weapon {
       raycaster.near = 0.05;
       raycaster.far = maxRange;
 
-      const worldHits = raycaster.intersectObjects(worldMeshes, false);
+      const worldCandidates = typeof worldMeshes?.queryRay === 'function'
+        ? worldMeshes.queryRay(origin, _dir, maxRange)
+        : worldMeshes;
+      const worldHits = raycaster.intersectObjects(worldCandidates, false);
       const closestWorldHit = worldHits.length > 0 ? worldHits[0] : null;
       const closestWorldDist = closestWorldHit ? closestWorldHit.distance : maxRange;
 

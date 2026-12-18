@@ -103,3 +103,124 @@ export function batchStaticMeshes(group, sources, chunkSize = 24) {
   }
   return batches;
 }
+
+// Grid espacial 2D para acelerar raycasts contra solidMeshes sem alterar nada no visual nem na física.
+export class SpatialMeshGrid {
+  constructor(meshes, cellSize = 12) {
+    this.cellSize = cellSize;
+    this.cells = new Map();
+    this.globalMeshes = [];
+    this._stamp = 0;
+    this._out = [];
+    const box = new THREE.Box3();
+
+    for (const mesh of meshes) {
+      mesh.updateMatrixWorld?.(true);
+      box.setFromObject(mesh);
+      if (box.isEmpty()) {
+        this.globalMeshes.push(mesh);
+        continue;
+      }
+      const minX = Math.floor(box.min.x / cellSize);
+      const maxX = Math.floor(box.max.x / cellSize);
+      const minZ = Math.floor(box.min.z / cellSize);
+      const maxZ = Math.floor(box.max.z / cellSize);
+      const span = (maxX - minX + 1) * (maxZ - minZ + 1);
+      if (span > 36) {
+        this.globalMeshes.push(mesh);
+        continue;
+      }
+      for (let cx = minX; cx <= maxX; cx++) {
+        for (let cz = minZ; cz <= maxZ; cz++) {
+          const key = `${cx},${cz}`;
+          let bucket = this.cells.get(key);
+          if (!bucket) {
+            bucket = [];
+            this.cells.set(key, bucket);
+          }
+          bucket.push(mesh);
+        }
+      }
+    }
+  }
+
+  _collectCell(cx, cz, stamp, out) {
+    const bucket = this.cells.get(`${cx},${cz}`);
+    if (!bucket) return;
+    for (let i = 0; i < bucket.length; i++) {
+      const m = bucket[i];
+      if (m._gridStamp !== stamp) {
+        m._gridStamp = stamp;
+        out.push(m);
+      }
+    }
+  }
+
+  querySegment(x0, z0, x1, z1, pad = 0.4) {
+    const stamp = ++this._stamp;
+    const out = this._out;
+    out.length = 0;
+    for (let i = 0; i < this.globalMeshes.length; i++) {
+      const m = this.globalMeshes[i];
+      m._gridStamp = stamp;
+      out.push(m);
+    }
+
+    const cs = this.cellSize;
+    const dx = x1 - x0;
+    const dz = z1 - z0;
+    const dist = Math.hypot(dx, dz);
+
+    // Segmentos curtos: consulta direta pela bounding box com folga
+    if (dist <= cs * 1.5) {
+      const minX = Math.floor((Math.min(x0, x1) - pad) / cs);
+      const maxX = Math.floor((Math.max(x0, x1) + pad) / cs);
+      const minZ = Math.floor((Math.min(z0, z1) - pad) / cs);
+      const maxZ = Math.floor((Math.max(z0, z1) + pad) / cs);
+      for (let cx = minX; cx <= maxX; cx++) {
+        for (let cz = minZ; cz <= maxZ; cz++) {
+          this._collectCell(cx, cz, stamp, out);
+        }
+      }
+      return out;
+    }
+
+    // Segmentos longos (tiros hitscan): travessia 2D DDA célula a célula
+    let cx = Math.floor(x0 / cs);
+    let cz = Math.floor(z0 / cs);
+    const endCx = Math.floor(x1 / cs);
+    const endCz = Math.floor(z1 / cs);
+    const stepX = dx >= 0 ? 1 : -1;
+    const stepZ = dz >= 0 ? 1 : -1;
+    const tDeltaX = Math.abs(dx) > 1e-6 ? cs / Math.abs(dx) : Infinity;
+    const tDeltaZ = Math.abs(dz) > 1e-6 ? cs / Math.abs(dz) : Infinity;
+    const nextBoundaryX = (cx + (stepX > 0 ? 1 : 0)) * cs;
+    const nextBoundaryZ = (cz + (stepZ > 0 ? 1 : 0)) * cs;
+    let tMaxX = Math.abs(dx) > 1e-6 ? (nextBoundaryX - x0) / dx : Infinity;
+    let tMaxZ = Math.abs(dz) > 1e-6 ? (nextBoundaryZ - z0) / dz : Infinity;
+
+    const maxSteps = Math.abs(endCx - cx) + Math.abs(endCz - cz) + 4;
+    for (let s = 0; s <= maxSteps; s++) {
+      this._collectCell(cx, cz, stamp, out);
+      if (cx === endCx && cz === endCz) break;
+      if (tMaxX < tMaxZ) {
+        cx += stepX;
+        tMaxX += tDeltaX;
+      } else {
+        cz += stepZ;
+        tMaxZ += tDeltaZ;
+      }
+    }
+    return out;
+  }
+
+  queryRay(origin, dir, maxRange) {
+    return this.querySegment(
+      origin.x,
+      origin.z,
+      origin.x + dir.x * maxRange,
+      origin.z + dir.z * maxRange,
+      0.35
+    );
+  }
+}

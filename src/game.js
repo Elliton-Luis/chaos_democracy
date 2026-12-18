@@ -4664,7 +4664,10 @@ export class Game {
       _meleeRay.set(origin, _shotDir);
       _meleeRay.near = 1.8;
       _meleeRay.far = skill.range;
-      const [anchor] = _meleeRay.intersectObjects(this.world.getSolidMeshes(), false);
+      const [anchor] = _meleeRay.intersectObjects(
+        this.world.getSolidMeshesForRay ? this.world.getSolidMeshesForRay(origin, _shotDir, skill.range) : this.world.getSolidMeshes(),
+        false
+      );
       if (anchor) {
         grappleAnchored = true;
         const pullSpeed = skill.pullSpeed ?? 27;
@@ -4759,7 +4762,10 @@ export class Game {
       _meleeRay.set(origin, _shotDir);
       _meleeRay.near = 0.05;
       _meleeRay.far = maxRange;
-      const wallHits = _meleeRay.intersectObjects(this.world.getSolidMeshes(), false);
+      const wallHits = _meleeRay.intersectObjects(
+        this.world.getSolidMeshesForRay ? this.world.getSolidMeshesForRay(origin, _shotDir, maxRange) : this.world.getSolidMeshes(),
+        false
+      );
       if (wallHits.length > 0 && wallHits[0].face) {
         _tmpMat3.getNormalMatrix(wallHits[0].object.matrixWorld);
         const wNorm = _tmpVecA.copy(wallHits[0].face.normal).applyMatrix3(_tmpMat3).normalize();
@@ -4842,7 +4848,10 @@ export class Game {
       _meleeRay.set(_tmpVecA, _tmpVecB);
       _meleeRay.near = 1.8;
       _meleeRay.far = skill.range;
-      const [anchor] = _meleeRay.intersectObjects(this.world.getSolidMeshes(), false);
+      const [anchor] = _meleeRay.intersectObjects(
+        this.world.getSolidMeshesForRay ? this.world.getSolidMeshesForRay(_tmpVecA, _tmpVecB, skill.range) : this.world.getSolidMeshes(),
+        false
+      );
       if (anchor) this.world.addTracer(origin, anchor.point, skill.color, 0.2, 95);
     } else if (skill.type === 'sonic') {
       this.world.addWindBurst({ x: attacker.x, y: attacker.y + 0.95, z: attacker.z }, skill.radius, skill.color);
@@ -5198,7 +5207,7 @@ export class Game {
     const pellets = this.weapon.performHitscan(
       origin,
       _shotDir,
-      this.world.getSolidMeshes(),
+      this.world.spatialGrid || this.world.getSolidMeshes(),
       targetMeshes,
       this._isAiming,
       rocketMeshes

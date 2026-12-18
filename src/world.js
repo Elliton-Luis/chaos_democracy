@@ -10,7 +10,7 @@ import { applyHurricaneWind, Hurricane } from './hurricane.js';
 import { HUNTER_ID, ImmortalHunter } from './hunter.js';
 import { CompanyEncounter, CRYSTAL_BOSS_ID, GHOST_ID } from './company.js';
 import { createArenaTextureSet, createFireTexture, createSmokeTexture } from './textures.js';
-import { batchStaticMeshes, DenseInstances } from './render_optimization.js';
+import { batchStaticMeshes, DenseInstances, SpatialMeshGrid } from './render_optimization.js';
 
 // Objetos temporários reutilizáveis (evita spikes de Garbage Collection)
 const _pos = new THREE.Vector3();
@@ -24,6 +24,7 @@ const _rollQuat = new THREE.Quaternion();
 const _mat = new THREE.Matrix4();
 const _color = new THREE.Color();
 const _zAxis = new THREE.Vector3(0, 0, 1);
+const _zNeg = new THREE.Vector3(0, 0, -1);
 
 export class World {
   constructor(scene, mapData) {
@@ -32,6 +33,8 @@ export class World {
     this.particleScale = 1;
     this.group = new THREE.Group();
     this.solidMeshes = [];
+    this._projGeos = new Map();
+    this._projMats = new Map();
     this.colliders = buildCollidersFromMap(mapData);
     this.ramps = mapData.ramps || [];
 
@@ -374,6 +377,7 @@ export class World {
       }
     }
     this.staticBatches = batchStaticMeshes(this.group, staticSources);
+    this.spatialGrid = new SpatialMeshGrid(this.solidMeshes, 12);
   }
 
   _addPracticeCourseMarkers() {
@@ -731,6 +735,36 @@ export class World {
 
   getSolidMeshes() {
     return this.solidMeshes;
+  }
+
+  getSolidMeshesForRay(origin, dir, maxRange = 120) {
+    if (this.spatialGrid) return this.spatialGrid.queryRay(origin, dir, maxRange);
+    return this.solidMeshes;
+  }
+
+  getSolidMeshesNearSegment(x0, z0, x1, z1, pad = 0.4) {
+    if (this.spatialGrid) return this.spatialGrid.querySegment(x0, z0, x1, z1, pad);
+    return this.solidMeshes;
+  }
+
+  _getCachedGeo(key, factory) {
+    if (!this._projGeos) this._projGeos = new Map();
+    let geo = this._projGeos.get(key);
+    if (!geo) {
+      geo = factory();
+      this._projGeos.set(key, geo);
+    }
+    return geo;
+  }
+
+  _getCachedMat(key, factory) {
+    if (!this._projMats) this._projMats = new Map();
+    let mat = this._projMats.get(key);
+    if (!mat) {
+      mat = factory();
+      this._projMats.set(key, mat);
+    }
+    return mat;
   }
 
   getSpawnPoint(index) {
@@ -1252,58 +1286,67 @@ export class World {
     const group = new THREE.Group();
     const cfg = WEAPONS[weaponId];
     const utilityColor = cfg?.windImpulse || cfg?.utilityImpact ? cfg.tracerColor : null;
-    const bodyMat = new THREE.MeshLambertMaterial({
-      color: utilityColor ?? (weaponId === 'rpg' ? 0x3f5233 : 0x525860),
-      flatShading: true,
-    });
-    const noseMat = new THREE.MeshLambertMaterial({
-      color: utilityColor != null ? 0xe0faff : weaponId === 'rpg' ? 0x657d54 : 0xca8a04,
-      flatShading: true,
-    });
-    const tailMat = new THREE.MeshBasicMaterial({ color: utilityColor ?? 0xffa94d });
-
-    // Corpo do míssil orientado para -Z
     const isPellet = cfg?.utilityImpact === 'pellet';
-    const bodyGeometry = cfg?.isThrowingKnife ? new THREE.BoxGeometry(0.035, 0.09, 0.32)
-      : isPellet ? new THREE.IcosahedronGeometry(0.1, 1)
-      : utilityColor != null ? new THREE.IcosahedronGeometry(0.19, 1)
-      : new THREE.CylinderGeometry(0.055, 0.055, 0.52, 6);
-    const body = new THREE.Mesh(bodyGeometry, bodyMat);
-    if (!cfg?.isThrowingKnife) body.rotation.x = Math.PI / 2;
-    const nose = new THREE.Mesh(utilityColor != null ? new THREE.TorusGeometry(0.19, 0.023, 4, 12) : new THREE.ConeGeometry(0.075, 0.24, 6), noseMat);
-    nose.rotation.x = utilityColor != null ? 0 : -Math.PI / 2;
-    nose.position.z = utilityColor != null ? 0 : -0.34;
-    const flame = new THREE.Mesh(new THREE.OctahedronGeometry(0.07, 0), tailMat);
-    nose.visible = flame.visible = !isPellet;
-    flame.position.z = 0.3;
 
-    // Hitbox generosa e justa para permitir estourar o míssil no ar com tiros!
-    const hitMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.42, 0.42, 0.9),
-      new THREE.MeshBasicMaterial({ visible: false })
-    );
-    hitMesh.userData.rocketId = id;
-
+    let hitMesh = null;
+    let flame = null;
     let knife = null;
+
     if (cfg?.isThrowingKnife) {
       knife = new THREE.Group();
-      const blade = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.44, 4), new THREE.MeshLambertMaterial({ color: 0xe2e8f0 }));
+      const bladeGeo = this._getCachedGeo('knife_blade', () => new THREE.ConeGeometry(0.095, 0.44, 4));
+      const bladeMat = this._getCachedMat('knife_blade', () => new THREE.MeshLambertMaterial({ color: 0xe2e8f0 }));
+      const blade = new THREE.Mesh(bladeGeo, bladeMat);
       blade.rotation.x = -Math.PI / 2;
       blade.scale.x = 0.34;
       blade.position.z = -0.12;
-      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.075, 0.18), new THREE.MeshLambertMaterial({ color: 0x3f3029 }));
+      const handleGeo = this._getCachedGeo('knife_handle', () => new THREE.BoxGeometry(0.065, 0.075, 0.18));
+      const handleMat = this._getCachedMat('knife_handle', () => new THREE.MeshLambertMaterial({ color: 0x3f3029 }));
+      const handle = new THREE.Mesh(handleGeo, handleMat);
       handle.position.z = 0.16;
       knife.add(blade, handle);
       group.add(knife);
-      for (const part of [body, nose, flame, hitMesh]) {
-        part.geometry.dispose();
-        part.material.dispose();
-      }
-    } else group.add(body, nose, flame, hitMesh);
+    } else {
+      const bodyColor = utilityColor ?? (weaponId === 'rpg' ? 0x3f5233 : 0x525860);
+      const noseColor = utilityColor != null ? 0xe0faff : weaponId === 'rpg' ? 0x657d54 : 0xca8a04;
+      const tailColor = utilityColor ?? 0xffa94d;
+      const bodyMat = this._getCachedMat(`r_body_${bodyColor}`, () => new THREE.MeshLambertMaterial({ color: bodyColor, flatShading: true }));
+      const noseMat = this._getCachedMat(`r_nose_${noseColor}`, () => new THREE.MeshLambertMaterial({ color: noseColor, flatShading: true }));
+      const tailMat = this._getCachedMat(`r_tail_${tailColor}`, () => new THREE.MeshBasicMaterial({ color: tailColor }));
+
+      const bodyGeoKey = isPellet ? 'r_pellet' : utilityColor != null ? 'r_orb' : 'r_cyl';
+      const bodyGeometry = this._getCachedGeo(bodyGeoKey, () => (
+        isPellet ? new THREE.IcosahedronGeometry(0.1, 1)
+          : utilityColor != null ? new THREE.IcosahedronGeometry(0.19, 1)
+            : new THREE.CylinderGeometry(0.055, 0.055, 0.52, 6)
+      ));
+      const body = new THREE.Mesh(bodyGeometry, bodyMat);
+      body.rotation.x = Math.PI / 2;
+
+      const noseGeoKey = utilityColor != null ? 'r_nose_ring' : 'r_nose_cone';
+      const noseGeo = this._getCachedGeo(noseGeoKey, () => (
+        utilityColor != null ? new THREE.TorusGeometry(0.19, 0.023, 4, 12) : new THREE.ConeGeometry(0.075, 0.24, 6)
+      ));
+      const nose = new THREE.Mesh(noseGeo, noseMat);
+      nose.rotation.x = utilityColor != null ? 0 : -Math.PI / 2;
+      nose.position.z = utilityColor != null ? 0 : -0.34;
+
+      const flameGeo = this._getCachedGeo('r_flame', () => new THREE.OctahedronGeometry(0.07, 0));
+      flame = new THREE.Mesh(flameGeo, tailMat);
+      nose.visible = flame.visible = !isPellet;
+      flame.position.z = 0.3;
+
+      // Hitbox generosa e justa para permitir estourar o míssil no ar com tiros!
+      const hitGeo = this._getCachedGeo('r_hit', () => new THREE.BoxGeometry(0.42, 0.42, 0.9));
+      const hitMat = this._getCachedMat('r_hit', () => new THREE.MeshBasicMaterial({ visible: false }));
+      hitMesh = new THREE.Mesh(hitGeo, hitMat);
+      hitMesh.userData.rocketId = id;
+      group.add(body, nose, flame, hitMesh);
+    }
     group.position.set(origin.x, origin.y, origin.z);
 
-    const dir = new THREE.Vector3(direction.x, direction.y, direction.z).normalize();
-    _quat.setFromUnitVectors(new THREE.Vector3(0, 0, -1), dir);
+    _dir.set(direction.x, direction.y, direction.z).normalize();
+    _quat.setFromUnitVectors(_zNeg, _dir);
     group.quaternion.copy(_quat);
     group.updateMatrixWorld(true);
     this.scene.add(group);
@@ -1316,12 +1359,12 @@ export class World {
       x: origin.x,
       y: origin.y,
       z: origin.z,
-      dx: dir.x,
-      dy: dir.y,
-      dz: dir.z,
-      vx: dir.x * speed,
-      vy: dir.y * speed,
-      vz: dir.z * speed,
+      dx: _dir.x,
+      dy: _dir.y,
+      dz: _dir.z,
+      vx: _dir.x * speed,
+      vy: _dir.y * speed,
+      vz: _dir.z * speed,
       gravity,
       speed,
       originX: origin.x,
@@ -1363,10 +1406,6 @@ export class World {
     const r = this.rockets.get(id);
     if (!r) return null;
     this.scene.remove(r.group);
-    r.group.traverse((obj) => {
-      if (obj.geometry) obj.geometry.dispose();
-      if (obj.material) obj.material.dispose();
-    });
     this.rockets.delete(id);
     return r;
   }
@@ -1398,7 +1437,8 @@ export class World {
       this._rocketRay.near = 0;
       this._rocketRay.far = stepDist + (r.isPellet ? 0 : 0.28);
 
-      const wallHits = this._rocketRay.intersectObjects(this.solidMeshes, false);
+      const candidates = this.getSolidMeshesNearSegment(r.x, r.z, r.x + r.dx * stepDist, r.z + r.dz * stepDist, 0.35);
+      const wallHits = this._rocketRay.intersectObjects(candidates, false);
       if (wallHits.length > 0) {
         const hit = wallHits[0];
         if (hit.face && r.age < r.maxAge) {
@@ -1534,7 +1574,7 @@ export class World {
     this._rocketRay.set(_from, _dir);
     this._rocketRay.near = 0;
     this._rocketRay.far = Infinity;
-    const [hit] = this._rocketRay.intersectObjects(this.solidMeshes, false);
+    const [hit] = this._rocketRay.intersectObjects(this.getSolidMeshesNearSegment(point.x, point.z, point.x, point.z, 0.25), false);
     return { x: point.x, y: (hit?.point.y ?? 0) + 0.05, z: point.z };
   }
 
@@ -1550,7 +1590,7 @@ export class World {
       this._rocketRay.set(_from, _dir);
       this._rocketRay.near = 0;
       this._rocketRay.far = 4.5;
-      const [floor] = this._rocketRay.intersectObjects(this.solidMeshes, false);
+      const [floor] = this._rocketRay.intersectObjects(this.getSolidMeshesNearSegment(x, z, x, z, 0.25), false);
       if (!floor) continue;
       const y = floor.point.y + 0.06;
       const blocked = this.colliders.some((b) => y < b.maxY && y + PLAYER.HEIGHT > b.minY &&
@@ -1572,23 +1612,27 @@ export class World {
     }
 
     const group = new THREE.Group();
-    const bodyMat = new THREE.MeshLambertMaterial({ color, flatShading: true });
-    const capMat = new THREE.MeshLambertMaterial({ color: 0x27272a, flatShading: true });
+    const bodyMat = this._getCachedMat(`g_body_${color}`, () => new THREE.MeshLambertMaterial({ color, flatShading: true }));
+    const capMat = this._getCachedMat('g_cap', () => new THREE.MeshLambertMaterial({ color: 0x27272a, flatShading: true }));
 
     const molotov = grenadeType === 'molotov';
-    const body = new THREE.Mesh(
-      molotov ? new THREE.CylinderGeometry(0.073, 0.085, 0.23, 6) : grenadeType === 'flash'
-        ? new THREE.CylinderGeometry(0.065, 0.065, 0.2, 6)
-        : new THREE.IcosahedronGeometry(0.11, 0),
-      bodyMat
-    );
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.06, molotov ? 0.11 : 0.06, 0.06), capMat);
+    const bodyGeoKey = molotov ? 'g_molotov' : grenadeType === 'flash' ? 'g_flash' : 'g_frag';
+    const bodyGeo = this._getCachedGeo(bodyGeoKey, () => (
+      molotov ? new THREE.CylinderGeometry(0.073, 0.085, 0.23, 6)
+        : grenadeType === 'flash' ? new THREE.CylinderGeometry(0.065, 0.065, 0.2, 6)
+          : new THREE.IcosahedronGeometry(0.11, 0)
+    ));
+    const body = new THREE.Mesh(bodyGeo, bodyMat);
+    const capGeo = this._getCachedGeo(molotov ? 'g_cap_m' : 'g_cap_s', () => new THREE.BoxGeometry(0.06, molotov ? 0.11 : 0.06, 0.06));
+    const cap = new THREE.Mesh(capGeo, capMat);
     cap.position.y = molotov ? 0.16 : 0.11;
     group.add(body, cap);
     const extinguished = molotov && Boolean(this.hurricane);
     let ember = null;
     if (molotov && !extinguished) {
-      ember = new THREE.Mesh(new THREE.OctahedronGeometry(0.05), new THREE.MeshBasicMaterial({ color: 0xff9e2c }));
+      const emberGeo = this._getCachedGeo('g_ember', () => new THREE.OctahedronGeometry(0.05));
+      const emberMat = this._getCachedMat('g_ember', () => new THREE.MeshBasicMaterial({ color: 0xff9e2c }));
+      ember = new THREE.Mesh(emberGeo, emberMat);
       ember.position.y = 0.245;
       group.add(ember);
     }
@@ -1621,10 +1665,6 @@ export class World {
     const g = this.grenades.get(id);
     if (!g) return null;
     this.scene.remove(g.group);
-    g.group.traverse((obj) => {
-      if (obj.geometry) obj.geometry.dispose();
-      if (obj.material) obj.material.dispose();
-    });
     this.grenades.delete(id);
     return g;
   }
@@ -1968,6 +2008,14 @@ export class World {
     }
     for (const id of [...this.grenades.keys()]) {
       this.removeGrenade(id);
+    }
+    if (this._projGeos) {
+      for (const geo of this._projGeos.values()) geo?.dispose();
+      this._projGeos.clear();
+    }
+    if (this._projMats) {
+      for (const mat of this._projMats.values()) mat?.dispose();
+      this._projMats.clear();
     }
     this.smokeTexture?.dispose();
     this.fireTexture?.dispose();
