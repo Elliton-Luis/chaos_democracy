@@ -1886,7 +1886,9 @@ export class World {
         s.vx *= drag;
         s.vz *= drag;
         const sc = s.startScale + (s.endScale - s.startScale) * t;
-        const opacity = s.maxOpacity * (1 - t) * (t < 0.12 ? t / 0.12 : 1);
+        const fadeIn = t < 0.08 ? t / 0.08 : 1;
+        const fadeOut = t > 0.72 ? (1 - t) / 0.28 : 1;
+        const opacity = s.maxOpacity * fadeIn * fadeOut;
         _pos.set(s.px, s.py, s.pz);
         _rollQuat.setFromAxisAngle(_zAxis, s.rot);
         if (cameraQuat) _quat.copy(cameraQuat).multiply(_rollQuat);

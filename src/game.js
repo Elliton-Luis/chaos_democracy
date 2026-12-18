@@ -4456,22 +4456,23 @@ export class Game {
       }
       cloud.nextPuff -= dt;
       if (cloud.nextPuff <= 0) {
-        cloud.nextPuff += 0.35;
-        const count = 4;
+        cloud.nextPuff += 0.28;
+        const count = 7;
         for (let i = 0; i < count; i++) {
-          const ang = Math.random() * Math.PI * 2;
-          const r = Math.random() * (cloud.radius * 0.55);
+          const isCore = i === 0;
+          const ang = (i / Math.max(1, count - 1)) * Math.PI * 2 + Math.random() * 0.6;
+          const r = isCore ? Math.random() * 0.8 : (0.28 + Math.random() * 0.44) * cloud.radius;
           this.world.addSmokePuff({
             x: cloud.point.x + Math.cos(ang) * r,
-            y: cloud.point.y + 0.9 + Math.random() * 1.4,
+            y: cloud.point.y + (isCore ? 1.6 : 0.9 + Math.random() * 2.1),
             z: cloud.point.z + Math.sin(ang) * r,
           }, {
-            color: i % 2 === 0 ? 0xcbd5e1 : 0x94a3b8,
-            startScale: 2.2,
-            endScale: 4.8,
-            duration: Math.min(1.6, cloud.remaining + 0.2),
-            maxOpacity: 0.92,
-            vy: 0.35,
+            color: i % 3 === 0 ? 0xdbe3ec : i % 3 === 1 ? 0xb6c2cf : 0x94a3b8,
+            startScale: isCore ? 4.4 : 3.2,
+            endScale: isCore ? 6.2 : 5.4,
+            duration: Math.min(2.4, cloud.remaining + 0.35),
+            maxOpacity: 1.0,
+            vy: 0.14,
           });
         }
       }
@@ -4509,7 +4510,24 @@ export class Game {
 
     if (msg.grenadeType === 'smoke') {
       this._addSmokeCloud(msg);
-      this.world.addSmokePuff(msg.point, { color: 0xcbd5e1, startScale: 2.5, endScale: 5.2, duration: 1.8, maxOpacity: 0.92, vy: 0.4 });
+      const rad = msg.radius || 6.2;
+      for (let i = 0; i < 16; i++) {
+        const isCore = i < 4;
+        const ang = (i / 12) * Math.PI * 2 + Math.random() * 0.3;
+        const r = isCore ? Math.random() * 1.1 : (0.35 + Math.random() * 0.38) * rad;
+        this.world.addSmokePuff({
+          x: msg.point.x + Math.cos(ang) * r,
+          y: msg.point.y + (isCore ? 1.4 + Math.random() * 1.3 : 0.8 + Math.random() * 2.2),
+          z: msg.point.z + Math.sin(ang) * r,
+        }, {
+          color: i % 3 === 0 ? 0xdbe3ec : i % 3 === 1 ? 0xb6c2cf : 0x94a3b8,
+          startScale: isCore ? 4.2 : 3.2,
+          endScale: isCore ? 6.4 : 5.5,
+          duration: 2.5,
+          maxOpacity: 1.0,
+          vy: 0.14,
+        });
+      }
       this.audio.playWindBurst(dist < 22, false, msg.point);
       return;
     }

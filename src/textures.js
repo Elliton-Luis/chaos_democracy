@@ -598,20 +598,22 @@ export function createSmokeTexture() {
   const ctx = c.getContext('2d');
   const rand = mulberry32(901);
 
-  // Vários lóbulos suaves sobrepostos formam uma nuvem orgânica leve
+  // Lóbulos bem densos e opacos no miolo, suavizando apenas nas bordas para bloquear visão de verdade
   const blobs = [
-    { x: 32, y: 32, r: 26, a: 0.72 },
-    { x: 24, y: 27, r: 19, a: 0.55 },
-    { x: 40, y: 29, r: 18, a: 0.55 },
-    { x: 30, y: 40, r: 17, a: 0.5 },
-    { x: 38, y: 38, r: 16, a: 0.45 },
+    { x: 32, y: 32, r: 28, a: 1.0 },
+    { x: 22, y: 26, r: 21, a: 0.96 },
+    { x: 42, y: 28, r: 20, a: 0.96 },
+    { x: 28, y: 41, r: 20, a: 0.94 },
+    { x: 40, y: 40, r: 19, a: 0.92 },
+    { x: 32, y: 21, r: 18, a: 0.92 },
   ];
 
   for (const b of blobs) {
     const g = ctx.createRadialGradient(b.x, b.y, 2, b.x, b.y, b.r);
-    g.addColorStop(0, `rgba(245, 245, 245, ${b.a})`);
-    g.addColorStop(0.55, `rgba(215, 215, 215, ${b.a * 0.55})`);
-    g.addColorStop(1, 'rgba(180, 180, 180, 0)');
+    g.addColorStop(0, `rgba(235, 240, 245, ${b.a})`);
+    g.addColorStop(0.62, `rgba(210, 216, 224, ${b.a * 0.95})`);
+    g.addColorStop(0.84, `rgba(185, 192, 200, ${b.a * 0.48})`);
+    g.addColorStop(1, 'rgba(170, 178, 188, 0)');
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
