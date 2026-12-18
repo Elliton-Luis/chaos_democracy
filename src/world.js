@@ -1520,7 +1520,7 @@ export class World {
     return null;
   }
 
-  spawnGrenade({ id, shooterId, grenadeType, origin, velocity, fuse = 2.0, color = 0x4d7c0f }) {
+  spawnGrenade({ id, shooterId, grenadeType, origin, velocity, fuse = 2.0, color = 0x4d7c0f, directImpactDamage = 0, weaponId = null }) {
     if (this.grenades.has(id)) return this.grenades.get(id);
 
     if (this.grenades.size >= 16) {
@@ -1566,6 +1566,9 @@ export class World {
       group,
       ember,
       extinguished,
+      directImpactDamage,
+      weaponId,
+      impactHitIds: new Set(),
     };
     this.grenades.set(id, g);
     return g;
@@ -1583,7 +1586,7 @@ export class World {
     return g;
   }
 
-  stepGrenades(dt, onBounce, onDetonate) {
+  stepGrenades(dt, onBounce, onDetonate, players = null, onDirectHit = null) {
     const toDetonate = [];
     const r = 0.14;
     const maxBound = this.mapData.size / 2 - r;
@@ -1668,6 +1671,25 @@ export class World {
         g.vz *= slideDrag;
       } else {
         g.y = nextY;
+      }
+
+      // 3. Impacto direto das granadas de lançadores (MGL / Recursão) em jogadores rivais
+      if (g.directImpactDamage > 0 && players && onDirectHit) {
+        const hitR = PLAYER.RADIUS + r + 0.16;
+        const hitRSq = hitR * hitR;
+        for (const p of players.values()) {
+          if (!p.alive || p.id === g.shooterId || g.impactHitIds.has(p.id)) continue;
+          const dx = g.x - p.x;
+          const dz = g.z - p.z;
+          if (dx * dx + dz * dz <= hitRSq && g.y >= p.y - 0.1 && g.y <= p.y + PLAYER.HEIGHT + 0.15) {
+            g.impactHitIds.add(p.id);
+            g.vx *= -0.35;
+            g.vz *= -0.35;
+            g.vy = Math.max(1.5, Math.abs(g.vy) * 0.35);
+            onDirectHit(g, p);
+            break;
+          }
+        }
       }
 
       g.group.position.set(g.x, g.y, g.z);

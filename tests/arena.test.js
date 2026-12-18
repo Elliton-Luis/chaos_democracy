@@ -698,6 +698,69 @@ test('Hub de Armas (M) em partida permite escolher as 3 armas antes de confirmar
   assert.equal(local.weaponSwitchReadyAt, 5000 + PLAYER.WEAPON_SWITCH_COOLDOWN_MS);
 });
 
+test('crossbow é hitkill na cabeça, sniper nerfada, lançadores dão dano de impacto, flash cega só quem acerta e camuflagem some ao trocar de arma', () => {
+  // 1. Crossbow hitkill headshot em qualquer distância
+  assert.ok(computeWeaponDamage(WEAPONS.crossbow, true, 10) >= 100);
+  assert.ok(computeWeaponDamage(WEAPONS.crossbow, true, 80) >= 100);
+
+  // 2. Sniper nerfada para favorecer trocação
+  assert.ok(WEAPONS.sniper.damage <= 36 && WEAPONS.sniper.rpm <= 30 && WEAPONS.sniper.headshotFarDamage <= 60);
+
+  // 3. Granadas de lançadores (MGL e Recursão) têm dano de impacto direto
+  assert.ok(WEAPONS.grenade_launcher.directImpactDamage >= 30);
+  assert.ok(WEAPONS.recursion_launcher.directImpactDamage >= 25);
+  const world = Object.assign(Object.create(World.prototype), {
+    scene: new THREE.Scene(), mapData: { size: 40 }, colliders: [], ramps: [], grenades: new Map(),
+  });
+  const target = { id: 't', alive: true, x: 1, y: 0, z: 0 };
+  const players = new Map([['t', target]]);
+  const g = world.spawnGrenade({
+    id: 'g1', shooterId: 's', grenadeType: 'mgl',
+    origin: { x: 0.9, y: 1.0, z: 0 }, velocity: { x: 4, y: 0, z: 0 },
+    fuse: 2, color: 0xf97316, directImpactDamage: 35, weaponId: 'grenade_launcher',
+  });
+  const impacts = [];
+  world.stepGrenades(1 / 60, null, null, players, (gr, victim) => impacts.push([gr.directImpactDamage, victim.id]));
+  assert.deepEqual(impacts, [[35, 't']]);
+  world.removeGrenade(g.id);
+
+  // 4. Pistola Clarão cega por 3s APENAS o alvo atingido
+  assert.equal(WEAPONS.flash_pistol.hitEffect, 'flash');
+  assert.equal(WEAPONS.flash_pistol.blindDuration, 3.0);
+  const hitVictim = { id: 'v', alive: true, x: 0, y: 0, z: 0, oddStatus: {} };
+  const flashGame = Object.assign(Object.create(Game.prototype), {
+    localPlayer: hitVictim, players: new Map([['v', hitVictim]]), _flashBlind: 0,
+    ui: { setFlashBlind() {} }, audio: { playFlashbang() {} }, world: { addImpactSparks() {} },
+  });
+  flashGame._applyOddWeaponEffect({ kind: 'flash', targetId: 'v', weaponId: 'flash_pistol' });
+  assert.equal(flashGame._flashBlind, 1.0);
+
+  // 5. Camuflagem Óptica (secundária): invisível 10s, cooldown 30s, aparece imediatamente ao trocar de arma
+  assert.ok(WEAPONS.cloak_device.isCloak && WEAPON_CATEGORIES.secondary.includes('cloak_device'));
+  assert.equal(WEAPONS.cloak_device.cloakDuration, 10);
+  assert.equal(WEAPONS.cloak_device.cloakCooldown, 30);
+  const cloaker = {
+    id: 'c', alive: true, weaponId: 'cloak_device', x: 0, y: 0, z: 0,
+    cloakUntil: 0, cloakInvisible: false,
+    setWeaponModel(id) { this.weaponId = id; },
+  };
+  const cloakGame = Object.assign(Object.create(Game.prototype), {
+    isHost: true, localPlayer: cloaker, players: new Map([['c', cloaker]]),
+    weapon: new Weapon(WEAPONS.cloak_device), _gameTimeMs: 1000, _cloakReadyAt: 0,
+    _setScoped() {}, ui: { setActiveWeapon() {}, updateWeapon() {} },
+    audio: { playWindBurst() {}, playWeaponSwitch() {}, playEmptyClick() {} },
+    world: { addSmokePuff() {} }, net: { broadcastEvent() {} },
+  });
+  cloakGame._performLocalShot();
+  assert.equal(cloaker.cloakInvisible, true);
+  assert.equal(cloaker.cloakUntil, 11_000);
+  assert.equal(cloakGame._cloakReadyAt, 31_000);
+  // Trocou de arma -> aparece na hora independente do tempo restante!
+  cloakGame._switchLocalWeapon('ak47');
+  assert.equal(cloaker.cloakInvisible, false);
+  assert.equal(cloaker.cloakUntil, 0);
+});
+
 test('túneis subterrâneos dos mapas permitem descer abaixo de y=0 sem cair no vazio', () => {
   assert.ok(MAPS.pyramid_ruins && MAPS.pyramid_oasis && MAPS.canyon_fortress);
   const map = MAPS.pyramid_ruins;

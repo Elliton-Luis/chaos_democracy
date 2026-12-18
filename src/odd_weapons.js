@@ -44,6 +44,10 @@ export const ODD_WEAPONS = [
     { penetration: true, penetrationBodyDamage: 20, penetrationHeadDamage: 32, chain: { range: 5.2, damage: [18] }, damage: 36, headshotMultiplier: 1.6, rpm: 86, magSize: 8, reloadTime: 1.8, maxRange: 80, spread: 0.01, adsSpread: 0.002, tracerDuration: 0.14, tracerSpeed: 230, soundProfile: 'railgun' }),
   sidearm('mortar_pistol', 49, 'Pistola Morteiro', 'MORTEIRO', 'Lança mini-granada que quica 1 vez e explode (82 de dano em área)', 0xef4444,
     { explosive: true, projectileSpeed: 26, projectileGravity: 10, projectileLifetime: 2.0, projectileBounces: 1, splashRadius: 3.5, damage: 82, magSize: 1, rpm: 48, reloadTime: 1.9, recoilKick: 0.09, cameraKick: 0.04, soundProfile: 'grenade_launcher' }),
+  sidearm('flash_pistol', 50, 'Pistola Clarão', 'FLASH', 'Acertou um rival? Deixa ele cego por 3s (só se acertar!) · 14 dano', 0xfef9c3,
+    { hitEffect: 'flash', blindDuration: 3.0, damage: 14, headshotMultiplier: 1.4, rpm: 48, magSize: 2, reloadTime: 2.1, maxRange: 70, spread: 0.01, adsSpread: 0.002, tracerDuration: 0.14, tracerSpeed: 240, soundProfile: 'railgun' }),
+  sidearm('cloak_device', 51, 'Camuflagem Óptica', 'INVISÍVEL', 'Invisível por 10s (30s cooldown) · Aparece na hora se trocar de arma', 0xa5b4fc,
+    { isCloak: true, cloakDuration: 10, cloakCooldown: 30, damage: 0, rpm: 60, magSize: 1, reloadTime: 0, soundProfile: 'wind' }),
 
   melee('stop_sign', 35, 'Placa de Trânsito PARE', 'PARE', 'Pancada pesada · Escudo reduz dano de rivais em 60% por 1,5s',
     { damage: 34, rpm: 50, range: 2.7, swingType: 'heavy', moveSpeedMult: 0.96 },

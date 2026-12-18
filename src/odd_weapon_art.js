@@ -1,5 +1,18 @@
 // Silhuetas 64×36: a frente do item aponta para a direita. A mesma arte vira ícone e malha 3D.
 export const ODD_WEAPON_ART = {
+  flash_pistol: (p) => {
+    p(12, 15, 32, 8, '#e2e8f0'); p(14, 15, 28, 2, '#ffffff');
+    p(15, 22, 8, 10, '#334155'); p(25, 11, 16, 4, '#facc15');
+    p(44, 12, 10, 13, '#fbbf24'); p(52, 10, 6, 17, '#fef08a');
+    p(56, 13, 4, 11, '#ffffff'); p(22, 17, 14, 3, '#fde047');
+  },
+  cloak_device: (p) => {
+    // Dispositivo futurista de camuflagem óptica (empunhadura + núcleo roxo/ciano)
+    p(14, 21, 9, 11, '#1e293b'); p(16, 22, 5, 8, '#334155');
+    p(12, 13, 30, 10, '#312e81'); p(14, 14, 26, 3, '#6366f1');
+    p(40, 10, 12, 16, '#4338ca'); p(43, 12, 8, 12, '#a5b4fc');
+    p(52, 13, 5, 10, '#c7d2fe'); p(24, 16, 12, 4, '#38bdf8');
+  },
   recursion_launcher: (p) => {
     // Coronha + cabo
     p(4, 15, 14, 7, '#1e293b'); p(6, 15, 10, 2, '#475569');

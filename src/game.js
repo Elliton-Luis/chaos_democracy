@@ -170,6 +170,7 @@ export class Game {
     this._pendingExplosions = [];
     this._pendingBurst = null;
     this._flashBlind = 0;
+    this._cloakReadyAt = 0;
     this._secretPortalCooldown = 0;
     this._mapVoteOpen = false;
     this._mapVoteActive = false;
@@ -384,7 +385,13 @@ export class Game {
 
     this.input.onScopeToggle = () => {
       if (!this.localPlayer?.alive || this.weapon.reloading) return;
-      if (this.weapon.config.melee) {
+      if (this.weapon.config.isCloak) {
+        const invisRem = Math.max(0, ((local.cloakUntil || 0) - this._gameTimeMs) / 1000);
+        const cdRem = Math.max(0, (this._cloakReadyAt - this._gameTimeMs) / 1000);
+        const label = invisRem > 0.05 ? `INVIS ${Math.ceil(invisRem)}s` : cdRem > 0.05 ? `${Math.ceil(cdRem)}s` : 'PRONTO';
+        const sub = invisRem > 0.05 ? 'INVISÍVEL' : cdRem > 0.05 ? 'COOLDOWN' : '10s';
+        this.ui.updateWeapon(label, false, 0, sub);
+      } else if (this.weapon.config.melee) {
         this._performMeleeSkill();
         return;
       }
@@ -808,6 +815,7 @@ export class Game {
     this._firePatches.clear();
     this._pendingExplosions = [];
     this._flashBlind = 0;
+    this._cloakReadyAt = 0;
     this._secretPortalCooldown = 0;
     this._mapVoteOpen = false;
     this._mapVoteActive = false;
@@ -1128,6 +1136,7 @@ export class Game {
     this._resetFlagRound();
     this._pendingExplosions = [];
     this._flashBlind = 0;
+    this._cloakReadyAt = 0;
     this._secretPortalCooldown = 0;
     this.ui.setFlashBlind(0);
     this.interpolator.clearAll();
@@ -1164,6 +1173,11 @@ export class Game {
     if (!cfg || !this.localPlayer) return;
 
     this._setScoped(false);
+    // Se tirou a Camuflagem Óptica da mão, aparece imediatamente independente do tempo!
+    if (this.localPlayer && cfg.id !== 'cloak_device' && (this.localPlayer.cloakUntil > 0 || this.localPlayer.cloakInvisible)) {
+      this.localPlayer.cloakUntil = 0;
+      this.localPlayer.cloakInvisible = false;
+    }
     this.weapon.setWeapon(cfg, false);
     this.localPlayer.setWeaponModel(cfg.id);
     this.ui.setActiveWeapon(cfg);
@@ -1257,6 +1271,10 @@ export class Game {
       player.loadout[category] = weaponId;
     }
     if (player !== this.localPlayer) {
+      if (weaponId !== 'cloak_device') {
+        player.cloakUntil = 0;
+        player.cloakInvisible = false;
+      }
       if (player.weaponId !== weaponId) player.setWeaponModel(weaponId);
       return;
     }
@@ -2061,7 +2079,18 @@ export class Game {
         break;
       }
       case MSG.WEAPON_EFFECT: {
-        if (!this.isHost) this._applyOddWeaponEffect(msg);
+        if (this.isHost) {
+          if (msg.kind === 'cloak') {
+            const p = this.players.get(peerId);
+            const cCfg = WEAPONS.cloak_device;
+            if (p?.alive && p.weaponId === 'cloak_device' && this._gameTimeMs >= (p.cloakReadyAt ?? 0)) {
+              p.cloakReadyAt = this._gameTimeMs + cCfg.cloakCooldown * 1000;
+              this._emitOddWeaponEffect({ kind: 'cloak', targetId: peerId, weaponId: 'cloak_device', durationMs: cCfg.cloakDuration * 1000 });
+            }
+          }
+        } else {
+          this._applyOddWeaponEffect(msg);
+        }
         break;
       }
 
@@ -2682,6 +2711,27 @@ export class Game {
       if (!Number.isFinite(durationMs) || durationMs < 1000 || durationMs > 5000) return;
       p.oddStatus.overdrive = { until: this._gameTimeMs + durationMs, speedBoost: WEAPONS.overdrive_pistol.speedBoost };
     }
+    if (kind === 'flash') {
+      if (p === this.localPlayer) {
+        const blindSec = WEAPONS[weaponId]?.blindDuration ?? 3.0;
+        const strength = blindSec / GRENADES.flash.blindDuration;
+        this._flashBlind = Math.max(this._flashBlind, strength);
+        this.ui.setFlashBlind(Math.min(1, this._flashBlind));
+        this.audio.playFlashbang(1);
+      }
+      this.world.addImpactSparks({ x: p.x, y: p.y + 1.4, z: p.z }, null, 0xfef9c3, 10);
+      return;
+    }
+    if (kind === 'cloak') {
+      const dur = Math.min(10_000, Math.max(1000, Number(durationMs) || 10_000));
+      if (p.weaponId === 'cloak_device') {
+        p.cloakUntil = this._gameTimeMs + dur;
+        p.cloakInvisible = true;
+      }
+      this.world.addSmokePuff({ x: p.x, y: p.y + 1.0, z: p.z }, { color: 0xa5b4fc, startScale: 0.7, endScale: 1.5, duration: 0.45 });
+      if (p === this.localPlayer) this.audio.playWindBurst(true, true);
+      return;
+    }
     if (kind === 'reveal') {
       if (shooterId === this.localPlayer?.id) p.oddStatus.reveal = this._gameTimeMs + 4000;
       return;
@@ -2786,6 +2836,8 @@ export class Game {
       if (weaponCfg.hitEffect && victim?.alive && victim.health < healthBefore) {
         if (weaponCfg.hitEffect === 'reveal') {
           this._emitOddWeaponEffect({ kind: 'reveal', shooterId, targetId: victimId, weaponId: weaponCfg.id });
+        } else if (weaponCfg.hitEffect === 'flash') {
+          this._emitOddWeaponEffect({ kind: 'flash', shooterId, targetId: victimId, weaponId: weaponCfg.id });
         } else if (weaponCfg.hitEffect === 'rhythm') {
           const shooter = this.players.get(shooterId);
           const beat = shooter?.oddStatus.rhythm;
@@ -3128,6 +3180,9 @@ export class Game {
     victim.health = 0;
     victim.spawnProtectionTimer = 0;
     victim.weaponSwitchReadyAt = 0;
+    victim.cloakUntil = 0;
+    victim.cloakInvisible = false;
+    victim.cloakReadyAt = 0;
     victim.abilityReadyAt?.clear?.();
     victim.oddSkillReady?.clear?.();
     victim.setAlive(false);
@@ -3190,6 +3245,7 @@ export class Game {
       this._grenadeCooldowns = { frag: 0, flash: 0, recursion: 0, molotov: 0 };
       this._lastUtilityThrowAt.clear();
       this._skillCooldowns.clear();
+      this._cloakReadyAt = 0;
       this.ui.updateGrenadeCooldowns(this._grenadeCooldowns, Boolean(this._chaosEffects.infiniteAmmo));
       this._updateWeaponSwitchHud();
       this.ui.updateHealth(0, PLAYER.MAX_HEALTH);
@@ -3601,7 +3657,13 @@ export class Game {
         if (this.weapon.config.isThrowingKnife && !(local.oddStatus.startle > this._gameTimeMs)) this._performLocalShot();
       }
 
-      if (this.weapon.config.melee) {
+      if (this.weapon.config.isCloak) {
+        const invisRem = Math.max(0, ((local.cloakUntil || 0) - this._gameTimeMs) / 1000);
+        const cdRem = Math.max(0, (this._cloakReadyAt - this._gameTimeMs) / 1000);
+        const label = invisRem > 0.05 ? `INVIS ${Math.ceil(invisRem)}s` : cdRem > 0.05 ? `${Math.ceil(cdRem)}s` : 'PRONTO';
+        const sub = invisRem > 0.05 ? 'INVISÍVEL' : cdRem > 0.05 ? 'COOLDOWN' : '10s';
+        this.ui.updateWeapon(label, false, 0, sub);
+      } else if (this.weapon.config.melee) {
         const sk = this.weapon.config.skill;
         const rem = this._skillCooldowns.get(this.weapon.config.id) || 0;
         const battery = this.weapon.config.usesBattery ? {
@@ -3727,8 +3789,15 @@ export class Game {
       }
     });
 
+    // Atualiza invisibilidade da Camuflagem Óptica (expira em 10s ou imediatamente ao trocar de arma)
+    for (const p of this.players.values()) {
+      const stillCloaked = p.alive && p.weaponId === 'cloak_device' && (p.cloakUntil || 0) > this._gameTimeMs;
+      if (!stillCloaked && p.cloakUntil) p.cloakUntil = 0;
+      p.cloakInvisible = stillCloaked;
+    }
+
     this._stepFirePatches(dt);
-    // Atualiza granadas, flash e bombas de recursão em voo
+    // Atualiza granadas, flash e bombas de recursão em voo (com dano de impacto direto para lançadores!)
     this.world.stepGrenades(
       dt,
       () => this.audio.playBounce(),
@@ -3737,6 +3806,13 @@ export class Game {
           this._hostDetonateGrenade(grenade, point);
         } else {
           this.world.removeGrenade(grenade.id);
+        }
+      },
+      this.players,
+      (grenade, victim) => {
+        this.world.addImpactSparks({ x: grenade.x, y: grenade.y, z: grenade.z }, null, 0xf97316, 8);
+        if (this.isHost && grenade.directImpactDamage > 0) {
+          this._hostProcessHit(grenade.shooterId, victim.id, grenade.directImpactDamage, false, false, grenade.weaponId);
         }
       }
     );
@@ -3857,6 +3933,7 @@ export class Game {
 
     this._markChaosShooter(this.players.get(shooterId));
     this.audio.playThrow();
+    const launcherWeapon = msg.weaponId && WEAPONS[msg.weaponId]?.isGrenadeLauncher ? WEAPONS[msg.weaponId] : null;
     this.world.spawnGrenade({
       id: msg.id,
       shooterId,
@@ -3865,6 +3942,8 @@ export class Game {
       velocity: msg.velocity,
       fuse: cfg.fuse,
       color: cfg.color,
+      directImpactDamage: launcherWeapon?.directImpactDamage || 0,
+      weaponId: launcherWeapon?.id || null,
     });
 
     if (this.isHost) {
@@ -4619,6 +4698,26 @@ export class Game {
       return;
     }
 
+    // Camuflagem Óptica: fica invisível por 10s (30s cooldown) enquanto segurar a arma
+    if (cfg.isCloak) {
+      if (this._gameTimeMs < this._cloakReadyAt) {
+        this.audio.playEmptyClick();
+        return;
+      }
+      this._cloakReadyAt = this._gameTimeMs + (cfg.cloakCooldown || 30) * 1000;
+      const durationMs = (cfg.cloakDuration || 10) * 1000;
+      local.cloakUntil = this._gameTimeMs + durationMs;
+      local.cloakInvisible = true;
+      local.cloakReadyAt = this._cloakReadyAt;
+      if (this.isHost) {
+        this._emitOddWeaponEffect({ kind: 'cloak', targetId: local.id, weaponId: cfg.id, durationMs });
+      } else {
+        this._applyOddWeaponEffect({ kind: 'cloak', targetId: local.id, weaponId: cfg.id, durationMs });
+        this.net.broadcastEvent({ type: MSG.WEAPON_EFFECT, kind: 'cloak', targetId: local.id, weaponId: cfg.id, durationMs });
+      }
+      return;
+    }
+
     // Disparar encerra imediatamente a proteção de respawn
     local.spawnProtectionTimer = 0;
     this._markChaosShooter(local);
@@ -4683,12 +4782,15 @@ export class Game {
           velocity: gVel,
           fuse: gCfg.fuse,
           color: gCfg.color,
+          directImpactDamage: cfg.directImpactDamage || 0,
+          weaponId: cfg.id,
         });
         this.net.broadcastEvent({
           type: MSG.GRENADE_THROW,
           id: gId,
           shooterId: local.id,
           grenadeType: gCfg.id,
+          weaponId: cfg.id,
           origin: gOrigin,
           velocity: gVel,
         });
@@ -4858,7 +4960,7 @@ export class Game {
       if (p.nameTag || p.spotMarker) {
         markerBounds.center.set(p.x, p.y + 2.3, p.z);
         markerBounds.radius = 3.4 + (p.chaosBodyScale ?? 1);
-        if (!p.alive || p.chaosInvisible || !markerFrustum.intersectsSphere(markerBounds)) {
+        if (!p.alive || p.chaosInvisible || p.cloakInvisible || !markerFrustum.intersectsSphere(markerBounds)) {
           if (p.nameTag) p.nameTag.visible = false;
           if (p.spotMarker) p.spotMarker.visible = false;
         } else {
