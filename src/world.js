@@ -48,14 +48,15 @@ export class World {
     this.scene.fog = new THREE.Fog(fogColor, size * 0.65, size * 1.95);
 
     // Domo de céu pré-assado (1 draw call): gradiente suave do horizonte claro até o azul do topo
-    const skyGeo = new THREE.SphereGeometry(Math.max(150, size * 2.1), 16, 10);
+    const skyRadius = Math.min(320, Math.max(150, size * 1.9));
+    const skyGeo = new THREE.SphereGeometry(skyRadius, 16, 10);
     const skyPos = skyGeo.attributes.position;
     const skyColors = new Float32Array(skyPos.count * 3);
     const topCol = new THREE.Color(skyColor).offsetHSL(0, 0.04, -0.05);
     const horizonCol = new THREE.Color(fogColor).lerp(new THREE.Color(0xf4f8fc), 0.35);
     const cTmp = new THREE.Color();
     for (let i = 0; i < skyPos.count; i++) {
-      const ny = Math.max(0, Math.min(1, (skyPos.getY(i) / (Math.max(150, size * 2.1)) + 0.15) / 1.15));
+      const ny = Math.max(0, Math.min(1, (skyPos.getY(i) / skyRadius + 0.15) / 1.15));
       cTmp.copy(horizonCol).lerp(topCol, Math.pow(ny, 0.72));
       skyColors[i * 3] = cTmp.r;
       skyColors[i * 3 + 1] = cTmp.g;
@@ -243,7 +244,17 @@ export class World {
       foliage: makeMat(this.textures.treeFoliage, 0x264d23, false),
     };
 
-    const floorMat = this.materials[this.mapData.floorMat] || this.materials.floor;
+    const rawFloorMat = this.materials[this.mapData.floorMat] || this.materials.floor;
+    // O piso (PlaneGeometry) não usa vertexColors; evita chão preto quando floorMat é 'rust'/'brick'!
+    const floorMat = rawFloorMat.vertexColors
+      ? new THREE.MeshLambertMaterial({
+          color: rawFloorMat.color.getHex(),
+          map: rawFloorMat.map,
+          flatShading: true,
+          vertexColors: false,
+        })
+      : rawFloorMat;
+    if (floorMat !== rawFloorMat) this.materials._floorRuntime = floorMat;
     this.baseFloorMaterial = floorMat;
     this.floors = [];
     const holes = this.mapData.groundHoles ?? [];

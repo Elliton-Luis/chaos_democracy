@@ -116,7 +116,7 @@ export class Game {
 
     // Three.js (sem sombras dinâmicas nem pós-processamento pesado — máximo FPS)
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, 220);
+    this.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, 420);
     this.camera.rotation.order = 'YXZ';
     this.scene.add(this.camera);
 

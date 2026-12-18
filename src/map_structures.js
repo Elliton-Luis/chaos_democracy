@@ -1136,20 +1136,23 @@ export function enhanceClassicMaps(maps) {
     maps.snow_fort.summary = `${maps.snow_fort.size}×${maps.snow_fort.size} · Iglus, forte, casa 2 andares, túnel ártico e torre 20m`;
   }
 
-  // ice_rink: size 100 (half = 50), casa de gelo escura com pedra e neve + árvores + caixas!
+  // ice_rink: size 100 (half = 50), casa de gelo escura com pedra e neve + torre de vigia + túnel sob o lago + colunatas!
   if (maps.ice_rink) {
     applyStructure(maps.ice_rink, makeIceHouse({ x: -38, z: 38, w: 11.5, d: 10.5, floors: 2 }));
     applyStructure(maps.ice_rink, makeIceHouse({ x: 38, z: -38, w: 11.0, d: 10.0, floors: 2 }));
+    applyStructure(maps.ice_rink, makePureParkourTower({ x: -39, z: -18, height: 18, size: 5.4, mat: 'darkStone', trimMat: 'snow', padMat: 'wood' }));
+    applyStructure(maps.ice_rink, makeUndergroundTunnel({ x: 0, z: 39, axis: 'x', chamberLen: 18, rampLen: 7.2, width: 4.4, depth: 3.5, mat: 'darkStone', floorMat: 'concrete' }));
     maps.ice_rink.obstacles.push(
+      ...makePillarColonnade({ x: 39, z: 0, count: 4, spacing: 4.6, axis: 'z', height: 6.2, mat: 'darkStone', withBeam: true }),
       ...makeStackedCrates({ x: 38, z: 38, mat: 'darkStone', altMat: 'snow', variant: 0 }),
       ...makeStackedCrates({ x: -38, z: -38, mat: 'crate', altMat: 'ice', variant: 1 }),
     );
     addTrees(maps.ice_rink, [
-      { x: -45, z: -20, scale: 1.15 }, { x: 45, z: 20, scale: 1.15 },
+      { x: -45, z: -30, scale: 1.15 }, { x: 45, z: 20, scale: 1.15 },
       { x: -45, z: 16, scale: 1.1 }, { x: 45, z: -16, scale: 1.1 },
       { x: -22, z: -44, scale: 1.1 }, { x: 22, z: 44, scale: 1.1 },
     ]);
-    maps.ice_rink.summary = `${maps.ice_rink.size}×${maps.ice_rink.size} · Lago congelado, casas de pedra escura e neve`;
+    maps.ice_rink.summary = `${maps.ice_rink.size}×${maps.ice_rink.size} · Lago congelado, casas de pedra, túnel e torre 18m`;
   }
 }
 
@@ -1158,51 +1161,49 @@ export function enhanceSkyMaps(maps) {
   if (maps.sky_foundry) {
     const m = maps.sky_foundry;
     const structs = [
-      makeIndustrialBuilding({ x: -52, z: -48, w: 14.5, d: 12.0, height: 7.2, wallMat: 'concrete', trimMat: 'rust', floorMat: 'concrete', roofMat: 'rust' }),
-      makeIndustrialBuilding({ x: 52, z: 46, w: 14.5, d: 12.0, height: 7.2, wallMat: 'concrete', trimMat: 'rust', floorMat: 'concrete', roofMat: 'rust' }),
-      makeIndustrialSilos({ x: 52, z: -48, mat: 'rust', trimMat: 'concrete', padMat: 'crate' }),
-      makeIndustrialSilos({ x: -50, z: 46, mat: 'rust', trimMat: 'concrete', padMat: 'crate' }),
-      makeMultiStoryHouse({ x: -54, z: -14, w: 12.0, d: 11.0, floors: 3, wallMat: 'concrete', interiorMat: 'rust', floorMat: 'rust', roofMat: 'rust' }),
-      makeMultiStoryHouse({ x: 54, z: -14, w: 11.5, d: 10.5, floors: 2, wallMat: 'rust', interiorMat: 'concrete', floorMat: 'concrete', roofMat: 'rust' }),
+      makeIndustrialBuilding({ x: -52, z: -50, w: 14.5, d: 12.0, height: 7.2, wallMat: 'concrete', trimMat: 'rust', floorMat: 'concrete', roofMat: 'rust' }),
+      makeIndustrialBuilding({ x: 52, z: 50, w: 14.5, d: 12.0, height: 7.2, wallMat: 'concrete', trimMat: 'rust', floorMat: 'concrete', roofMat: 'rust' }),
+      makeIndustrialSilos({ x: 52, z: -50, mat: 'rust', trimMat: 'concrete', padMat: 'crate' }),
+      makeIndustrialSilos({ x: -50, z: 50, mat: 'rust', trimMat: 'concrete', padMat: 'crate' }),
+      makeMultiStoryHouse({ x: -56, z: -18, w: 12.0, d: 11.0, floors: 3, wallMat: 'concrete', interiorMat: 'rust', floorMat: 'rust', roofMat: 'rust' }),
+      makeMultiStoryHouse({ x: 56, z: -18, w: 11.5, d: 10.5, floors: 2, wallMat: 'rust', interiorMat: 'concrete', floorMat: 'concrete', roofMat: 'rust' }),
     ];
     for (const s of structs) {
       m.obstacles.push(...s.obstacles);
       m.ramps.push(...s.ramps);
     }
     m.obstacles.push(
-      ...makeStackedCrates({ x: -22, z: -52, mat: 'crate', altMat: 'rust', variant: 0 }),
-      ...makeStackedCrates({ x: 22, z: -52, mat: 'rust', altMat: 'crate', variant: 1 }),
-      ...makeStackedCrates({ x: -24, z: 52, mat: 'crate', altMat: 'wood', variant: 0 }),
-      ...makeStackedCrates({ x: 24, z: 52, mat: 'wood', altMat: 'crate', variant: 1 }),
-      ...makeStackedCrates({ x: 0, z: 26, mat: 'crate', altMat: 'rust', variant: 0 }),
-      ...makeStackedCrates({ x: -34, z: -52, mat: 'crate', altMat: 'rust', variant: 1 }),
+      ...makeStackedCrates({ x: -24, z: -56, mat: 'crate', altMat: 'rust', variant: 0 }),
+      ...makeStackedCrates({ x: 24, z: -56, mat: 'rust', altMat: 'crate', variant: 1 }),
+      ...makeStackedCrates({ x: -24, z: 56, mat: 'crate', altMat: 'wood', variant: 0 }),
+      ...makeStackedCrates({ x: 24, z: 56, mat: 'wood', altMat: 'crate', variant: 1 }),
+      ...makeStackedCrates({ x: -34, z: -56, mat: 'crate', altMat: 'rust', variant: 1 }),
     );
-    m.summary = '144×144 · Fundição industrial, silos, prédios, caixas e torres 24m';
+    m.summary = '144×144 · Complexo de fundição, silos, muralha sul, túnel e torres 24m';
   }
 
   if (maps.sky_citadel) {
     const m = maps.sky_citadel;
     const structs = [
-      makeMultiStoryHouse({ x: -52, z: -48, w: 13.0, d: 12.0, floors: 3, wallMat: 'brick', interiorMat: 'concrete', floorMat: 'wood', roofMat: 'concrete' }),
-      makeMultiStoryHouse({ x: 52, z: -48, w: 12.0, d: 11.0, floors: 2, wallMat: 'brick', interiorMat: 'concrete', floorMat: 'wood', roofMat: 'concrete' }),
-      makeMultiStoryHouse({ x: -50, z: 46, w: 12.0, d: 11.0, floors: 2, wallMat: 'concrete', interiorMat: 'brick', floorMat: 'wood', roofMat: 'brick' }),
-      makeMultiStoryHouse({ x: 50, z: 46, w: 13.0, d: 12.0, floors: 3, wallMat: 'brick', interiorMat: 'concrete', floorMat: 'wood', roofMat: 'concrete' }),
+      makeMultiStoryHouse({ x: -52, z: -50, w: 13.0, d: 12.0, floors: 3, wallMat: 'brick', interiorMat: 'concrete', floorMat: 'wood', roofMat: 'concrete' }),
+      makeMultiStoryHouse({ x: 52, z: -50, w: 12.0, d: 11.0, floors: 2, wallMat: 'brick', interiorMat: 'concrete', floorMat: 'wood', roofMat: 'concrete' }),
+      makeMultiStoryHouse({ x: -50, z: 50, w: 12.0, d: 11.0, floors: 2, wallMat: 'concrete', interiorMat: 'brick', floorMat: 'wood', roofMat: 'brick' }),
+      makeMultiStoryHouse({ x: 50, z: 50, w: 13.0, d: 12.0, floors: 3, wallMat: 'brick', interiorMat: 'concrete', floorMat: 'wood', roofMat: 'concrete' }),
     ];
     for (const s of structs) {
       m.obstacles.push(...s.obstacles);
       m.ramps.push(...s.ramps);
     }
     m.obstacles.push(
-      ...makePillarColonnade({ x: -54, z: -14, count: 5, spacing: 4.8, axis: 'z', height: 7.5, width: 1.2, mat: 'brick', withBeam: true }),
-      ...makePillarColonnade({ x: 54, z: -14, count: 5, spacing: 4.8, axis: 'z', height: 7.5, width: 1.2, mat: 'brick', withBeam: true }),
-      ...makeStackedCrates({ x: -22, z: -52, mat: 'crate', altMat: 'wood', variant: 0 }),
-      ...makeStackedCrates({ x: 22, z: -52, mat: 'wood', altMat: 'crate', variant: 1 }),
-      ...makeStackedCrates({ x: -24, z: 52, mat: 'crate', altMat: 'wood', variant: 0 }),
-      ...makeStackedCrates({ x: 24, z: 52, mat: 'wood', altMat: 'crate', variant: 1 }),
-      ...makeStackedCrates({ x: 0, z: 26, mat: 'crate', altMat: 'wood', variant: 0 }),
-      ...makeStackedCrates({ x: 34, z: -52, mat: 'wood', altMat: 'crate', variant: 1 }),
+      ...makePillarColonnade({ x: -56, z: -18, count: 4, spacing: 4.8, axis: 'z', height: 7.5, width: 1.2, mat: 'brick', withBeam: true }),
+      ...makePillarColonnade({ x: 56, z: -18, count: 4, spacing: 4.8, axis: 'z', height: 7.5, width: 1.2, mat: 'brick', withBeam: true }),
+      ...makeStackedCrates({ x: -24, z: -56, mat: 'crate', altMat: 'wood', variant: 0 }),
+      ...makeStackedCrates({ x: 24, z: -56, mat: 'wood', altMat: 'crate', variant: 1 }),
+      ...makeStackedCrates({ x: -24, z: 56, mat: 'crate', altMat: 'wood', variant: 0 }),
+      ...makeStackedCrates({ x: 24, z: 56, mat: 'wood', altMat: 'crate', variant: 1 }),
+      ...makeStackedCrates({ x: 34, z: -56, mat: 'wood', altMat: 'crate', variant: 1 }),
     );
-    m.summary = '144×144 · Prédios da cidadela, colunatas, caixas e torres 24m';
+    m.summary = '144×144 · Fortaleza, muralha sul, colunatas, catacumbas e torres 24m';
   }
 }
 
