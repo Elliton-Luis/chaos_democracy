@@ -99,6 +99,11 @@ export function computeWeaponDamage(weaponCfg, isHead, distance = 0, hitZone = n
 const _shotDir = new THREE.Vector3();
 const _muzzleOffset = new THREE.Vector3();
 const _tracerStart = new THREE.Vector3();
+const _meleeRay = new THREE.Raycaster();
+const _tmpVecA = new THREE.Vector3();
+const _tmpVecB = new THREE.Vector3();
+const _tmpMat3 = new THREE.Matrix3();
+const MAX_PHYSICS_SUBSTEPS = 4;
 
 export class Game {
   constructor(container) {
@@ -242,6 +247,7 @@ export class Game {
       sfxEnabled: true,
       musicEnabled: true,
       graphics: 'medium',
+      autoFps: true,
       debug: false,
     };
     try {
@@ -259,10 +265,15 @@ export class Game {
     } catch (_) {}
 
     const preset = GRAPHICS_PRESETS[this.settings.graphics] || GRAPHICS_PRESETS.medium;
-    const targetRatio = Math.min(window.devicePixelRatio || 1, preset.scale);
-    this.renderer.setPixelRatio(preset.scale < 1 ? preset.scale : targetRatio);
+    const baseRatio = preset.scale < 1 ? preset.scale : Math.min(window.devicePixelRatio || 1, preset.scale);
+    this._basePixelRatio = baseRatio;
+    this._dynamicPixelRatio = baseRatio;
+    this._autoFpsFrames = 0;
+    this._autoFpsElapsed = 0;
+    this.renderer.setPixelRatio(baseRatio);
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.domElement.classList.toggle('retro-pixel', this.settings.graphics === 'low');
+    this.renderer.domElement.classList.toggle('retro-pixel', this.settings.graphics === 'low' || this.settings.graphics === 'ultra_low');
+    if (this.world) this.world.particleScale = preset.particleScale ?? 1;
 
     this.audio.setMasterVolume(this.settings.volume);
     this.audio.setSfxEnabled(this.settings.sfxEnabled !== false);
@@ -593,8 +604,17 @@ export class Game {
     this._smokeClouds?.clear();
     this.mapData = nextMap;
     this.world = new World(this.scene, this.mapData);
+    const preset = GRAPHICS_PRESETS[this.settings?.graphics] || GRAPHICS_PRESETS.medium;
+    this.world.particleScale = preset.particleScale ?? 1;
     this.world.setHurricane(Boolean(this._chaosEffects?.hurricane));
     this.world.setCompanyRoster(this._companyRoster ?? [], this.players);
+    if (this.camera) {
+      const nextFar = Math.max(180, (this.mapData?.size || 90) * 2.6);
+      if (this.camera.far !== nextFar) {
+        this.camera.far = nextFar;
+        this.camera.updateProjectionMatrix();
+      }
+    }
   }
 
   _startTestRange({ name, skinId, appearance, weaponId }) {
@@ -3395,14 +3415,43 @@ export class Game {
         }
         if (this._matchEnded) {
           this.renderer.render(this.scene, this.camera);
+
+      // Auto-FPS (Resolução Dinâmica): reduz escala suavemente se cair abaixo de 45 FPS e restaura acima de 56 FPS
+      if (this.inMatch && this.settings.autoFps !== false && this._basePixelRatio > 0.55) {
+        this._autoFpsFrames = (this._autoFpsFrames || 0) + 1;
+        this._autoFpsElapsed = (this._autoFpsElapsed || 0) + frameDt;
+        if (this._autoFpsElapsed >= 1.2) {
+          const avgFps = this._autoFpsFrames / this._autoFpsElapsed;
+          const cur = this._dynamicPixelRatio || this._basePixelRatio;
+          let next = cur;
+          if (avgFps < 44 && cur > 0.55) {
+            next = Math.max(0.55, Number((cur - 0.12).toFixed(2)));
+          } else if (avgFps > 56 && cur < this._basePixelRatio) {
+            next = Math.min(this._basePixelRatio, Number((cur + 0.08).toFixed(2)));
+          }
+          if (next !== cur) {
+            this._dynamicPixelRatio = next;
+            this.renderer.setPixelRatio(next);
+            this.renderer.setSize(window.innerWidth, window.innerHeight);
+          }
+          this._autoFpsFrames = 0;
+          this._autoFpsElapsed = 0;
+        }
+      }
           return;
         }
         this._updateLook(frameDt);
 
         this._accumulator += frameDt;
-        while (this._accumulator >= SIMULATION.FIXED_DT && !this._ruleVoteOpen) {
+        let substeps = 0;
+        while (this._accumulator >= SIMULATION.FIXED_DT && !this._ruleVoteOpen && substeps < MAX_PHYSICS_SUBSTEPS) {
           this._accumulator -= SIMULATION.FIXED_DT;
           this._fixedUpdate(SIMULATION.FIXED_DT);
+          substeps++;
+        }
+        // Proteção contra espiral da morte: descarta excesso após um pico de lag
+        if (substeps >= MAX_PHYSICS_SUBSTEPS && this._accumulator > SIMULATION.FIXED_DT) {
+          this._accumulator = 0;
         }
 
         if (!this._ruleVoteOpen) {
@@ -3421,7 +3470,7 @@ export class Game {
           if (this.flagState) this._updateFlagDisplay();
           this.world.updateConfettiMarkers(this.players, this._gameTimeMs, this._chaosEffects.traceShooter, this.localPlayer?.id);
           this._updateFirstPersonWeaponSprite(frameDt);
-          this.world.updateEffects(frameDt, (shot, weaponId) => this._playGhostShot(shot, weaponId));
+          this.world.updateEffects(frameDt, (shot, weaponId) => this._playGhostShot(shot, weaponId), this.camera.quaternion);
           this._updateCompanyBossHud();
         }
       } else if (!this.inMatch) {
@@ -3452,6 +3501,29 @@ export class Game {
       }
       this.audio.updateHurricane(this.inMatch ? this.world.hurricane : null, this.camera.position, frameDt);
       this.renderer.render(this.scene, this.camera);
+
+      // Auto-FPS (Resolução Dinâmica): reduz escala suavemente se cair abaixo de 45 FPS e restaura acima de 56 FPS
+      if (this.inMatch && this.settings.autoFps !== false && this._basePixelRatio > 0.55) {
+        this._autoFpsFrames = (this._autoFpsFrames || 0) + 1;
+        this._autoFpsElapsed = (this._autoFpsElapsed || 0) + frameDt;
+        if (this._autoFpsElapsed >= 1.2) {
+          const avgFps = this._autoFpsFrames / this._autoFpsElapsed;
+          const cur = this._dynamicPixelRatio || this._basePixelRatio;
+          let next = cur;
+          if (avgFps < 44 && cur > 0.55) {
+            next = Math.max(0.55, Number((cur - 0.12).toFixed(2)));
+          } else if (avgFps > 56 && cur < this._basePixelRatio) {
+            next = Math.min(this._basePixelRatio, Number((cur + 0.08).toFixed(2)));
+          }
+          if (next !== cur) {
+            this._dynamicPixelRatio = next;
+            this.renderer.setPixelRatio(next);
+            this.renderer.setSize(window.innerWidth, window.innerHeight);
+          }
+          this._autoFpsFrames = 0;
+          this._autoFpsElapsed = 0;
+        }
+      }
 
       // Diagnóstico F3 atualizado a cada 250ms (sem impacto no frame)
       if (this.settings.debug) {
@@ -4571,7 +4643,10 @@ export class Game {
     let springSelfLaunched = false;
     if (isSkill && skill.type === 'foam') local.oddStatus.foam = this._gameTimeMs + 3500;
     if (isSkill && skill.type === 'grapple') {
-      const [anchor] = new THREE.Raycaster(origin, _shotDir, 1.8, skill.range).intersectObjects(this.world.getSolidMeshes(), false);
+      _meleeRay.set(origin, _shotDir);
+      _meleeRay.near = 1.8;
+      _meleeRay.far = skill.range;
+      const [anchor] = _meleeRay.intersectObjects(this.world.getSolidMeshes(), false);
       if (anchor) {
         grappleAnchored = true;
         const pullSpeed = skill.pullSpeed ?? 27;
@@ -4663,11 +4738,13 @@ export class Game {
       };
       this.world.addMeleeMark(wallImpact.point, wallImpact.normal, 'dent');
     } else if (!utilityOnly && hits.length === 0 && !(isSkill && skill.type === 'guard')) {
-      const wallRay = new THREE.Raycaster(origin, _shotDir, 0.05, maxRange);
-      const wallHits = wallRay.intersectObjects(this.world.getSolidMeshes(), false);
+      _meleeRay.set(origin, _shotDir);
+      _meleeRay.near = 0.05;
+      _meleeRay.far = maxRange;
+      const wallHits = _meleeRay.intersectObjects(this.world.getSolidMeshes(), false);
       if (wallHits.length > 0 && wallHits[0].face) {
-        const normalMat = new THREE.Matrix3().getNormalMatrix(wallHits[0].object.matrixWorld);
-        const wNorm = wallHits[0].face.normal.clone().applyMatrix3(normalMat).normalize();
+        _tmpMat3.getNormalMatrix(wallHits[0].object.matrixWorld);
+        const wNorm = _tmpVecA.copy(wallHits[0].face.normal).applyMatrix3(_tmpMat3).normalize();
         wallImpact = {
           point: { x: wallHits[0].point.x, y: wallHits[0].point.y, z: wallHits[0].point.z },
           normal: { x: wNorm.x, y: wNorm.y, z: wNorm.z },
@@ -4742,8 +4819,12 @@ export class Game {
     if (!skill) return;
 
     if (skill.type === 'grapple') {
-      const [anchor] = new THREE.Raycaster(new THREE.Vector3(origin.x, origin.y, origin.z), new THREE.Vector3(dir.x, dir.y, dir.z), 1.8, skill.range)
-        .intersectObjects(this.world.getSolidMeshes(), false);
+      _tmpVecA.set(origin.x, origin.y, origin.z);
+      _tmpVecB.set(dir.x, dir.y, dir.z);
+      _meleeRay.set(_tmpVecA, _tmpVecB);
+      _meleeRay.near = 1.8;
+      _meleeRay.far = skill.range;
+      const [anchor] = _meleeRay.intersectObjects(this.world.getSolidMeshes(), false);
       if (anchor) this.world.addTracer(origin, anchor.point, skill.color, 0.2, 95);
     } else if (skill.type === 'sonic') {
       this.world.addWindBurst({ x: attacker.x, y: attacker.y + 0.95, z: attacker.z }, skill.radius, skill.color);

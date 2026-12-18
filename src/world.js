@@ -20,6 +20,7 @@ const _dir = new THREE.Vector3();
 const _normal = new THREE.Vector3();
 const _scale = new THREE.Vector3();
 const _quat = new THREE.Quaternion();
+const _rollQuat = new THREE.Quaternion();
 const _mat = new THREE.Matrix4();
 const _color = new THREE.Color();
 const _zAxis = new THREE.Vector3(0, 0, 1);
@@ -28,6 +29,7 @@ export class World {
   constructor(scene, mapData) {
     this.scene = scene;
     this.mapData = mapData;
+    this.particleScale = 1;
     this.group = new THREE.Group();
     this.solidMeshes = [];
     this.colliders = buildCollidersFromMap(mapData);
@@ -617,27 +619,36 @@ export class World {
     this.sparkMesh.instanceColor.needsUpdate = true;
     this.scene.add(this.sparkMesh);
 
-    // 4. Pools de Sprites 2D Billboard (viram sempre para a câmera) de Fumaça Suave e Fogo
+    // 4. Pools instanciados (billboard) de Fumaça Suave e Fogo: apenas 2 draw calls fixos no total!
     this.smokeTexture = createSmokeTexture();
     this.fireTexture = createFireTexture();
 
     const smokeCount = EFFECTS.SMOKE_POOL_SIZE || 110;
+    const smokeGeo = new THREE.PlaneGeometry(1, 1);
+    const smokeMat = new THREE.MeshBasicMaterial({
+      map: this.smokeTexture,
+      color: 0xffffff,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    smokeMat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float aOpacity;\nvarying float vOpacity;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvOpacity = aOpacity;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vOpacity;')
+        .replace('#include <dithering_fragment>', 'gl_FragColor.a *= vOpacity;\n#include <dithering_fragment>');
+    };
+    this.smokeMesh = new THREE.InstancedMesh(smokeGeo, smokeMat, smokeCount);
+    this.smokeMesh.frustumCulled = false;
+    this.smokeInstances = new DenseInstances(this.smokeMesh, true, true);
     this.smokeSlots = [];
     for (let i = 0; i < smokeCount; i++) {
-      const mat = new THREE.SpriteMaterial({
-        map: this.smokeTexture,
-        color: 0xb8bec4,
-        transparent: true,
-        opacity: 0,
-        depthWrite: false,
-      });
-      const sprite = new THREE.Sprite(mat);
-      sprite.visible = false;
-      this.scene.add(sprite);
       this.smokeSlots.push({
         active: false,
-        sprite,
-        mat,
+        px: 0, py: 0, pz: 0,
+        rot: 0,
         age: 0,
         duration: 1.2,
         startScale: 0.4,
@@ -647,25 +658,29 @@ export class World {
       });
     }
     this.smokeCursor = 0;
+    this.scene.add(this.smokeMesh);
 
     const fireCount = EFFECTS.FIRE_POOL_SIZE || 28;
+    const fireGeo = new THREE.PlaneGeometry(1, 1);
+    const fireMat = new THREE.MeshBasicMaterial({
+      map: this.fireTexture,
+      color: 0xffffff,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+    });
+    this.fireMesh = new THREE.InstancedMesh(fireGeo, fireMat, fireCount);
+    this.fireMesh.frustumCulled = false;
+    this.fireInstances = new DenseInstances(this.fireMesh, true);
     this.fireSlots = [];
     for (let i = 0; i < fireCount; i++) {
-      const mat = new THREE.SpriteMaterial({
-        map: this.fireTexture,
-        color: 0xffd166,
-        transparent: true,
-        opacity: 0,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      });
-      const sprite = new THREE.Sprite(mat);
-      sprite.visible = false;
-      this.scene.add(sprite);
       this.fireSlots.push({
         active: false,
-        sprite,
-        mat,
+        molotov: false,
+        px: 0, py: 0, pz: 0,
+        rot: 0,
+        colorHex: 0xffd166,
         age: 0,
         duration: 0.34,
         startScale: 0.8,
@@ -674,6 +689,7 @@ export class World {
       });
     }
     this.fireCursor = 0;
+    this.scene.add(this.fireMesh);
 
     // 5. Mísseis / RPGs ativos voando no ar (com hitbox interceptável por balas!)
     this.rockets = new Map();
@@ -913,11 +929,12 @@ export class World {
 
   addImpactSparks(point, normal = null, colorHex = 0xfde047, count = 3) {
     if (!point) return;
+    const scaledCount = Math.max(1, Math.round(count * (this.particleScale ?? 1)));
     const nx = normal ? normal.x : 0;
     const ny = normal ? normal.y : 1;
     const nz = normal ? normal.z : 0;
 
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < scaledCount; i++) {
       const idx = this.sparkCursor;
       this.sparkCursor = (this.sparkCursor + 1) % this.sparkSlots.length;
       const s = this.sparkSlots[idx];
@@ -975,15 +992,20 @@ export class World {
     s.startScale = startScale;
     s.endScale = endScale;
     s.maxOpacity = maxOpacity;
+    s.px = point.x;
+    s.py = point.y;
+    s.pz = point.z;
     s.vx = vx;
     s.vy = vy;
     s.vz = vz;
-    s.mat.color.setHex(color);
-    s.mat.opacity = maxOpacity;
-    s.mat.rotation = Math.random() * Math.PI * 2;
-    s.sprite.position.set(point.x, point.y, point.z);
-    s.sprite.scale.set(startScale, startScale, 1);
-    s.sprite.visible = true;
+    s.rot = Math.random() * Math.PI * 2;
+    this.smokeInstances.setColor(idx, _color.setHex(color));
+    this.smokeInstances.setOpacity(idx, maxOpacity);
+    _pos.set(s.px, s.py, s.pz);
+    _quat.setFromAxisAngle(_zAxis, s.rot);
+    _scale.set(startScale, startScale, 1);
+    _mat.compose(_pos, _quat, _scale);
+    this.smokeInstances.setMatrix(idx, _mat);
   }
 
   addFirePuff(point, {
@@ -1006,15 +1028,20 @@ export class World {
     f.duration = duration;
     f.startScale = startScale;
     f.endScale = endScale;
+    f.px = point.x;
+    f.py = point.y;
+    f.pz = point.z;
     f.vx = vx;
     f.vy = vy;
     f.vz = vz;
-    f.mat.color.setHex(color);
-    f.mat.opacity = 1;
-    f.mat.rotation = Math.random() * Math.PI * 2;
-    f.sprite.position.set(point.x, point.y, point.z);
-    f.sprite.scale.set(startScale, startScale, 1);
-    f.sprite.visible = true;
+    f.colorHex = color;
+    f.rot = Math.random() * Math.PI * 2;
+    this.fireInstances.setColor(idx, _color.setHex(color));
+    _pos.set(f.px, f.py, f.pz);
+    _quat.setFromAxisAngle(_zAxis, f.rot);
+    _scale.set(startScale, startScale, 1);
+    _mat.compose(_pos, _quat, _scale);
+    this.fireInstances.setMatrix(idx, _mat);
   }
 
   // Jato de chamas 2D em camadas (billboards sobrepostos: núcleo amarelo -> laranja -> vermelho subindo)
@@ -1089,10 +1116,11 @@ export class World {
       );
     }
 
-    // Camada 2: nuvem densa de fumaça suave em múltiplas camadas (14 sprites billboard)
+    // Camada 2: nuvem densa de fumaça suave em múltiplas camadas (escalável pelo preset gráfico)
     const smokeColors = [0x2f3338, 0x4b5159, 0x6f7782, 0x3d424a];
-    for (let i = 0; i < 14; i++) {
-      const ang = (i / 14) * Math.PI * 2 + Math.random() * 0.4;
+    const smokePuffs = Math.max(5, Math.round(14 * (this.particleScale ?? 1)));
+    for (let i = 0; i < smokePuffs; i++) {
+      const ang = (i / smokePuffs) * Math.PI * 2 + Math.random() * 0.4;
       const dist = (0.3 + Math.random() * 1.45) * scaleFactor;
       this.addSmokePuff(
         {
@@ -1729,7 +1757,7 @@ export class World {
     }
   }
 
-  updateEffects(dt, onGhostShot) {
+  updateEffects(dt, onGhostShot, cameraQuat = null) {
     if (this.company) {
       this.company.update(dt, onGhostShot);
       this.updateAtmosphere();
@@ -1840,45 +1868,59 @@ export class World {
       }
     }
 
-    // Atualiza sprites 2D billboard de fumaça suave (sobe, expande e some suavemente)
+    // Atualiza instâncias billboard de fumaça suave (1 único draw call!)
     for (let i = 0; i < this.smokeSlots.length; i++) {
       const s = this.smokeSlots[i];
       if (!s.active) continue;
       s.age += dt;
       if (s.age >= s.duration) {
         s.active = false;
-        s.sprite.visible = false;
+        this.smokeInstances.remove(i);
       } else {
         const t = s.age / s.duration;
-        s.sprite.position.x += s.vx * dt;
-        s.sprite.position.y += s.vy * dt;
-        s.sprite.position.z += s.vz * dt;
+        s.px += s.vx * dt;
+        s.py += s.vy * dt;
+        s.pz += s.vz * dt;
         // Desacelera movimento lateral suavemente
         const drag = Math.max(0, 1 - dt * 1.8);
         s.vx *= drag;
         s.vz *= drag;
         const sc = s.startScale + (s.endScale - s.startScale) * t;
-        s.sprite.scale.set(sc, sc, 1);
-        s.mat.opacity = s.maxOpacity * (1 - t) * (t < 0.12 ? t / 0.12 : 1);
+        const opacity = s.maxOpacity * (1 - t) * (t < 0.12 ? t / 0.12 : 1);
+        _pos.set(s.px, s.py, s.pz);
+        _rollQuat.setFromAxisAngle(_zAxis, s.rot);
+        if (cameraQuat) _quat.copy(cameraQuat).multiply(_rollQuat);
+        else _quat.copy(_rollQuat);
+        _scale.set(sc, sc, 1);
+        _mat.compose(_pos, _quat, _scale);
+        this.smokeInstances.setMatrix(i, _mat);
+        this.smokeInstances.setOpacity(i, opacity);
       }
     }
 
-    // Atualiza sprites 2D billboard de fogo da explosão
+    // Atualiza instâncias billboard de fogo da explosão (1 único draw call, fade aditivo via cor!)
     for (let i = 0; i < this.fireSlots.length; i++) {
       const f = this.fireSlots[i];
       if (!f.active) continue;
       f.age += dt;
       if (f.age >= f.duration) {
         f.active = false;
-        f.sprite.visible = false;
+        this.fireInstances.remove(i);
       } else {
         const t = f.age / f.duration;
-        f.sprite.position.x += f.vx * dt;
-        f.sprite.position.y += f.vy * dt;
-        f.sprite.position.z += f.vz * dt;
+        f.px += f.vx * dt;
+        f.py += f.vy * dt;
+        f.pz += f.vz * dt;
         const sc = f.startScale + (f.endScale - f.startScale) * Math.sqrt(t);
-        f.sprite.scale.set(sc, sc, 1);
-        f.mat.opacity = Math.max(0, 1 - t * t);
+        const opacity = Math.max(0, 1 - t * t);
+        _pos.set(f.px, f.py, f.pz);
+        _rollQuat.setFromAxisAngle(_zAxis, f.rot);
+        if (cameraQuat) _quat.copy(cameraQuat).multiply(_rollQuat);
+        else _quat.copy(_rollQuat);
+        _scale.set(sc, sc, 1);
+        _mat.compose(_pos, _quat, _scale);
+        this.fireInstances.setMatrix(i, _mat);
+        this.fireInstances.setColor(i, _color.setHex(f.colorHex).multiplyScalar(opacity));
       }
     }
   }
@@ -1911,14 +1953,14 @@ export class World {
     this.scene.remove(this.dentMesh);
     this.scene.remove(this.sparkMesh);
     for (const mesh of [this.tracerMesh, this.holeMesh, this.slashMesh, this.dentMesh, this.sparkMesh]) mesh.dispose();
-    for (const s of this.smokeSlots) {
-      this.scene.remove(s.sprite);
-      s.mat.dispose();
-    }
-    for (const f of this.fireSlots) {
-      this.scene.remove(f.sprite);
-      f.mat.dispose();
-    }
+    this.scene.remove(this.smokeMesh);
+    this.scene.remove(this.fireMesh);
+    this.smokeMesh.geometry.dispose();
+    this.smokeMesh.material.dispose();
+    this.smokeMesh.dispose();
+    this.fireMesh.geometry.dispose();
+    this.fireMesh.material.dispose();
+    this.fireMesh.dispose();
     for (const id of [...this.rockets.keys()]) {
       this.removeRocket(id);
     }

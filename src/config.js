@@ -52,9 +52,10 @@ export const PLAYER = {
 };
 
 export const GRAPHICS_PRESETS = {
-  low: { label: 'Baixa (PS1)', scale: 0.65 },
-  medium: { label: 'Média', scale: 1.0 },
-  high: { label: 'Alta', scale: 1.5 },
+  ultra_low: { label: 'Ultra Leve (Máx. FPS)', scale: 0.55, particleScale: 0.45 },
+  low: { label: 'Baixa (PS1)', scale: 0.65, particleScale: 0.75 },
+  medium: { label: 'Média', scale: 1.0, particleScale: 1.0 },
+  high: { label: 'Alta', scale: 1.5, particleScale: 1.0 },
 };
 
 // Cosméticos modulares do personagem (Roupas, Máscaras/Chapéus, Coletes/Casacos, Tom de Pele)

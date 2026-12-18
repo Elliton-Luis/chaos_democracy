@@ -43,6 +43,7 @@ export class UI {
       setSfxEnabled: document.getElementById('set-sfx-enabled'),
       setMusicEnabled: document.getElementById('set-music-enabled'),
       setGraphics: document.getElementById('set-graphics'),
+      setAutoFps: document.getElementById('set-auto-fps'),
       setDebug: document.getElementById('set-debug'),
       btnCloseSettings: document.getElementById('btn-close-settings'),
 
@@ -932,11 +933,12 @@ export class UI {
       const sfxEnabled = this.el.setSfxEnabled ? this.el.setSfxEnabled.checked : true;
       const musicEnabled = this.el.setMusicEnabled ? this.el.setMusicEnabled.checked : true;
       const graphics = this.el.setGraphics.value;
+      const autoFps = this.el.setAutoFps ? this.el.setAutoFps.checked : true;
       const debug = this.el.setDebug.checked;
       this.el.valSensitivity.textContent = `${sens.toFixed(1)}x`;
       this.el.valVolume.textContent = `${Math.round(vol * 100)}%`;
       if (onSettingsChange) {
-        onSettingsChange({ sensitivity: sens, volume: vol, sfxEnabled, musicEnabled, graphics, debug });
+        onSettingsChange({ sensitivity: sens, volume: vol, sfxEnabled, musicEnabled, graphics, autoFps, debug });
       }
     };
 
@@ -945,10 +947,11 @@ export class UI {
     this.el.setSfxEnabled?.addEventListener('change', emitSettings);
     this.el.setMusicEnabled?.addEventListener('change', emitSettings);
     this.el.setGraphics?.addEventListener('change', emitSettings);
+    this.el.setAutoFps?.addEventListener('change', emitSettings);
     this.el.setDebug?.addEventListener('change', emitSettings);
   }
 
-  applySettingsToInputs({ sensitivity, volume, sfxEnabled = true, musicEnabled = true, graphics, debug }) {
+  applySettingsToInputs({ sensitivity, volume, sfxEnabled = true, musicEnabled = true, graphics, autoFps = true, debug }) {
     if (this.el.setSensitivity) {
       this.el.setSensitivity.value = sensitivity;
       this.el.valSensitivity.textContent = `${Number(sensitivity).toFixed(1)}x`;
@@ -966,6 +969,9 @@ export class UI {
     this.setMusicEnabled(Boolean(musicEnabled));
     if (this.el.setGraphics) {
       this.el.setGraphics.value = graphics;
+    }
+    if (this.el.setAutoFps) {
+      this.el.setAutoFps.checked = Boolean(autoFps);
     }
     if (this.el.setDebug) {
       this.el.setDebug.checked = Boolean(debug);

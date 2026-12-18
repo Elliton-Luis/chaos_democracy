@@ -5,7 +5,7 @@ const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
 
 // O slot lógico mantém sua identidade; na GPU, apenas os slots ativos formam um bloco contínuo.
 export class DenseInstances {
-  constructor(mesh, colored = false) {
+  constructor(mesh, colored = false, withOpacity = false) {
     this.mesh = mesh;
     this.rows = new Int32Array(mesh.count).fill(-1);
     this.slots = new Int32Array(mesh.count);
@@ -14,6 +14,11 @@ export class DenseInstances {
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     if (colored) mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.rows.length * 3).fill(1), 3)
       .setUsage(THREE.DynamicDrawUsage);
+    if (withOpacity) {
+      this.opacityAttr = new THREE.InstancedBufferAttribute(new Float32Array(this.rows.length).fill(1), 1)
+        .setUsage(THREE.DynamicDrawUsage);
+      mesh.geometry.setAttribute('aOpacity', this.opacityAttr);
+    }
   }
 
   activate(slot) {
@@ -37,6 +42,12 @@ export class DenseInstances {
     this.mesh.instanceColor.needsUpdate = true;
   }
 
+  setOpacity(slot, alpha) {
+    if (!this.opacityAttr) return;
+    this.opacityAttr.setX(this.activate(slot), alpha);
+    this.opacityAttr.needsUpdate = true;
+  }
+
   remove(slot) {
     const row = this.rows[slot];
     if (row === -1) return;
@@ -54,6 +65,10 @@ export class DenseInstances {
     if (color) {
       color.array.copyWithin(row * 3, last * 3, (last + 1) * 3);
       color.needsUpdate = true;
+    }
+    if (this.opacityAttr) {
+      this.opacityAttr.array[row] = this.opacityAttr.array[last];
+      this.opacityAttr.needsUpdate = true;
     }
   }
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { COSMETICS, DEFAULT_UTILITIES, GRENADES, MAPS, PLAYABLE_MAP_IDS, PLAYER, UTILITY_IDS, WEAPONS, WEAPON_CATEGORIES, WEAPON_LIST } from '../src/config.js';
+import { COSMETICS, DEFAULT_UTILITIES, GRAPHICS_PRESETS, GRENADES, MAPS, PLAYABLE_MAP_IDS, PLAYER, UTILITY_IDS, WEAPONS, WEAPON_CATEGORIES, WEAPON_LIST } from '../src/config.js';
 import { AudioEngine } from '../src/audio.js';
 import { Player } from '../src/player.js';
 import { addFlagTower, FlagRound, normalizeMatchObjective, rankMatchPlayers } from '../src/flag_mode.js';
@@ -983,6 +983,26 @@ test('bolinha de gude quica infinito por 10s em chão e paredes sempre aumentand
   detGame._hostDetonateRocket({ ...base, bounceCount: 3 }, { x: 5, y: 1, z: 0 }, 'v');
   detGame._hostDetonateRocket({ ...base, bounceCount: 8 }, { x: 5, y: 1, z: 0 }, 'v');
   assert.ok(dmgList[0] < dmgList[1] && dmgList[1] < dmgList[2], `dmgs=${dmgList.join(',')}`);
+});
+
+test('fumaça/fogo usam InstancedMesh com opacidade densa e preset Ultra Leve reduz escala e partículas', () => {
+  assert.ok(GRAPHICS_PRESETS.ultra_low && GRAPHICS_PRESETS.ultra_low.scale < GRAPHICS_PRESETS.low.scale);
+  assert.ok(GRAPHICS_PRESETS.ultra_low.particleScale < 0.6);
+
+  const geo = new THREE.PlaneGeometry(1, 1);
+  const mat = new THREE.MeshBasicMaterial();
+  const mesh = new THREE.InstancedMesh(geo, mat, 4);
+  const inst = new DenseInstances(mesh, true, true);
+  inst.setOpacity(0, 0.8);
+  inst.setOpacity(1, 0.35);
+  assert.equal(mesh.count, 2);
+  assert.equal(mesh.visible, true);
+  inst.remove(0);
+  assert.equal(mesh.count, 1);
+  assert.ok(Math.abs(inst.opacityAttr.array[0] - 0.35) < 1e-5);
+  inst.remove(1);
+  assert.equal(mesh.count, 0);
+  assert.equal(mesh.visible, false);
 });
 
 test('túneis subterrâneos dos mapas permitem descer abaixo de y=0 sem cair no vazio', () => {

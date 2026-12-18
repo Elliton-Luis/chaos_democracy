@@ -322,10 +322,18 @@
       <div class="setting-row">
         <label for="set-graphics">Qualidade Gráfica</label>
         <select id="set-graphics">
+          <option value="ultra_low">Ultra Leve (Máx. FPS · 0.55x)</option>
           <option value="low" selected>Baixa (PS1 · 0.65x)</option>
           <option value="medium">Média (Nativa · 1.0x)</option>
           <option value="high">Alta (Nítida · 1.5x)</option>
         </select>
+      </div>
+
+      <div class="setting-row setting-check">
+        <label>
+          <input id="set-auto-fps" type="checkbox" checked />
+          Auto-FPS (Resolução Dinâmica)
+        </label>
       </div>
 
       <div class="setting-row setting-check">
