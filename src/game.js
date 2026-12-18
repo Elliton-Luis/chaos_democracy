@@ -710,6 +710,7 @@ export class Game {
         skinId,
         appearance,
         weaponId,
+        loadout: { ...(this.ui?.selectedLoadout || MATCH.DEFAULT_LOADOUT) },
       });
     } catch (err) {
       this.net.disconnect();
@@ -1727,6 +1728,7 @@ export class Game {
             skinId: msg.skinId || MATCH.DEFAULT_SKIN,
             appearance: msg.appearance || null,
             weaponId: msg.weaponId || MATCH.DEFAULT_WEAPON,
+            loadout: msg.loadout || null,
             spawnIndex,
           });
           this._hostBroadcastLobbyState();
@@ -1742,6 +1744,7 @@ export class Game {
           skinId: msg.skinId || MATCH.DEFAULT_SKIN,
           appearance: msg.appearance || null,
           weaponId: msg.weaponId || MATCH.DEFAULT_WEAPON,
+          loadout: msg.loadout || null,
           spawnIndex,
         });
         this.ui.addPlayerPresenceCard(remote.name, true, remote.appearance);
