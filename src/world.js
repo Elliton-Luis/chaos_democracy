@@ -711,6 +711,72 @@ export class World {
     return spawns[index % spawns.length];
   }
 
+  getRandomSpawnPoint(avoidPlayers = [], selfId = null, random = Math.random) {
+    const spawns = this.mapData.spawns || [{ x: 0, y: 0, z: 0, yaw: 0 }];
+    if (this.mapData.id === 'shooting_range') return { ...spawns[0] };
+
+    const half = (this.mapData.size || 60) / 2;
+    const margin = Math.min(8, half * 0.2);
+    const span = Math.max(4, half - margin);
+    const radius = PLAYER.RADIUS + 0.45;
+    const holes = this.mapData.groundHoles || [];
+    const colliders = this.colliders || [];
+    const ramps = this.ramps || [];
+    const others = [...avoidPlayers].filter((p) => p && p.alive && p.id !== selfId);
+
+    const isSafe = (x, z) => {
+      if (holes.some((h) => x + radius > h.minX && x - radius < h.maxX && z + radius > h.minZ && z - radius < h.maxZ)) {
+        return false;
+      }
+      if (ramps.some((r) => x + radius > r.minX && x - radius < r.maxX && z + radius > r.minZ && z - radius < r.maxZ)) {
+        return false;
+      }
+      for (const b of colliders) {
+        if (b.maxY <= 0.05 || b.minY >= PLAYER.HEIGHT + 0.1) continue;
+        if (x + radius > b.minX && x - radius < b.maxX && z + radius > b.minZ && z - radius < b.maxZ) {
+          return false;
+        }
+      }
+      return true;
+    };
+
+    const minDistToOthers = (x, z) => {
+      if (!others.length) return Infinity;
+      let best = Infinity;
+      for (const p of others) {
+        const d = Math.hypot(p.x - x, p.z - z);
+        if (d < best) best = d;
+      }
+      return best;
+    };
+
+    const valid = [];
+    for (let attempt = 0; attempt < 48 && valid.length < 10; attempt++) {
+      const x = (random() * 2 - 1) * span;
+      const z = (random() * 2 - 1) * span;
+      if (!isSafe(x, z)) continue;
+      valid.push({
+        x: Math.round(x * 100) / 100,
+        y: 0,
+        z: Math.round(z * 100) / 100,
+        yaw: Math.atan2(x, z),
+      });
+    }
+
+    if (valid.length > 0) {
+      if (!others.length) {
+        return valid[Math.floor(random() * valid.length)];
+      }
+      // Escolhe entre os pontos livres mais distantes dos rivais vivos
+      valid.sort((a, b) => minDistToOthers(b.x, b.z) - minDistToOthers(a.x, a.z));
+      const topPool = valid.slice(0, Math.min(3, valid.length));
+      return topPool[Math.floor(random() * topPool.length)];
+    }
+
+    const pick = spawns[Math.floor(random() * spawns.length)];
+    return { ...pick };
+  }
+
   addTracer(from, to, colorHex = 0xfef08a, duration = 0.075, speed = 180) {
     _from.set(from.x, from.y, from.z);
     _to.set(to.x, to.y, to.z);

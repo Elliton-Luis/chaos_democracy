@@ -861,7 +861,7 @@ export class Game {
       weaponId: chosenWeapon.id,
       spawnIndex,
     });
-    local.spawnAt(this.world.getSpawnPoint(spawnIndex));
+    local.spawnAt(this.world.getRandomSpawnPoint(this.players.values(), localId));
     this.camera.add(local.createViewmodel());
 
     this.localPlayer = local;
@@ -1106,9 +1106,11 @@ export class Game {
     this.interpolator.clearAll();
 
     this._clearLocalDeathRagdoll();
+    const placed = [];
     for (const p of this.players.values()) {
-      const spawn = this.world.getSpawnPoint(p.spawnIndex);
+      const spawn = this.world.getRandomSpawnPoint(placed, p.id);
       p.spawnAt(spawn);
+      placed.push(p);
       p.setAlive(true);
       p.weaponSwitchReadyAt = 0;
       if (p.id === this.localPlayer?.id) {
@@ -1624,7 +1626,8 @@ export class Game {
     remote.loadout = { ...MATCH.DEFAULT_LOADOUT, ...loadout };
     const category = Object.keys(WEAPON_CATEGORIES).find((key) => WEAPON_CATEGORIES[key].includes(weaponId));
     if (!loadout && category) remote.loadout[category] = weaponId;
-    remote.spawnAt(this.world.getSpawnPoint(spawnIndex));
+    const initialSpawn = this.world.getRandomSpawnPoint(this.players.values(), id);
+    remote.spawnAt(initialSpawn);
     remote.health = health;
     remote.kills = kills;
     remote.deaths = deaths;
@@ -1772,6 +1775,7 @@ export class Game {
           flag: this.flagState,
           mapId: this.mapData.id,
           yourSpawnIndex: spawnIndex,
+          yourSpawn: { x: remote.x, y: remote.y, z: remote.z, yaw: remote.yaw },
           matchMinutes: this._matchDurationMin,
           matchRemainingSec: this._matchRemainingSec,
           players: playersPayload,
@@ -1909,7 +1913,7 @@ export class Game {
             spawnIndex: msg.yourSpawnIndex ?? 1,
           });
         }
-        const spawn = this.world.getSpawnPoint(msg.yourSpawnIndex);
+        const spawn = msg.yourSpawn || this.world.getRandomSpawnPoint(this.players.values(), this.localPlayer.id);
         this.localPlayer.spawnIndex = msg.yourSpawnIndex;
         this.localPlayer.spawnAt(spawn);
 
@@ -3611,7 +3615,7 @@ export class Game {
           if (player.respawnTimer <= 0) {
             const spawn = player.isDummy
               ? player.dummySpawn
-              : this.world.getSpawnPoint(player.spawnIndex);
+              : this.world.getRandomSpawnPoint(this.players.values(), player.id);
             const respawnEvent = {
               type: MSG.RESPAWN,
               playerId: player.id,

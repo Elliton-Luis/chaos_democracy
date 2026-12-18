@@ -639,6 +639,25 @@ test('lançador de recursão, balanceamento primárias/secundárias, reset ao mo
   assert.equal(grappleGame._skillCooldowns.get('plunger'), 2.0);
 });
 
+test('getRandomSpawnPoint sorteia locais seguros livres de obstáculos em todas as arenas jogáveis', () => {
+  for (const id of PLAYABLE_MAP_IDS) {
+    const map = MAPS[id];
+    const world = Object.assign(Object.create(World.prototype), {
+      mapData: map,
+      colliders: buildCollidersFromMap(map),
+      ramps: map.ramps || [],
+    });
+    const samples = new Set();
+    for (let i = 0; i < 12; i++) {
+      const pt = world.getRandomSpawnPoint();
+      assert.equal(pt.y, 0, id);
+      assert.ok(Math.abs(pt.x) < map.size / 2 && Math.abs(pt.z) < map.size / 2, id);
+      samples.add(`${pt.x},${pt.z}`);
+    }
+    assert.ok(samples.size > 1, `${id} deve variar o ponto de nascimento`);
+  }
+});
+
 test('túneis subterrâneos dos mapas permitem descer abaixo de y=0 sem cair no vazio', () => {
   assert.ok(MAPS.pyramid_ruins && MAPS.pyramid_oasis && MAPS.canyon_fortress);
   const map = MAPS.pyramid_ruins;
