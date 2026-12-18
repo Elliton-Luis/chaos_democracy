@@ -24,8 +24,8 @@ function melee(id, slot, name, shortName, summary, stats, skill) {
 }
 
 export const ODD_WEAPONS = [
-  sidearm('slingshot', 25, 'Estilingue de Gude', 'ESTILINGUE', 'A bolinha quica até duas vezes · 46 de dano no impacto direto', 0x79e9fe,
-    { ...orb('pellet', 32, 13, 2.3, 0.45), projectileBounces: 2, rpm: 75, damage: 46, magSize: 4, soundProfile: 'crossbow' }),
+  sidearm('slingshot', 25, 'Estilingue de Gude', 'ESTILINGUE', '30 tiros · Quica até 2x · Quanto mais longe o alvo, maior o dano!', 0x79e9fe,
+    { ...orb('pellet', 34, 12, 3.2, 0.45), projectileBounces: 2, rpm: 95, damage: 46, magSize: 30, reloadTime: 1.9, reverseDistanceFalloff: true, falloffStart: 5, falloffEnd: 42, minFalloffMult: 0.65, maxLongRangeMult: 2.2, soundProfile: 'crossbow' }),
   sidearm('espresso_pistol', 28, 'Pistola de Café Expresso', 'EXPRESSO', 'Rápida! Atire aos pés para recuperar até 24 de vida · 2 cargas', 0xfb923c,
     { ...orb('heal', 28, 8, 0.9, 2.8), magSize: 2, rpm: 150, reloadTime: 1.45, healAmount: 24 }),
   sidearm('magnet_pistol', 30, 'Ímã de Geladeira', 'ÍMÃ', 'O impacto atrai granadas e projéteis próximos · Sem dano direto', 0xfa7fa4,

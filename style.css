@@ -463,8 +463,14 @@ html, body {
 
 .hub-loadout-bar {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
   gap: 8px;
+}
+
+.util-card-icon {
+  font-size: 28px;
+  line-height: 1;
+  margin-bottom: 4px;
 }
 
 .hub-pick {

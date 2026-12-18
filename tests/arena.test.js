@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { COSMETICS, MAPS, PLAYABLE_MAP_IDS, PLAYER, WEAPONS, WEAPON_CATEGORIES, WEAPON_LIST } from '../src/config.js';
+import { COSMETICS, DEFAULT_UTILITIES, GRENADES, MAPS, PLAYABLE_MAP_IDS, PLAYER, UTILITY_IDS, WEAPONS, WEAPON_CATEGORIES, WEAPON_LIST } from '../src/config.js';
+import { AudioEngine } from '../src/audio.js';
 import { Player } from '../src/player.js';
 import { addFlagTower, FlagRound, normalizeMatchObjective, rankMatchPlayers } from '../src/flag_mode.js';
 import { ODD_WEAPONS } from '../src/odd_weapons.js';
@@ -621,7 +622,8 @@ test('lançador de recursão, balanceamento primárias/secundárias, reset ao mo
   });
   game._applyDeathEvent({ victimId: 'v', attackerId: 'a', respawnTime: 3, cause: 'void' });
   assert.equal(victim.weaponSwitchReadyAt, 0);
-  assert.deepEqual(game._grenadeCooldowns, { frag: 0, flash: 0, recursion: 0, molotov: 0 });
+  assert.equal(Object.values(game._grenadeCooldowns).every((v) => v === 0), true);
+  assert.equal(Object.keys(game._grenadeCooldowns).length, UTILITY_IDS.length);
   assert.equal(game._skillCooldowns.size, 0);
 
   // Desentupidor errando (sem superfície no alcance) cai para cooldown de 2s
@@ -811,6 +813,79 @@ test('Pistola Morteiro tem 5 tiros, pulo menor, explode no contato e dá alto da
     world.stepRockets(1 / 60, new Map(), (r, pt) => { detonated = { bounces: r.bounceCount, x: pt.x }; });
   }
   assert.ok(detonated && detonated.bounces >= 3 && detonated.x > 43, `bounces=${detonated?.bounces}, x=${detonated?.x}`);
+});
+
+test('novas utilitárias com escolha de 2 (Q/Z), áudio espacial por distância, Estilingue de Gude (30 tiros + dano crescente) e Carimbo (10 tiros)', () => {
+  // 1. Estilingue de Gude: 30 munições e dano maior quanto mais longe
+  const sling = WEAPONS.slingshot;
+  assert.equal(sling.magSize, 30);
+  const nearMult = computeDistanceFalloff(sling, 4);
+  const midMult = computeDistanceFalloff(sling, 22);
+  const farMult = computeDistanceFalloff(sling, 45);
+  assert.ok(nearMult < midMult && midMult < farMult, `near=${nearMult}, mid=${midMult}, far=${farMult}`);
+
+  // 2. Pistola Carimbo: 10 munições
+  assert.equal(WEAPONS.mark_pistol.magSize, 10);
+
+  // 3. Novas utilitárias (8 no total) e escolha de exatamente 2 slots (Q e Z)
+  assert.ok(UTILITY_IDS.length >= 8);
+  for (const id of ['smoke', 'impulse', 'heal', 'vortex']) {
+    assert.ok(GRENADES[id] && UTILITY_IDS.includes(id), id);
+  }
+  const healed = [];
+  const hits = [];
+  const events = [];
+  const pLocal = { id: 'a', alive: true, x: 2, y: 0, z: 0, vx: 0, vy: 0, vz: 0, grounded: true, weaponSwitchReadyAt: 0 };
+  const pEnemy = { id: 'b', alive: true, x: 3, y: 0, z: 0, vx: 0, vy: 0, vz: 0, grounded: true };
+  const g = Object.assign(Object.create(Game.prototype), {
+    isHost: true, inMatch: true, _isTestMode: false, _gameTimeMs: 5000,
+    _ruleVoteOpen: false, _pendingWeaponChoice: null, _chaosEffects: {},
+    loadout: { primary: 'ak47', secondary: 'pistol9mm', melee: 'knife' },
+    activeLoadoutSlot: 'primary',
+    equippedUtilities: [...DEFAULT_UTILITIES],
+    _grenadeCooldowns: {},
+    _smokeClouds: new Map(),
+    localPlayer: pLocal,
+    players: new Map([['a', pLocal], ['b', pEnemy]]),
+    world: {
+      removeGrenade() {}, getGroundBelow: (pt) => pt, addSmokePuff() {}, addWindBurst() {},
+      getColliders: () => [], grenades: new Map(),
+    },
+    audio: { playWindBurst() {} },
+    input: { requestPointerLock() {} },
+    ui: { setArsenalVisible() {}, updateHubDraft() {}, updateLoadoutDisplay() {}, updateGrenadeCooldowns() {}, setPaused() {} },
+    net: { broadcastEvent(ev) { events.push(ev); } },
+    _setMapVoteOpen() {}, _setScoped() {}, _addScreenShake() {},
+    _hostHeal(p, amt) { healed.push([p.id, amt]); },
+    _hostProcessHit(s, v, dmg) { hits.push([s, v, dmg]); },
+  });
+  g._setArsenalOpen(true);
+  g._stageArsenalWeapon('utility', 'smoke');
+  g._stageArsenalWeapon('utility', 'impulse');
+  g._confirmArsenalDraft();
+  assert.deepEqual(g.equippedUtilities, ['smoke', 'impulse']);
+
+  // Detonações das 4 novas utilitárias
+  g._hostDetonateGrenade({ id: 'g1', shooterId: 'a', grenadeType: 'smoke' }, { x: 0, y: 1, z: 0 });
+  assert.ok(g._smokeClouds.has('g1'));
+  g._hostDetonateGrenade({ id: 'g2', shooterId: 'a', grenadeType: 'impulse' }, { x: 0, y: 0, z: 0 });
+  assert.ok(pLocal.vx > 0 && pLocal.vy > 0);
+  g._hostDetonateGrenade({ id: 'g3', shooterId: 'a', grenadeType: 'heal' }, { x: 2, y: 0, z: 0 });
+  assert.ok(healed.some(([id, amt]) => id === 'a' && amt === GRENADES.heal.healAmount));
+  g._hostDetonateGrenade({ id: 'g4', shooterId: 'a', grenadeType: 'vortex' }, { x: 0, y: 0, z: 0 });
+  assert.ok(hits.some(([, v, dmg]) => v === 'b' && dmg === GRENADES.vortex.damage));
+
+  // 4. Áudio espacial por distância: quanto mais perto maior, mais longe menor
+  const audio = Object.assign(Object.create(AudioEngine.prototype), {
+    listenerPos: { x: 0, y: 1.6, z: 0 }, listenerYaw: 0, _spatialGain: 1, _spatialPan: 0,
+  });
+  audio.setListener({ x: 0, y: 1.6, z: 0 }, 0);
+  const gNear = audio.computeDistanceGain({ x: 3, y: 1.6, z: 0 });
+  const gMid = audio.computeDistanceGain({ x: 30, y: 1.6, z: 0 });
+  const gFar = audio.computeDistanceGain({ x: 65, y: 1.6, z: 0 });
+  const gOut = audio.computeDistanceGain({ x: 100, y: 1.6, z: 0 });
+  assert.ok(gNear === 1 && gNear > gMid && gMid > gFar && gFar > 0 && gOut === 0,
+    `near=${gNear}, mid=${gMid}, far=${gFar}, out=${gOut}`);
 });
 
 test('túneis subterrâneos dos mapas permitem descer abaixo de y=0 sem cair no vazio', () => {

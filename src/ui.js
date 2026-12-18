@@ -1,7 +1,7 @@
 // Controle de Menu, HUD retrô, sprite 2.5D da arma em 1ª pessoa, Configurações e Diagnóstico F3.
 // Inclui cache de valores para evitar atualizações redundantes de DOM.
 
-import { COSMETICS, DEFAULT_APPEARANCE, MAPS, PLAYABLE_MAP_IDS, SKINS, WEAPONS, WEAPON_CATEGORIES } from './config.js';
+import { COSMETICS, DEFAULT_APPEARANCE, DEFAULT_UTILITIES, GRENADES, MAPS, PLAYABLE_MAP_IDS, SKINS, UTILITY_IDS, WEAPONS, WEAPON_CATEGORIES } from './config.js';
 import { ACCUMULATE_RULE, BAN_WEAPON, CHAOS_RULES, CHOOSE_RULE, normalizeChaosIntervalSeconds, REMOVE_RULE } from './rule_vote.js';
 import { createRoomInviteUrl, roomCodeFromSearch, ROOM_MODES } from './network/protocol.js';
 import { PRACTICE_ACHIEVEMENTS } from './practice_challenges.js';
@@ -62,14 +62,12 @@ export class UI {
       crosshair: document.getElementById('crosshair'),
       weaponSprite: document.getElementById('weapon-sprite'),
       damageFlash: document.getElementById('damage-flash'),
-      utilFrag: document.getElementById('util-frag'),
-      utilFragCd: document.getElementById('util-frag-cd'),
-      utilMolotov: document.getElementById('util-molotov'),
-      utilMolotovCd: document.getElementById('util-molotov-cd'),
-      utilFlash: document.getElementById('util-flash'),
-      utilFlashCd: document.getElementById('util-flash-cd'),
-      utilRecursion: document.getElementById('util-recursion'),
-      utilRecursionCd: document.getElementById('util-recursion-cd'),
+      utilSlot0: document.getElementById('util-slot-0'),
+      utilSlot0Name: document.getElementById('util-slot-0-name'),
+      utilSlot0Cd: document.getElementById('util-slot-0-cd'),
+      utilSlot1: document.getElementById('util-slot-1'),
+      utilSlot1Name: document.getElementById('util-slot-1-name'),
+      utilSlot1Cd: document.getElementById('util-slot-1-cd'),
       hudRoomCode: document.getElementById('hud-room-code'),
       objectiveField: document.getElementById('match-objective-field'),
       objectiveInput: document.getElementById('match-objective'),
@@ -125,6 +123,8 @@ export class UI {
       menuPickPrimary: document.getElementById('menu-pick-primary'),
       menuPickSecondary: document.getElementById('menu-pick-secondary'),
       menuPickMelee: document.getElementById('menu-pick-melee'),
+      menuPickUtil0: document.getElementById('menu-pick-util-0'),
+      menuPickUtil1: document.getElementById('menu-pick-util-1'),
       btnCancelWeaponSelect: document.getElementById('btn-cancel-weapon-select'),
       btnCloseWeaponSelect: document.getElementById('btn-close-weapon-select'),
       menuSelectedOutfitImg: document.getElementById('menu-selected-outfit-img'),
@@ -183,6 +183,8 @@ export class UI {
       hubPickPrimary: document.getElementById('hub-pick-primary'),
       hubPickSecondary: document.getElementById('hub-pick-secondary'),
       hubPickMelee: document.getElementById('hub-pick-melee'),
+      hubPickUtil0: document.getElementById('hub-pick-util-0'),
+      hubPickUtil1: document.getElementById('hub-pick-util-1'),
       btnCloseArsenal: document.getElementById('btn-close-arsenal'),
 
       pauseOverlay: document.getElementById('pause-overlay'),
@@ -226,6 +228,7 @@ export class UI {
       secondary: WEAPON_CATEGORIES.secondary.includes(saved.loadout?.secondary) ? saved.loadout.secondary : 'pistol9mm',
       melee: WEAPON_CATEGORIES.melee.includes(saved.loadout?.melee) ? saved.loadout.melee : 'knife',
     };
+    this.selectedUtilities = this._sanitizeUtilities(saved.utilities);
     this.selectedWeapon = this.selectedLoadout.primary;
     this._weaponSelectCat = 'primary';
     this.matchDurationMin = this._clampMinutes(saved.matchDurationMin ?? 5);
@@ -240,6 +243,8 @@ export class UI {
     this._rulesCatalogFilter = 'ALL';
     this._hubCategory = 'primary';
     this._hubLoadout = { ...this.selectedLoadout };
+    this._hubUtilities = [...this.selectedUtilities];
+    this._equippedUtilities = [...this.selectedUtilities];
     this._onSelectLoadoutWeapon = null;
 
     // Cache de sprites 2.5D (idle e firing) por arma
@@ -333,6 +338,7 @@ export class UI {
         mapId: this.selectedMap,
         weaponId: this.selectedLoadout.primary,
         loadout: { ...this.selectedLoadout },
+        utilities: [...this.selectedUtilities],
         matchDurationMin: this.matchDurationMin,
         chaosIntervalSeconds: this.getChaosIntervalSeconds(),
       };
@@ -342,16 +348,36 @@ export class UI {
     }
   }
 
+  _sanitizeUtilities(list) {
+    const valid = Array.isArray(list) ? list.filter((id, i, arr) => UTILITY_IDS.includes(id) && arr.indexOf(id) === i) : [];
+    for (const def of DEFAULT_UTILITIES) {
+      if (valid.length >= 2) break;
+      if (!valid.includes(def)) valid.push(def);
+    }
+    return valid.slice(0, 2);
+  }
+
+  _pickUtility(currentList, utilId) {
+    const list = this._sanitizeUtilities(currentList);
+    if (!UTILITY_IDS.includes(utilId)) return list;
+    if (list[0] === utilId || list[1] === utilId) return [list[1], list[0]];
+    return [list[1], utilId];
+  }
+
   _updateMenuSelectedWeaponLabel() {
     const p = WEAPONS[this.selectedLoadout.primary] || WEAPONS.ak47;
     const s = WEAPONS[this.selectedLoadout.secondary] || WEAPONS.pistol9mm;
     const m = WEAPONS[this.selectedLoadout.melee] || WEAPONS.knife;
+    const u0 = GRENADES[this.selectedUtilities[0]] || GRENADES[DEFAULT_UTILITIES[0]];
+    const u1 = GRENADES[this.selectedUtilities[1]] || GRENADES[DEFAULT_UTILITIES[1]];
     if (this.el.menuSelectedWeaponName) this.el.menuSelectedWeaponName.textContent = p.name;
-    if (this.el.menuSelectedWeaponDesc) this.el.menuSelectedWeaponDesc.textContent = `${s.shortName || s.name} · ${m.shortName || m.name}`;
+    if (this.el.menuSelectedWeaponDesc) this.el.menuSelectedWeaponDesc.textContent = `${s.shortName || s.name} · ${m.shortName || m.name} · ${u0.name}/${u1.name}`;
     if (this.el.menuSelectedWeaponImg) this.el.menuSelectedWeaponImg.src = createWeaponIconDataURL(p.id);
     if (this.el.menuPickPrimary) this.el.menuPickPrimary.textContent = p.name;
     if (this.el.menuPickSecondary) this.el.menuPickSecondary.textContent = s.name;
     if (this.el.menuPickMelee) this.el.menuPickMelee.textContent = m.name;
+    if (this.el.menuPickUtil0) this.el.menuPickUtil0.textContent = u0.name;
+    if (this.el.menuPickUtil1) this.el.menuPickUtil1.textContent = u1.name;
   }
 
   _renderWeaponSelectGrid() {
@@ -362,6 +388,33 @@ export class UI {
     });
     this._updateMenuSelectedWeaponLabel();
     this.el.weaponSelectGrid.innerHTML = '';
+    if (cat === 'utility') {
+      for (const id of UTILITY_IDS) {
+        const u = GRENADES[id];
+        if (!u) continue;
+        const slotIdx = this.selectedUtilities.indexOf(id);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `hub-card${slotIdx >= 0 ? ' selected' : ''}`;
+        btn.dataset.startWeapon = id;
+
+        const icon = document.createElement('div');
+        icon.className = 'util-card-icon';
+        icon.textContent = u.icon || '💣';
+
+        const name = document.createElement('span');
+        name.className = 'hub-name';
+        name.textContent = slotIdx >= 0 ? `[${slotIdx === 0 ? 'Q' : 'Z'}] ${u.name}` : u.name;
+
+        const desc = document.createElement('span');
+        desc.className = 'hub-desc';
+        desc.textContent = u.summary || `${u.cooldown}s recarga`;
+
+        btn.append(icon, name, desc);
+        this.el.weaponSelectGrid.appendChild(btn);
+      }
+      return;
+    }
     const currentId = this.selectedLoadout[cat];
     for (const id of (WEAPON_CATEGORIES[cat] || [])) {
       const w = WEAPONS[id];
@@ -641,9 +694,10 @@ export class UI {
       if (this._onPreviewSetAngle) this._onPreviewSetAngle(null, true);
     });
 
-    // Menu dedicado de Escolha das 3 Armas Iniciais (Loadout)
+    // Menu dedicado de Escolha das 3 Armas + 2 Utilitárias Iniciais (Loadout)
     this.el.btnOpenWeaponSelect?.addEventListener('click', () => {
       this._weaponBackup = { ...this.selectedLoadout };
+      this._utilitiesBackup = [...this.selectedUtilities];
       this._weaponSelectCat = 'primary';
       this._renderWeaponSelectGrid();
       this.el.weaponSelectOverlay?.classList.remove('hidden');
@@ -658,13 +712,17 @@ export class UI {
       if (this._weaponBackup) {
         this.selectedLoadout = { ...this._weaponBackup };
         this.selectedWeapon = this.selectedLoadout.primary;
-        this._saveProfile();
-        this._updateMenuSelectedWeaponLabel();
       }
+      if (this._utilitiesBackup) {
+        this.selectedUtilities = [...this._utilitiesBackup];
+      }
+      this._saveProfile();
+      this._updateMenuSelectedWeaponLabel();
       this.el.weaponSelectOverlay?.classList.add('hidden');
     });
     this.el.btnCloseWeaponSelect?.addEventListener('click', () => {
       this._weaponBackup = null;
+      this._utilitiesBackup = null;
       this._saveProfile();
       this._updateMenuSelectedWeaponLabel();
       this.el.weaponSelectOverlay?.classList.add('hidden');
@@ -673,8 +731,12 @@ export class UI {
       const card = e.target.closest('[data-start-weapon]');
       if (!card) return;
       const cat = this._weaponSelectCat || 'primary';
-      this.selectedLoadout[cat] = card.dataset.startWeapon;
-      this.selectedWeapon = this.selectedLoadout.primary;
+      if (cat === 'utility') {
+        this.selectedUtilities = this._pickUtility(this.selectedUtilities, card.dataset.startWeapon);
+      } else {
+        this.selectedLoadout[cat] = card.dataset.startWeapon;
+        this.selectedWeapon = this.selectedLoadout.primary;
+      }
       this._saveProfile();
       this._updateMenuSelectedWeaponLabel();
       this._renderWeaponSelectGrid();
@@ -980,8 +1042,39 @@ export class UI {
     const grid = this.el.hubWeaponsGrid;
     if (!grid) return;
     const cat = this._hubCategory;
-    const ids = WEAPON_CATEGORIES[cat] || [];
     grid.innerHTML = '';
+
+    if (cat === 'utility') {
+      const picks = this._sanitizeUtilities(this._hubUtilities);
+      for (const id of UTILITY_IDS) {
+        const u = GRENADES[id];
+        if (!u) continue;
+        const slotIdx = picks.indexOf(id);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'hub-card' + (slotIdx >= 0 ? ' selected' : '');
+        btn.dataset.hubWeapon = id;
+        btn.dataset.hubCat = 'utility';
+
+        const icon = document.createElement('div');
+        icon.className = 'util-card-icon';
+        icon.textContent = u.icon || '💣';
+
+        const nameEl = document.createElement('span');
+        nameEl.className = 'hub-name';
+        nameEl.textContent = slotIdx >= 0 ? `[${slotIdx === 0 ? 'Q' : 'Z'}] ${u.name}` : u.name;
+
+        const descEl = document.createElement('span');
+        descEl.className = 'hub-desc';
+        descEl.textContent = u.summary || `${u.cooldown}s recarga`;
+
+        btn.append(icon, nameEl, descEl);
+        grid.appendChild(btn);
+      }
+      return;
+    }
+
+    const ids = WEAPON_CATEGORIES[cat] || [];
 
     for (const id of ids) {
       const cfg = WEAPONS[id];
@@ -1011,26 +1104,39 @@ export class UI {
     }
   }
 
-  updateHubDraft(draft) {
+  updateHubDraft(draft, utilities = null) {
     this._hubLoadout = { ...draft };
+    if (utilities) this._hubUtilities = this._sanitizeUtilities(utilities);
     const pCfg = WEAPONS[draft.primary];
     const sCfg = WEAPONS[draft.secondary];
     const mCfg = WEAPONS[draft.melee];
+    const u0 = GRENADES[this._hubUtilities[0]] || GRENADES[DEFAULT_UTILITIES[0]];
+    const u1 = GRENADES[this._hubUtilities[1]] || GRENADES[DEFAULT_UTILITIES[1]];
     if (this.el.hubPickPrimary && pCfg) this.el.hubPickPrimary.textContent = pCfg.name;
     if (this.el.hubPickSecondary && sCfg) this.el.hubPickSecondary.textContent = sCfg.name;
     if (this.el.hubPickMelee && mCfg) this.el.hubPickMelee.textContent = mCfg.name;
+    if (this.el.hubPickUtil0 && u0) this.el.hubPickUtil0.textContent = u0.name;
+    if (this.el.hubPickUtil1 && u1) this.el.hubPickUtil1.textContent = u1.name;
     this.renderHubWeapons();
   }
 
-  updateLoadoutDisplay(loadout, activeCategory) {
+  updateLoadoutDisplay(loadout, activeCategory, utilities = null) {
     this._hubLoadout = { ...loadout };
+    if (utilities) {
+      this._hubUtilities = this._sanitizeUtilities(utilities);
+      this._equippedUtilities = [...this._hubUtilities];
+    }
     const pCfg = WEAPONS[loadout.primary];
     const sCfg = WEAPONS[loadout.secondary];
     const mCfg = WEAPONS[loadout.melee];
+    const u0 = GRENADES[this._equippedUtilities[0]] || GRENADES[DEFAULT_UTILITIES[0]];
+    const u1 = GRENADES[this._equippedUtilities[1]] || GRENADES[DEFAULT_UTILITIES[1]];
 
     if (this.el.hubPickPrimary && pCfg) this.el.hubPickPrimary.textContent = pCfg.name;
     if (this.el.hubPickSecondary && sCfg) this.el.hubPickSecondary.textContent = sCfg.name;
     if (this.el.hubPickMelee && mCfg) this.el.hubPickMelee.textContent = mCfg.name;
+    if (this.el.hubPickUtil0 && u0) this.el.hubPickUtil0.textContent = u0.name;
+    if (this.el.hubPickUtil1 && u1) this.el.hubPickUtil1.textContent = u1.name;
 
     if (this.el.weaponSlots) {
       const map = { primary: `1 ${pCfg?.shortName || ''}`, secondary: `2 ${sCfg?.shortName || ''}`, melee: `3 ${mCfg?.shortName || ''}` };
@@ -1379,20 +1485,29 @@ export class UI {
     }
   }
 
-  updateGrenadeCooldowns(cooldowns, infinite = false) {
-    const items = [
-      { key: 'frag', slot: this.el.utilFrag, label: this.el.utilFragCd },
-      { key: 'flash', slot: this.el.utilFlash, label: this.el.utilFlashCd },
-      { key: 'recursion', slot: this.el.utilRecursion, label: this.el.utilRecursionCd },
-      { key: 'molotov', slot: this.el.utilMolotov, label: this.el.utilMolotovCd },
+  updateGrenadeCooldowns(cooldowns, infinite = false, equippedUtilities = null) {
+    if (equippedUtilities) {
+      this._equippedUtilities = this._sanitizeUtilities(equippedUtilities);
+    }
+    const keys = ['Q', 'Z'];
+    const slots = [
+      { idx: 0, slot: this.el.utilSlot0, nameEl: this.el.utilSlot0Name, label: this.el.utilSlot0Cd },
+      { idx: 1, slot: this.el.utilSlot1, nameEl: this.el.utilSlot1Name, label: this.el.utilSlot1Cd },
     ];
-    for (const item of items) {
+    for (const item of slots) {
       if (!item.slot || !item.label) continue;
-      const rem = cooldowns[item.key] || 0;
+      const utilId = this._equippedUtilities[item.idx] || DEFAULT_UTILITIES[item.idx];
+      const cfg = GRENADES[utilId];
+      const title = `[${keys[item.idx]}] ${(cfg?.name || utilId).toUpperCase()}`;
+      if (item.nameEl && item.nameEl.textContent !== title) {
+        item.nameEl.textContent = title;
+      }
+      const rem = cooldowns[utilId] || 0;
       const ready = infinite || rem <= 0.05;
       const text = infinite ? '∞' : ready ? 'PRONTA' : `${Math.ceil(rem)}s`;
-      if (this._lastUtilText[item.key] !== text) {
-        this._lastUtilText[item.key] = text;
+      const cacheKey = `${item.idx}:${utilId}`;
+      if (this._lastUtilText[cacheKey] !== text) {
+        this._lastUtilText[cacheKey] = text;
         item.label.textContent = text;
         item.slot.classList.toggle('ready', ready);
       }

@@ -47,10 +47,66 @@ export class AudioEngine {
     this.sfxEnabled = true;
     this.musicEnabled = true;
     this._inMatchMusic = false;
+    this.listenerPos = { x: 0, y: 0, z: 0 };
+    this.listenerYaw = 0;
+    this._spatialGain = 1;
+    this._spatialPan = 0;
     this.musicEl = new Audio('./audio/music.mp3');
     this.musicEl.loop = true;
     this.musicEl.preload = 'none';
     this.musicEl.volume = 0.22 * this.masterVolume;
+  }
+
+  setListener(pos, yaw = 0) {
+    if (!pos) return;
+    this.listenerPos.x = pos.x || 0;
+    this.listenerPos.y = pos.y || 0;
+    this.listenerPos.z = pos.z || 0;
+    if (Number.isFinite(yaw)) this.listenerYaw = yaw;
+  }
+
+  // Atenuação de áudio por distância: quanto mais perto da fonte maior, mais longe menor (até 0 em maxDist)
+  computeDistanceGain(sourcePos, refDist = 5, maxDist = 80) {
+    if (!sourcePos || !Number.isFinite(sourcePos.x) || !Number.isFinite(sourcePos.z)) return 1;
+    const dx = sourcePos.x - this.listenerPos.x;
+    const dy = (sourcePos.y ?? this.listenerPos.y) - this.listenerPos.y;
+    const dz = sourcePos.z - this.listenerPos.z;
+    const dist = Math.hypot(dx, dy, dz);
+    if (dist <= refDist) return 1;
+    if (dist >= maxDist) return 0;
+    const t = (dist - refDist) / Math.max(1, maxDist - refDist);
+    return Math.max(0, Math.pow(1 - t, 1.75));
+  }
+
+  computeStereoPan(sourcePos) {
+    if (!sourcePos || !Number.isFinite(sourcePos.x) || !Number.isFinite(sourcePos.z)) return 0;
+    const dx = sourcePos.x - this.listenerPos.x;
+    const dz = sourcePos.z - this.listenerPos.z;
+    const horiz = Math.hypot(dx, dz);
+    if (horiz < 0.25) return 0;
+    const rightX = Math.cos(this.listenerYaw);
+    const rightZ = -Math.sin(this.listenerYaw);
+    const pan = (dx * rightX + dz * rightZ) / horiz;
+    return Math.max(-0.85, Math.min(0.85, pan));
+  }
+
+  _withSpatial(sourcePos, refDist, maxDist, fn) {
+    if (!sourcePos) {
+      fn();
+      return;
+    }
+    const gain = this.computeDistanceGain(sourcePos, refDist, maxDist);
+    if (gain <= 0.005) return;
+    const prevGain = this._spatialGain;
+    const prevPan = this._spatialPan;
+    this._spatialGain = gain;
+    this._spatialPan = this.computeStereoPan(sourcePos);
+    try {
+      fn();
+    } finally {
+      this._spatialGain = prevGain;
+      this._spatialPan = prevPan;
+    }
   }
 
   setSfxEnabled(enabled) {
@@ -111,6 +167,8 @@ export class AudioEngine {
 
   _playSample(key, volume = 0.5, playbackRate = 1) {
     if (!this.sfxEnabled) return true;
+    const effectiveVol = volume * 0.9 * this.masterVolume * this._spatialGain;
+    if (effectiveVol <= 0.002) return true;
     const ctx = this._ensureContext();
     if (!ctx) return false;
     const buffer = this.buffers.get(key);
@@ -121,10 +179,17 @@ export class AudioEngine {
     src.playbackRate.value = playbackRate;
 
     const gain = ctx.createGain();
-    gain.gain.value = volume * 0.9 * this.masterVolume;
+    gain.gain.value = effectiveVol;
 
     src.connect(gain);
-    gain.connect(ctx.destination);
+    if (Math.abs(this._spatialPan) > 0.02 && typeof ctx.createStereoPanner === 'function') {
+      const panner = ctx.createStereoPanner();
+      panner.pan.value = this._spatialPan;
+      gain.connect(panner);
+      panner.connect(ctx.destination);
+    } else {
+      gain.connect(ctx.destination);
+    }
     src.start(0);
     return true;
   }
@@ -162,8 +227,14 @@ export class AudioEngine {
     return buffer;
   }
 
-  playShoot(isLocal = true, profile = 'smg') {
+  playShoot(isLocal = true, profile = 'smg', sourcePos = null) {
     if (!this.sfxEnabled) return;
+    if (!isLocal && sourcePos) {
+      const refDist = profile === 'silenced' ? 3 : (profile === 'sniper' || profile === 'rocket' || profile === 'railgun') ? 10 : 6;
+      const maxDist = profile === 'silenced' ? 38 : (profile === 'sniper' || profile === 'rocket' || profile === 'railgun') ? 115 : 85;
+      this._withSpatial(sourcePos, refDist, maxDist, () => this.playShoot(true, profile, null));
+      return;
+    }
     const jitter = 0.96 + Math.random() * 0.08;
     const vol = isLocal ? 0.62 : 0.28;
 
@@ -217,7 +288,7 @@ export class AudioEngine {
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
-    const baseVol = isLocal ? 0.22 : 0.1;
+    const baseVol = (isLocal ? 0.22 : 0.1) * this._spatialGain;
 
     const noise = ctx.createBufferSource();
     noise.buffer = this.noiseBuffer;
@@ -254,13 +325,17 @@ export class AudioEngine {
     this._click(ctx, ctx.currentTime, 480, 0.07);
   }
 
-  playMeleeSwing(heavy = false) {
+  playMeleeSwing(heavy = false, sourcePos = null) {
     if (!this.sfxEnabled) return;
+    if (sourcePos) {
+      this._withSpatial(sourcePos, 4, 30, () => this.playMeleeSwing(heavy, null));
+      return;
+    }
     if (this._playSample('melee_swing', heavy ? 0.55 : 0.4, heavy ? 0.82 : 1.05)) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
-    const vol = (heavy ? 0.36 : 0.24) * this.masterVolume;
+    const vol = (heavy ? 0.36 : 0.24) * this.masterVolume * this._spatialGain;
 
     const noise = ctx.createBufferSource();
     noise.buffer = this.noiseBuffer;
@@ -306,13 +381,17 @@ export class AudioEngine {
     osc.stop(now + 0.16);
   }
 
-  playMeleeSkill() {
+  playMeleeSkill(sourcePos = null) {
     if (!this.sfxEnabled) return;
+    if (sourcePos) {
+      this._withSpatial(sourcePos, 5, 42, () => this.playMeleeSkill(null));
+      return;
+    }
     if (this._playSample('melee_skill', 0.55, 1.05)) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
-    const vol = 0.3 * this.masterVolume;
+    const vol = 0.3 * this.masterVolume * this._spatialGain;
 
     const osc = ctx.createOscillator();
     osc.type = 'sawtooth';
@@ -329,13 +408,17 @@ export class AudioEngine {
     osc.stop(now + 0.2);
   }
 
-  playThrow() {
+  playThrow(sourcePos = null) {
     if (!this.sfxEnabled) return;
+    if (sourcePos) {
+      this._withSpatial(sourcePos, 4, 36, () => this.playThrow(null));
+      return;
+    }
     if (this._playSample('throw', 0.45, 1.1)) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
-    const vol = 0.22 * this.masterVolume;
+    const vol = 0.22 * this.masterVolume * this._spatialGain;
 
     const noise = ctx.createBufferSource();
     noise.buffer = this.noiseBuffer;
@@ -355,21 +438,29 @@ export class AudioEngine {
     noise.stop(now + 0.14);
   }
 
-  playBounce() {
+  playBounce(sourcePos = null) {
     if (!this.sfxEnabled) return;
+    if (sourcePos) {
+      this._withSpatial(sourcePos, 4, 32, () => this.playBounce(null));
+      return;
+    }
     if (this._playSample('bounce', 0.45, 0.96 + Math.random() * 0.08)) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
-    this._click(ctx, ctx.currentTime, 380, 0.08 * this.masterVolume);
+    this._click(ctx, ctx.currentTime, 380, 0.08 * this.masterVolume * this._spatialGain);
   }
 
-  playFlashbang(intensity = 1) {
+  playFlashbang(intensity = 1, sourcePos = null) {
     if (!this.sfxEnabled) return;
+    if (sourcePos) {
+      this._withSpatial(sourcePos, 8, 70, () => this.playFlashbang(intensity, null));
+      return;
+    }
     if (this._playSample('flashbang', 0.65 * Math.max(0.25, intensity), 1.0)) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
-    const vol = 0.4 * Math.max(0.2, intensity) * this.masterVolume;
+    const vol = 0.4 * Math.max(0.2, intensity) * this.masterVolume * this._spatialGain;
 
     // Estalo seco inicial
     const noise = ctx.createBufferSource();
@@ -618,8 +709,12 @@ export class AudioEngine {
     rumble.stop(now + 0.54);
   }
 
-  playWindBurst(isNear = true, impact = false) {
+  playWindBurst(isNear = true, impact = false, sourcePos = null) {
     if (!this.sfxEnabled) return;
+    if (sourcePos) {
+      this._withSpatial(sourcePos, 6, 70, () => this.playWindBurst(true, impact, null));
+      return;
+    }
     if (this._playSample('wind', isNear ? 0.55 : 0.24, impact ? 0.85 : 1.05)) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
@@ -632,7 +727,7 @@ export class AudioEngine {
     filter.frequency.setValueAtTime(impact ? 1200 : 1800, now);
     filter.frequency.exponentialRampToValueAtTime(impact ? 250 : 680, now + duration);
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime((isNear ? 0.55 : 0.19) * this.masterVolume, now);
+    gain.gain.setValueAtTime((isNear ? 0.55 : 0.19) * this.masterVolume * this._spatialGain, now);
     gain.gain.linearRampToValueAtTime(0, now + duration);
     noise.connect(filter);
     filter.connect(gain);
@@ -678,13 +773,17 @@ export class AudioEngine {
     wind.filter.frequency.setTargetAtTime(270 + near * 260 + gust * 130, now, 0.13);
   }
 
-  playExplosion(isNear = true) {
+  playExplosion(isNear = true, sourcePos = null) {
     if (!this.sfxEnabled) return;
+    if (sourcePos) {
+      this._withSpatial(sourcePos, 10, 120, () => this.playExplosion(true, null));
+      return;
+    }
     if (this._playSample('explosion', isNear ? 0.78 : 0.36, 0.92 + Math.random() * 0.12)) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
-    const vol = (isNear ? 0.95 : 0.45) * this.masterVolume;
+    const vol = (isNear ? 0.95 : 0.45) * this.masterVolume * this._spatialGain;
 
     // 1. Estalo inicial explosivo (punch agudo/médio)
     const crack = ctx.createBufferSource();
@@ -854,8 +953,12 @@ export class AudioEngine {
     osc.stop(now + 0.22);
   }
 
-  playTeleport(isLocal = true) {
+  playTeleport(isLocal = true, sourcePos = null) {
     if (!this.sfxEnabled) return;
+    if (!isLocal && sourcePos) {
+      this._withSpatial(sourcePos, 6, 55, () => this.playTeleport(true, null));
+      return;
+    }
     if (this._playSample('teleport', isLocal ? 0.48 : 0.24, 0.98 + Math.random() * 0.05)) return;
     const ctx = this._ensureContext();
     if (!ctx) return;
@@ -865,7 +968,7 @@ export class AudioEngine {
     osc.frequency.setValueAtTime(380, now);
     osc.frequency.exponentialRampToValueAtTime(1480, now + 0.28);
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime((isLocal ? 0.16 : 0.08) * this.masterVolume, now);
+    gain.gain.setValueAtTime((isLocal ? 0.16 : 0.08) * this.masterVolume * this._spatialGain, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
     osc.connect(gain);
     gain.connect(ctx.destination);
@@ -873,8 +976,12 @@ export class AudioEngine {
     osc.stop(now + 0.34);
   }
 
-  playChainsaw(isSkill = false) {
+  playChainsaw(isSkill = false, sourcePos = null) {
     if (!this.sfxEnabled) return;
+    if (sourcePos) {
+      this._withSpatial(sourcePos, 5, 45, () => this.playChainsaw(isSkill, null));
+      return;
+    }
     if (this._playSample('chainsaw', isSkill ? 0.62 : 0.45, isSkill ? 1.2 : 0.96 + Math.random() * 0.08)) return;
     const ctx = this._ensureContext();
     if (!ctx) return;

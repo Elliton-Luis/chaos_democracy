@@ -533,8 +533,8 @@ export const WEAPONS = {
   },
   mark_pistol: {
     id: 'mark_pistol', slot: 26, name: 'Pistola Carimbo', shortName: 'CARIMBO',
-    summary: 'Marca o rival por 8s através das paredes (+15 dano no próximo acerto)',
-    rpm: 120, damage: 25, headshotMultiplier: 1.6, pellets: 1, magSize: 6, reloadTime: 1.55,
+    summary: '10 tiros · Marca o rival por 8s através das paredes (+15 dano no próximo acerto)',
+    rpm: 120, damage: 25, headshotMultiplier: 1.6, pellets: 1, magSize: 10, reloadTime: 1.55,
     maxRange: 60, automatic: false, spread: 0.017, adsSpread: 0.007, adsFov: 66,
     moveSpeedMult: 1.05, tracerColor: 0xf472b6, tracerSpeed: 145, tracerDuration: 0.10,
     recoilKick: 0.06, cameraKick: 0.014, soundProfile: 'pistol', mark: { duration: 8, bonusDamage: 15 },
@@ -1291,13 +1291,16 @@ export const EFFECTS = {
   FIRE_POOL_SIZE: 120,
 };
 
-// Utilitários arremessáveis:
-// [G] Granada | [F] Flash | [Q] Bomba de Recursão | [C] Molotov
+// Utilitários arremessáveis (o jogador escolhe 2 para usar nas teclas [Q] e [Z]):
+export const UTILITY_IDS = ['frag', 'flash', 'recursion', 'molotov', 'smoke', 'impulse', 'heal', 'vortex'];
+export const DEFAULT_UTILITIES = ['frag', 'flash'];
+
 export const GRENADES = {
   frag: {
     id: 'frag',
-    key: 'G',
     name: 'Granada',
+    icon: '💣',
+    summary: 'Explosão de alto dano (95) em área · 30s recarga',
     cooldown: 30, // 30 segundos
     fuse: 2.0,
     throwSpeed: 17,
@@ -1308,8 +1311,9 @@ export const GRENADES = {
   },
   molotov: {
     id: 'molotov',
-    key: 'C',
     name: 'Molotov',
+    icon: '🔥',
+    summary: 'Espalha fogo no chão por 5s causando dano contínuo · 30s recarga',
     cooldown: 30,
     fuse: 3,
     throwSpeed: 16,
@@ -1322,8 +1326,9 @@ export const GRENADES = {
   },
   flash: {
     id: 'flash',
-    key: 'F',
     name: 'Flash',
+    icon: '⚡',
+    summary: 'Clarão que cega quem estiver no raio por 3s · 60s recarga',
     cooldown: 60, // 1 minuto
     fuse: 1.35,
     throwSpeed: 18,
@@ -1334,8 +1339,9 @@ export const GRENADES = {
   },
   recursion: {
     id: 'recursion',
-    key: 'Q',
     name: 'Recursão',
+    icon: '🌀',
+    summary: '3 ondas de explosões em cascata · 60s recarga',
     cooldown: 60, // 1 minuto
     fuse: 1.9,
     throwSpeed: 16,
@@ -1349,6 +1355,59 @@ export const GRENADES = {
     ],
     color: 0x9333ea,
     explosionColor: 0xa855f7,
+  },
+  smoke: {
+    id: 'smoke',
+    name: 'Fumaça',
+    icon: '💨',
+    summary: 'Cria nuvem densa por 7s que bloqueia a visão · 28s recarga',
+    cooldown: 28,
+    fuse: 1.25,
+    throwSpeed: 17.5,
+    radius: 6.2,
+    duration: 7.0,
+    color: 0x94a3b8,
+    explosionColor: 0xcbd5e1,
+  },
+  impulse: {
+    id: 'impulse',
+    name: 'Impulso',
+    icon: '🚀',
+    summary: 'Sem dano · Arremessa jogadores para longe/cima (ótimo p/ saltos ou derrubar) · 22s',
+    cooldown: 22,
+    fuse: 1.05,
+    throwSpeed: 18.5,
+    radius: 6.5,
+    impulseStrength: 18.5,
+    color: 0x38bdf8,
+    explosionColor: 0x7dd3fc,
+  },
+  heal: {
+    id: 'heal',
+    name: 'Cura',
+    icon: '💚',
+    summary: 'Nuvem médica que recupera +45 de vida na área (inclui você) · 35s recarga',
+    cooldown: 35,
+    fuse: 1.15,
+    throwSpeed: 16,
+    radius: 5.2,
+    healAmount: 45,
+    color: 0x22c55e,
+    explosionColor: 0x4ade80,
+  },
+  vortex: {
+    id: 'vortex',
+    name: 'Gravitacional',
+    icon: '🕳️',
+    summary: 'Puxa todos os jogadores no raio para o centro e dá 20 de dano · 38s recarga',
+    cooldown: 38,
+    fuse: 1.45,
+    throwSpeed: 17,
+    radius: 7.5,
+    pullStrength: 16.5,
+    damage: 20,
+    color: 0x6366f1,
+    explosionColor: 0x818cf8,
   },
   // Granada lançada pelo Lança-Granadas MGL (parábola mais forte, só dá hitkill no centro 100%)
   mgl: {

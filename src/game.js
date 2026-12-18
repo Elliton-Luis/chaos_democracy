@@ -3,7 +3,7 @@
 // rede P2P a 30 Hz, proteção de respawn, validação no host, sprite 2.5D, áudio e diagnóstico F3.
 
 import * as THREE from 'three';
-import { GRAPHICS_PRESETS, GRENADES, MAPS, MATCH, PLAYABLE_MAP_IDS, PLAYER, SIMULATION, WEAPONS, WEAPON_CATEGORIES, WEAPON_LIST } from './config.js';
+import { DEFAULT_UTILITIES, GRAPHICS_PRESETS, GRENADES, MAPS, MATCH, PLAYABLE_MAP_IDS, PLAYER, SIMULATION, UTILITY_IDS, WEAPONS, WEAPON_CATEGORIES, WEAPON_LIST } from './config.js';
 import { World } from './world.js';
 import { Player } from './player.js';
 import { PracticeBot } from './practice_bot.js';
@@ -36,7 +36,8 @@ const markerProjection = new THREE.Matrix4();
 const markerBounds = new THREE.Sphere(new THREE.Vector3(), 3.4);
 
 // Multiplicador de queda de dano por distância (todas as armas perdem dano longe,
-// exceto a Carabina Relâmpago que possui noDistanceFalloff: true).
+// exceto a Carabina Relâmpago que possui noDistanceFalloff: true, e o Estilingue
+// de Gude que possui reverseDistanceFalloff: true — dá mais dano quanto mais longe).
 export function computeDistanceFalloff(weaponCfg, distance = 0) {
   if (!weaponCfg || weaponCfg.melee || weaponCfg.noDistanceFalloff || !Number.isFinite(distance) || distance <= 0) {
     return 1;
@@ -45,6 +46,13 @@ export function computeDistanceFalloff(weaponCfg, distance = 0) {
   const start = weaponCfg.falloffStart ?? Math.min(24, Math.max(8, maxRange * 0.22));
   const end = weaponCfg.falloffEnd ?? Math.max(start + 18, maxRange * 0.72);
   const minMult = weaponCfg.minFalloffMult ?? 0.4;
+  if (weaponCfg.reverseDistanceFalloff) {
+    const maxMult = weaponCfg.maxLongRangeMult ?? 2.2;
+    if (distance <= start) return minMult;
+    if (distance >= end) return maxMult;
+    const t = (distance - start) / Math.max(1, end - start);
+    return minMult + t * (maxMult - minMult);
+  }
   if (distance <= start) return 1;
   if (distance >= end) return minMult;
   const t = (distance - start) / Math.max(1, end - start);
@@ -164,9 +172,11 @@ export class Game {
     this._rocketSeq = 0;
     this._grenadeSeq = 0;
     this._skillCooldowns = new Map();
-    this._grenadeCooldowns = { frag: 0, flash: 0, recursion: 0, molotov: 0 };
+    this._grenadeCooldowns = this._createEmptyUtilityCooldowns();
+    this.equippedUtilities = [...DEFAULT_UTILITIES];
     this._lastUtilityThrowAt = new Map();
     this._firePatches = new Map();
+    this._smokeClouds = new Map();
     this._pendingExplosions = [];
     this._pendingBurst = null;
     this._flashBlind = 0;
@@ -417,9 +427,12 @@ export class Game {
       }
     };
 
-    this.input.onGrenadePressed = (grenadeId) => {
+    this.input.onGrenadePressed = (slotOrId) => {
       if (!this.inMatch || !this.localPlayer?.alive) return;
-      this._throwGrenade(grenadeId);
+      const grenadeId = typeof slotOrId === 'number'
+        ? (this.equippedUtilities?.[slotOrId] || DEFAULT_UTILITIES[slotOrId])
+        : slotOrId;
+      if (grenadeId) this._throwGrenade(grenadeId);
     };
 
     const SLOT_ORDER = ['primary', 'secondary', 'melee'];
@@ -577,6 +590,7 @@ export class Game {
       this.world.dispose();
     }
     this._firePatches.clear();
+    this._smokeClouds?.clear();
     this.mapData = nextMap;
     this.world = new World(this.scene, this.mapData);
     this.world.setHurricane(Boolean(this._chaosEffects?.hurricane));
@@ -810,9 +824,10 @@ export class Game {
     this._nextSpawnSlot = 1;
     this._hostLastShotTime.clear();
     this._hostAmmo.clear();
-    this._grenadeCooldowns = { frag: 0, flash: 0, recursion: 0, molotov: 0 };
+    this._grenadeCooldowns = this._createEmptyUtilityCooldowns();
     this._lastUtilityThrowAt.clear();
     this._firePatches.clear();
+    this._smokeClouds?.clear();
     this._pendingExplosions = [];
     this._flashBlind = 0;
     this._cloakReadyAt = 0;
@@ -838,8 +853,10 @@ export class Game {
     this._previewDist = 3.2;
     this._previewAutoSpin = false;
     this._localDeathRagdoll = null;
+    const menuUtilities = this.ui?.selectedUtilities;
+    this.equippedUtilities = this._sanitizeUtilities(menuUtilities);
     this.ui.setFlashBlind(0);
-    this.ui.updateGrenadeCooldowns(this._grenadeCooldowns);
+    this.ui.updateGrenadeCooldowns(this._grenadeCooldowns, false, this.equippedUtilities);
 
     // Usa o loadout de 3 armas escolhido no menu (Principal, Secundária e Corpo a Corpo)
     const menuLoadout = this.ui?.selectedLoadout;
@@ -878,7 +895,7 @@ export class Game {
     this.ui.setMenuBusy(false, '');
     this.ui.showGame(roomCode, chosenWeapon, this._roomMode, this._isTestMode, this._matchObjective);
     this._resetFlagRound();
-    this.ui.updateLoadoutDisplay(this.loadout, this.activeLoadoutSlot);
+    this.ui.updateLoadoutDisplay(this.loadout, this.activeLoadoutSlot, this.equippedUtilities);
     this._updateWeaponSwitchHud();
     this.ui.updateHealth(local.health, PLAYER.MAX_HEALTH);
     this.ui.updateWeapon(this.weapon.hudAmmo, false, 0, this.weapon.hudReserve);
@@ -909,13 +926,29 @@ export class Game {
     this._screenShake = Math.min(1.2, this._screenShake + amount);
   }
 
+  _createEmptyUtilityCooldowns() {
+    const map = {};
+    for (const id of UTILITY_IDS) map[id] = 0;
+    return map;
+  }
+
+  _sanitizeUtilities(list) {
+    const valid = Array.isArray(list) ? list.filter((id, i, arr) => UTILITY_IDS.includes(id) && arr.indexOf(id) === i) : [];
+    for (const def of DEFAULT_UTILITIES) {
+      if (valid.length >= 2) break;
+      if (!valid.includes(def)) valid.push(def);
+    }
+    return valid.slice(0, 2);
+  }
+
   _setArsenalOpen(open) {
     this._arsenalOpen = open;
     this.ui.setArsenalVisible(open);
     if (open) {
       this._arsenalDraft = { ...this.loadout };
+      this._arsenalUtilitiesDraft = this._sanitizeUtilities(this.equippedUtilities);
       this._arsenalLastCat = this.activeLoadoutSlot;
-      this.ui.updateHubDraft(this._arsenalDraft);
+      this.ui.updateHubDraft(this._arsenalDraft, this._arsenalUtilitiesDraft);
       this._setMapVoteOpen(false);
       this._setScoped(false);
       this.ui.setPaused(false);
@@ -924,21 +957,42 @@ export class Game {
       }
     } else {
       this._arsenalDraft = null;
+      this._arsenalUtilitiesDraft = null;
     }
   }
 
   _stageArsenalWeapon(category, weaponId) {
-    if (!this._arsenalOpen || !WEAPON_CATEGORIES[category]?.includes(weaponId) || !this._allowsChaosWeapon(weaponId)) return;
+    if (!this._arsenalOpen) return;
+    if (category === 'utility') {
+      if (!UTILITY_IDS.includes(weaponId)) return;
+      const cur = this._sanitizeUtilities(this._arsenalUtilitiesDraft || this.equippedUtilities);
+      this._arsenalUtilitiesDraft = (cur[0] === weaponId || cur[1] === weaponId)
+        ? [cur[1], cur[0]]
+        : [cur[1], weaponId];
+      this.ui.updateHubDraft(this._arsenalDraft || { ...this.loadout }, this._arsenalUtilitiesDraft);
+      return;
+    }
+    if (!WEAPON_CATEGORIES[category]?.includes(weaponId) || !this._allowsChaosWeapon(weaponId)) return;
     if (!this._arsenalDraft) this._arsenalDraft = { ...this.loadout };
     this._arsenalDraft[category] = weaponId;
     this._arsenalLastCat = category;
-    this.ui.updateHubDraft(this._arsenalDraft);
+    this.ui.updateHubDraft(this._arsenalDraft, this._arsenalUtilitiesDraft || this.equippedUtilities);
   }
 
   _confirmArsenalDraft() {
     const draft = this._arsenalDraft;
+    const utilDraft = this._arsenalUtilitiesDraft ? this._sanitizeUtilities(this._arsenalUtilitiesDraft) : null;
     const lastCat = this._arsenalLastCat || this.activeLoadoutSlot;
     this._setArsenalOpen(false);
+    if (utilDraft && this._canSwitchLocalWeapon(true, true)) {
+      const curUtils = this._sanitizeUtilities(this.equippedUtilities);
+      const utilChanged = utilDraft[0] !== curUtils[0] || utilDraft[1] !== curUtils[1];
+      if (utilChanged) {
+        this.equippedUtilities = utilDraft;
+        this.ui.updateLoadoutDisplay?.(this.loadout, this.activeLoadoutSlot, this.equippedUtilities);
+        this.ui.updateGrenadeCooldowns?.(this._grenadeCooldowns || {}, Boolean(this._chaosEffects?.infiniteAmmo), this.equippedUtilities);
+      }
+    }
     if (draft && this._canSwitchLocalWeapon(true, true)) {
       const changed = ['primary', 'secondary', 'melee'].some((cat) => draft[cat] && draft[cat] !== this.loadout[cat]);
       if (changed) {
@@ -1283,7 +1337,7 @@ export class Game {
     if (this.weapon.config.id !== weaponId) {
       this._switchLocalWeapon(weaponId);
     }
-    this.ui.updateLoadoutDisplay(this.loadout, this.activeLoadoutSlot);
+    this.ui.updateLoadoutDisplay(this.loadout, this.activeLoadoutSlot, this.equippedUtilities);
     this._updateWeaponSwitchHud();
   }
 
@@ -2267,7 +2321,7 @@ export class Game {
       }
       if (weaponCfg.explosive) {
         this.world.addExplosion(p.hitPoint, weaponCfg.splashRadius, weaponCfg.tracerColor);
-        this.audio.playExplosion(false);
+        this.audio.playExplosion(false, p.hitPoint);
       } else if (this._chaosEffects.explosiveShots && !weaponCfg.isFlamethrower && p.hitPoint) {
         this.world.addExplosion(p.hitPoint, 2.2, 0xf97316);
       } else if (p.hitNormal && !weaponCfg.noBulletHole) {
@@ -2278,7 +2332,7 @@ export class Game {
       }
     }
     shooter.triggerMuzzleFlash();
-    this.audio.playShoot(false, weaponCfg.soundProfile);
+    this.audio.playShoot(false, weaponCfg.soundProfile, msg.origin || shooter);
 
     if (this.isHost) {
       this.net.broadcastEvent({ ...msg, shooterId }, peerId);
@@ -2301,7 +2355,7 @@ export class Game {
     if (weaponCfg.isThrowingKnife) shooter.playRemoteKnifeThrow();
     else shooter.triggerMuzzleFlash();
     this._markChaosShooter(shooter);
-    this.audio.playShoot(false, weaponCfg.soundProfile || 'rocket');
+    this.audio.playShoot(false, weaponCfg.soundProfile || 'rocket', msg.origin || shooter);
 
     this.world.spawnRocket({
       id: msg.id,
@@ -2582,7 +2636,7 @@ export class Game {
         duration: weaponCfg.fireDuration || 3.5,
         shooterId: msg.shooterId,
       });
-      this.audio.playWindBurst(dist < 22, true);
+      this.audio.playWindBurst(dist < 22, true, msg.point);
       return;
     }
     if (weaponCfg.utilityImpact === 'smoke') {
@@ -2595,12 +2649,12 @@ export class Game {
           duration: weaponCfg.smokeDuration, maxOpacity: 0.95, vy: 0.35,
         });
       }
-      this.audio.playWindBurst(dist < 22, true);
+      this.audio.playWindBurst(dist < 22, true, msg.point);
       return;
     }
     if (weaponCfg.windImpulse || weaponCfg.utilityImpact) {
       this.world.addWindBurst(msg.point, radius, weaponCfg.tracerColor);
-      this.audio.playWindBurst(dist < 22, true);
+      this.audio.playWindBurst(dist < 22, true, msg.point);
       for (const impulse of msg.impulses || []) {
         const target = this.players.get(impulse.playerId);
         if (!target?.alive || (target !== local && !target.isDummy)) continue;
@@ -2639,7 +2693,7 @@ export class Game {
       return;
     }
     this.world.addExplosion(msg.point, radius, weaponCfg.tracerColor);
-    this.audio.playExplosion(dist < 22);
+    this.audio.playExplosion(dist < 22, msg.point);
 
     // Tremor forte na tela proporcional à proximidade da explosão + empurrão de rocket-jump!
     if (dist < 24) {
@@ -2666,7 +2720,7 @@ export class Game {
     Object.assign(target, landing, { vx: 0, vy: 0, vz: 0, grounded: false });
     this.interpolator.clearPlayer(playerId);
     target.syncVisuals();
-    this.audio.playTeleport(target.isLocal);
+    this.audio.playTeleport(target.isLocal, landing);
     this.world.addWindBurst(from, 1.5, color);
     this.world.addWindBurst(landing, 1.5, color);
     if (target === this.localPlayer) this._syncCamera(true);
@@ -3246,11 +3300,11 @@ export class Game {
       this.input.resetCrouch();
       this._deathCamRise = 0;
       this._pendingBurst = null;
-      this._grenadeCooldowns = { frag: 0, flash: 0, recursion: 0, molotov: 0 };
+      this._grenadeCooldowns = this._createEmptyUtilityCooldowns();
       this._lastUtilityThrowAt.clear();
       this._skillCooldowns.clear();
       this._cloakReadyAt = 0;
-      this.ui.updateGrenadeCooldowns(this._grenadeCooldowns, Boolean(this._chaosEffects.infiniteAmmo));
+      this.ui.updateGrenadeCooldowns(this._grenadeCooldowns, Boolean(this._chaosEffects.infiniteAmmo), this.equippedUtilities);
       this._updateWeaponSwitchHud();
       this.ui.updateHealth(0, PLAYER.MAX_HEALTH);
       this.ui.setSpawnProtection(false);
@@ -3788,7 +3842,7 @@ export class Game {
         const wCfg = WEAPONS[rocket.weaponId] || WEAPONS.bazooka;
         if (!wCfg.isThrowingKnife && !wCfg.windImpulse && !wCfg.utilityImpact) {
           this.world.addExplosion(point, rocket.splashRadius, wCfg.tracerColor);
-          this.audio.playExplosion(true);
+          this.audio.playExplosion(true, point);
         }
       }
     });
@@ -3801,10 +3855,11 @@ export class Game {
     }
 
     this._stepFirePatches(dt);
+    this._stepSmokeClouds(dt);
     // Atualiza granadas, flash e bombas de recursão em voo (com dano de impacto direto para lançadores!)
     this.world.stepGrenades(
       dt,
-      () => this.audio.playBounce(),
+      (pos) => this.audio.playBounce(pos),
       (grenade, point) => {
         if (this.isHost) {
           this._hostDetonateGrenade(grenade, point);
@@ -3936,7 +3991,7 @@ export class Game {
     }
 
     this._markChaosShooter(this.players.get(shooterId));
-    this.audio.playThrow();
+    this.audio.playThrow(msg.origin);
     const launcherWeapon = msg.weaponId && WEAPONS[msg.weaponId]?.isGrenadeLauncher ? WEAPONS[msg.weaponId] : null;
     this.world.spawnGrenade({
       id: msg.id,
@@ -4006,6 +4061,116 @@ export class Game {
         shooterId: grenade.shooterId,
         point: this.world.getGroundBelow(point),
         duration: grenade.extinguished ? 0 : cfg.duration,
+      };
+      this._applyGrenadeExplode(ev);
+      this.net.broadcastEvent(ev);
+      return;
+    }
+
+    // Granada de Fumaça: nuvem densa que bloqueia visão por 7s
+    if (cfg.id === 'smoke') {
+      const ev = {
+        type: MSG.GRENADE_EXPLODE,
+        id: grenade.id,
+        grenadeType: 'smoke',
+        point: this.world.getGroundBelow(point),
+        radius: cfg.radius,
+        duration: cfg.duration,
+        color: cfg.explosionColor,
+      };
+      this._applyGrenadeExplode(ev);
+      this.net.broadcastEvent(ev);
+      return;
+    }
+
+    // Granada de Impulso: arremessa jogadores para longe/cima sem dar dano
+    if (cfg.id === 'impulse') {
+      const impulses = [];
+      for (const player of this.players.values()) {
+        if (!player.alive) continue;
+        const dx = player.x - point.x;
+        const dy = player.y + 0.9 - point.y;
+        const dz = player.z - point.z;
+        const dist = Math.hypot(dx, dy, dz);
+        if (dist > cfg.radius) continue;
+        const factor = Math.max(0.45, 1 - dist / cfg.radius);
+        const hLen = Math.hypot(dx, dz) || 1;
+        const strength = cfg.impulseStrength * factor;
+        impulses.push({
+          playerId: player.id,
+          x: (dx / hLen) * strength * 0.92,
+          y: Math.max(8.5, strength * 0.72),
+          z: (dz / hLen) * strength * 0.92,
+        });
+      }
+      const ev = {
+        type: MSG.GRENADE_EXPLODE,
+        id: grenade.id,
+        grenadeType: 'impulse',
+        point,
+        radius: cfg.radius,
+        color: cfg.explosionColor,
+        impulses,
+        grenadeImpulses: this._grenadeBlastImpulses(point, cfg.radius),
+      };
+      this._applyGrenadeExplode(ev);
+      this.net.broadcastEvent(ev);
+      return;
+    }
+
+    // Granada de Cura: recupera +45 HP para todos no raio (incluindo o atirador)
+    if (cfg.id === 'heal') {
+      for (const player of this.players.values()) {
+        if (!player.alive) continue;
+        const dist = Math.hypot(player.x - point.x, player.y + 0.9 - point.y, player.z - point.z);
+        if (dist <= cfg.radius) {
+          this._hostHeal(player, cfg.healAmount);
+        }
+      }
+      const ev = {
+        type: MSG.GRENADE_EXPLODE,
+        id: grenade.id,
+        grenadeType: 'heal',
+        point,
+        radius: cfg.radius,
+        color: cfg.explosionColor,
+      };
+      this._applyGrenadeExplode(ev);
+      this.net.broadcastEvent(ev);
+      return;
+    }
+
+    // Granada Gravitacional: puxa jogadores no raio para o centro e aplica pequeno dano
+    if (cfg.id === 'vortex') {
+      const impulses = [];
+      for (const player of this.players.values()) {
+        if (!player.alive) continue;
+        const dx = point.x - player.x;
+        const dy = point.y + 0.5 - (player.y + 0.9);
+        const dz = point.z - player.z;
+        const dist = Math.hypot(dx, dy, dz);
+        if (dist > cfg.radius) continue;
+        const factor = Math.max(0.4, 1 - dist / cfg.radius);
+        const len = Math.max(0.5, dist);
+        const strength = cfg.pullStrength * factor;
+        impulses.push({
+          playerId: player.id,
+          x: (dx / len) * strength,
+          y: Math.max(2.6, (dy / len) * strength + 3.2),
+          z: (dz / len) * strength,
+        });
+        if (player.id !== grenade.shooterId && cfg.damage > 0) {
+          this._hostProcessHit(grenade.shooterId, player.id, cfg.damage, false, true, null, cfg.name);
+        }
+      }
+      const ev = {
+        type: MSG.GRENADE_EXPLODE,
+        id: grenade.id,
+        grenadeType: 'vortex',
+        point,
+        radius: cfg.radius,
+        color: cfg.explosionColor,
+        impulses,
       };
       this._applyGrenadeExplode(ev);
       this.net.broadcastEvent(ev);
@@ -4181,6 +4346,44 @@ export class Game {
     }
   }
 
+  _addSmokeCloud({ id, point, duration = 7, radius = 6.2 }) {
+    if (!this._smokeClouds) this._smokeClouds = new Map();
+    if (this._chaosEffects?.hurricane || duration <= 0 || this._smokeClouds.has(id)) return;
+    this._smokeClouds.set(id, { point, remaining: duration, radius, nextPuff: 0 });
+  }
+
+  _stepSmokeClouds(dt) {
+    if (!this._smokeClouds || this._smokeClouds.size === 0) return;
+    for (const [id, cloud] of this._smokeClouds) {
+      cloud.remaining -= dt;
+      if (cloud.remaining <= 0) {
+        this._smokeClouds.delete(id);
+        continue;
+      }
+      cloud.nextPuff -= dt;
+      if (cloud.nextPuff <= 0) {
+        cloud.nextPuff += 0.35;
+        const count = 4;
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const r = Math.random() * (cloud.radius * 0.55);
+          this.world.addSmokePuff({
+            x: cloud.point.x + Math.cos(ang) * r,
+            y: cloud.point.y + 0.9 + Math.random() * 1.4,
+            z: cloud.point.z + Math.sin(ang) * r,
+          }, {
+            color: i % 2 === 0 ? 0xcbd5e1 : 0x94a3b8,
+            startScale: 2.2,
+            endScale: 4.8,
+            duration: Math.min(1.6, cloud.remaining + 0.2),
+            maxOpacity: 0.92,
+            vy: 0.35,
+          });
+        }
+      }
+    }
+  }
+
   _applyGrenadeExplode(msg) {
     this.world.removeGrenade(msg.id);
     for (const impulse of msg.grenadeImpulses || []) {
@@ -4205,8 +4408,37 @@ export class Game {
       } else {
         this._addFirePatch(msg);
       }
-      this.audio.playWindBurst(dist < 22, true);
+      this.audio.playWindBurst(dist < 22, true, msg.point);
       if (dist < 14) this._addScreenShake((1 - dist / 14) * 0.65);
+      return;
+    }
+
+    if (msg.grenadeType === 'smoke') {
+      this._addSmokeCloud(msg);
+      this.world.addSmokePuff(msg.point, { color: 0xcbd5e1, startScale: 2.5, endScale: 5.2, duration: 1.8, maxOpacity: 0.92, vy: 0.4 });
+      this.audio.playWindBurst(dist < 22, false, msg.point);
+      return;
+    }
+
+    if (msg.grenadeType === 'impulse' || msg.grenadeType === 'vortex') {
+      this.world.addWindBurst?.(msg.point, msg.radius || 6.5, msg.color || 0x38bdf8);
+      this.world.addSmokePuff(msg.point, { color: msg.color || 0x38bdf8, startScale: 1.2, endScale: 4.2, duration: 0.45, maxOpacity: 0.8, vy: 0.5 });
+      this.audio.playWindBurst(dist < 22, true, msg.point);
+      for (const impulse of msg.impulses || []) {
+        const target = this.players.get(impulse.playerId);
+        if (!target?.alive || (target !== local && !target.isDummy)) continue;
+        target.vx += impulse.x;
+        target.vy += impulse.y;
+        target.vz += impulse.z;
+        if (target.vy > 0) target.grounded = false;
+      }
+      if (dist < 16) this._addScreenShake((1 - dist / 16) * 0.6);
+      return;
+    }
+
+    if (msg.grenadeType === 'heal') {
+      this.world.addSmokePuff(msg.point, { color: 0x4ade80, startScale: 1.4, endScale: 4.6, duration: 0.9, maxOpacity: 0.78, vy: 1.1 });
+      this.audio.playWindBurst(dist < 22, false, msg.point);
       return;
     }
 
@@ -4236,7 +4468,7 @@ export class Game {
         this.ui.setFlashBlind(Math.min(1, this._flashBlind));
         this.audio.playFlashbang(1);
       } else {
-        this.audio.playFlashbang(0.25);
+        this.audio.playFlashbang(0.7, msg.point);
       }
       return;
     }
@@ -4244,7 +4476,7 @@ export class Game {
     // Granada Frag ou camada da Bomba de Recursão (grande / média / pequena)
     this.world.addExplosion(msg.point, msg.radius || 5.0, msg.color || 0xf97316);
     if (msg.grenadeType === 'frag') this.world.addFragDebris(msg.point);
-    this.audio.playExplosion(dist < 22);
+    this.audio.playExplosion(dist < 22, msg.point);
     if (dist < 24) {
       const stageMult = msg.stage === 'large' ? 1.15 : msg.stage === 'small' ? 0.45 : 0.85;
       this._addScreenShake(Math.max(0.12, (1 - dist / 24) * stageMult));
@@ -4551,13 +4783,13 @@ export class Game {
     attacker.triggerMeleeSwing(cfg.swingType, Boolean(msg.isSkill));
 
     if (cfg.soundProfile === 'chainsaw') {
-      this.audio.playChainsaw(Boolean(msg.isSkill));
+      this.audio.playChainsaw(Boolean(msg.isSkill), msg.origin || attacker);
       if (msg.isSkill) this._spawnMeleeSkillVfx(attacker, cfg, msg.origin, msg.dir);
     } else if (msg.isSkill) {
-      this.audio.playMeleeSkill();
+      this.audio.playMeleeSkill(msg.origin || attacker);
       this._spawnMeleeSkillVfx(attacker, cfg, msg.origin, msg.dir);
     } else {
-      this.audio.playMeleeSwing(cfg.swingType === 'heavy');
+      this.audio.playMeleeSwing(cfg.swingType === 'heavy', msg.origin || attacker);
     }
 
     if (msg.wallImpact) {
@@ -4901,10 +5133,7 @@ export class Game {
 
   _playGhostShot({ from, to }, weaponId) {
     this.world.addTracer(from, to, 0xbfc8ff, 0.18, 95);
-    const local = this.localPlayer;
-    if (local && Math.hypot(local.x - from.x, local.y - from.y, local.z - from.z) < 26) {
-      this.audio.playShoot(false, WEAPONS[weaponId]?.soundProfile || 'smg');
-    }
+    this.audio.playShoot(false, WEAPONS[weaponId]?.soundProfile || 'smg', from);
   }
 
   _spawnLocalDeathRagdoll(local, pushDir, power, isIce = false) {
@@ -5001,6 +5230,7 @@ export class Game {
       this.camera.rotation.y = local.yaw;
       this.camera.rotation.x = Math.max(-1.25, local.pitch - this._deathCamRise * 0.14);
       this.camera.rotation.z = 0;
+      this.audio?.setListener?.(this.camera.position, local.yaw);
       return;
     }
 
@@ -5016,5 +5246,6 @@ export class Game {
     this.camera.rotation.y = local.yaw + shakeY;
     this.camera.rotation.x = Math.min(Math.PI / 2 - 0.02, local.pitch + kick + shakeX);
     this.camera.rotation.z = shakeRoll + strafeRoll;
+    this.audio?.setListener?.(this.camera.position, local.yaw);
   }
 }

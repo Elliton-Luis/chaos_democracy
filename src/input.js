@@ -75,19 +75,18 @@ export class InputManager {
         return;
       }
 
-      // Z alterna agachamento (toggle); correr com Shift desativa o agachamento
-      if (e.code === 'KeyZ' && !e.repeat && this.isLocked) {
+      // C ou Ctrl alterna agachamento (toggle); correr com Shift desativa o agachamento
+      if ((e.code === 'KeyC' || e.code === 'ControlLeft') && !e.repeat && this.isLocked) {
         this.crouchToggled = !this.crouchToggled;
       }
       if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && this.crouchToggled) {
         this.crouchToggled = false;
       }
 
+      // As 2 utilitárias equipadas ficam sempre nos botões Q (slot 0) e Z (slot 1)
       if (!e.repeat && this.isLocked && this.onGrenadePressed) {
-        if (e.code === 'KeyG') this.onGrenadePressed('frag');
-        else if (e.code === 'KeyF') this.onGrenadePressed('flash');
-        else if (e.code === 'KeyQ') this.onGrenadePressed('recursion');
-        else if (e.code === 'KeyC') this.onGrenadePressed('molotov');
+        if (e.code === 'KeyQ') this.onGrenadePressed(0);
+        else if (e.code === 'KeyZ') this.onGrenadePressed(1);
       }
 
       if (!e.repeat && this.isLocked && this.onWeaponSlotPressed) {

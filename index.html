@@ -123,19 +123,22 @@
     <div class="panel panel-arsenal">
       <div class="hub-header">
         <div>
-          <h2>ESCOLHER LOADOUT INICIAL (3 ARMAS)</h2>
-          <p class="subtitle">Escolha sua arma Principal, Secundária e Corpo a Corpo antes de entrar na partida</p>
+          <h2>ESCOLHER LOADOUT INICIAL (3 ARMAS + 2 UTILITÁRIAS)</h2>
+          <p class="subtitle">Escolha Principal, Secundária, Corpo a Corpo e 2 Utilitárias ([Q] e [Z]) antes de entrar</p>
         </div>
       </div>
       <div class="hub-loadout-bar">
         <div class="hub-pick"><span>[1] PRINCIPAL</span><strong id="menu-pick-primary">AK-47</strong></div>
         <div class="hub-pick"><span>[2] SECUNDÁRIA</span><strong id="menu-pick-secondary">Pistola 9mm</strong></div>
         <div class="hub-pick"><span>[3] CORPO A CORPO</span><strong id="menu-pick-melee">Faca</strong></div>
+        <div class="hub-pick"><span>[Q] UTIL 1</span><strong id="menu-pick-util-0">Granada</strong></div>
+        <div class="hub-pick"><span>[Z] UTIL 2</span><strong id="menu-pick-util-1">Flash</strong></div>
       </div>
       <div class="hub-tabs" id="weapon-select-tabs">
         <button type="button" class="hub-tab active" data-start-cat="primary">Principal</button>
         <button type="button" class="hub-tab" data-start-cat="secondary">Secundária</button>
         <button type="button" class="hub-tab" data-start-cat="melee">Corpo a Corpo</button>
+        <button type="button" class="hub-tab" data-start-cat="utility">Utilitárias (2)</button>
       </div>
       <div id="weapon-select-grid" class="hub-grid"></div>
       <div class="modal-footer-row">
@@ -425,21 +428,13 @@
     </div>
 
     <div id="hud-util-slots" class="hud-bottom-center">
-      <div class="util-slot ready" id="util-frag">
-        <span>[G] GRANADA</span>
-        <strong id="util-frag-cd">PRONTA</strong>
+      <div class="util-slot ready" id="util-slot-0">
+        <span id="util-slot-0-name">[Q] GRANADA</span>
+        <strong id="util-slot-0-cd">PRONTA</strong>
       </div>
-      <div class="util-slot ready" id="util-flash">
-        <span>[F] FLASH</span>
-        <strong id="util-flash-cd">PRONTA</strong>
-      </div>
-      <div class="util-slot ready" id="util-recursion">
-        <span>[Q] RECURSÃO</span>
-        <strong id="util-recursion-cd">PRONTA</strong>
-      </div>
-      <div class="util-slot ready" id="util-molotov">
-        <span>[C] MOLOTOV</span>
-        <strong id="util-molotov-cd">PRONTA</strong>
+      <div class="util-slot ready" id="util-slot-1">
+        <span id="util-slot-1-name">[Z] FLASH</span>
+        <strong id="util-slot-1-cd">PRONTA</strong>
       </div>
     </div>
 
@@ -500,12 +495,15 @@
         <div class="hub-pick"><span>[1] GRANDE</span><strong id="hub-pick-primary">AK-47</strong></div>
         <div class="hub-pick"><span>[2] PEQUENA</span><strong id="hub-pick-secondary">Pistola 9mm</strong></div>
         <div class="hub-pick"><span>[3] BRANCA</span><strong id="hub-pick-melee">Faca</strong></div>
+        <div class="hub-pick"><span>[Q] UTIL 1</span><strong id="hub-pick-util-0">Granada</strong></div>
+        <div class="hub-pick"><span>[Z] UTIL 2</span><strong id="hub-pick-util-1">Flash</strong></div>
       </div>
 
       <div class="hub-tabs" id="hub-tabs">
         <button type="button" class="hub-tab active" data-cat="primary">Grande</button>
         <button type="button" class="hub-tab" data-cat="secondary">Pequena</button>
         <button type="button" class="hub-tab" data-cat="melee">Arma Branca</button>
+        <button type="button" class="hub-tab" data-cat="utility">Utilitárias (2)</button>
       </div>
 
       <div id="hub-weapons-grid" class="hub-grid"></div>
