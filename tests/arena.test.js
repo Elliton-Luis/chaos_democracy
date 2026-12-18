@@ -658,6 +658,46 @@ test('getRandomSpawnPoint sorteia locais seguros livres de obstáculos em todas 
   }
 });
 
+test('Hub de Armas (M) em partida permite escolher as 3 armas antes de confirmar e só aplica cooldown ao confirmar', () => {
+  const local = {
+    id: 'p1', alive: true, weaponId: 'ak47', weaponSwitchReadyAt: 0,
+    loadout: { primary: 'ak47', secondary: 'pistol9mm', melee: 'knife' },
+    setWeaponModel(id) { this.weaponId = id; },
+  };
+  let pointerLocked = false;
+  const game = Object.assign(Object.create(Game.prototype), {
+    inMatch: true, isHost: true, _isTestMode: false, _ruleVoteOpen: false, _gameTimeMs: 5000,
+    _chaosEffects: {}, _bannedWeapons: new Set(), _weaponRequestSeq: 0, _pendingWeaponChoice: null,
+    localPlayer: local, loadout: local.loadout, activeLoadoutSlot: 'primary',
+    players: new Map([['p1', local]]), weapon: new Weapon(WEAPONS.ak47),
+    _setMapVoteOpen() {}, _setScoped() {}, _updateWeaponSwitchHud() {},
+    ui: {
+      setArsenalVisible() {}, updateHubDraft() {}, setPaused() {},
+      setActiveWeapon() {}, updateWeapon() {}, updateLoadoutDisplay() {},
+    },
+    audio: { playWeaponSwitch() {} },
+    input: { requestPointerLock() { pointerLocked = true; } },
+    net: { broadcastEvent() {}, sendEvent() {} },
+  });
+
+  game._setArsenalOpen(true);
+  game._stageArsenalWeapon('primary', 'sniper');
+  game._stageArsenalWeapon('secondary', 'deagle');
+  game._stageArsenalWeapon('melee', 'katana');
+
+  // Ainda aberto: nenhuma arma foi aplicada nem cooldown ativado antes de confirmar
+  assert.equal(game._arsenalOpen, true);
+  assert.equal(local.weaponSwitchReadyAt, 0);
+  assert.equal(pointerLocked, false);
+
+  // Ao confirmar, aplica as 3 armas de uma vez e entra em cooldown uma única vez
+  game._confirmArsenalDraft();
+  assert.equal(game._arsenalOpen, false);
+  assert.equal(pointerLocked, true);
+  assert.deepEqual(local.loadout, { primary: 'sniper', secondary: 'deagle', melee: 'katana' });
+  assert.equal(local.weaponSwitchReadyAt, 5000 + PLAYER.WEAPON_SWITCH_COOLDOWN_MS);
+});
+
 test('túneis subterrâneos dos mapas permitem descer abaixo de y=0 sem cair no vazio', () => {
   assert.ok(MAPS.pyramid_ruins && MAPS.pyramid_oasis && MAPS.canyon_fortress);
   const map = MAPS.pyramid_ruins;

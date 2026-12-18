@@ -1011,6 +1011,17 @@ export class UI {
     }
   }
 
+  updateHubDraft(draft) {
+    this._hubLoadout = { ...draft };
+    const pCfg = WEAPONS[draft.primary];
+    const sCfg = WEAPONS[draft.secondary];
+    const mCfg = WEAPONS[draft.melee];
+    if (this.el.hubPickPrimary && pCfg) this.el.hubPickPrimary.textContent = pCfg.name;
+    if (this.el.hubPickSecondary && sCfg) this.el.hubPickSecondary.textContent = sCfg.name;
+    if (this.el.hubPickMelee && mCfg) this.el.hubPickMelee.textContent = mCfg.name;
+    this.renderHubWeapons();
+  }
+
   updateLoadoutDisplay(loadout, activeCategory) {
     this._hubLoadout = { ...loadout };
     const pCfg = WEAPONS[loadout.primary];
